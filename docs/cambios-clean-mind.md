@@ -1,0 +1,50 @@
+# Cambios de Clean Mind
+
+Revisión del 24 de noviembre de 2026, rama `feat/figma-complete-ui`.
+
+| Petición | Resultado |
+| --- | --- |
+| Nombre | Clean Mind en launcher, cabeceras, información, temas y documentación. Lectura compatible con documentos anteriores. |
+| Agenda | Separadores con fecha completa y notas del mismo día debajo; sin círculos ni etiquetas laterales de día. |
+| Formato | Código Kotlin, Gradle, XML y configuración formateados según CustomTopBar; estilo compartido y script reproducible. |
+| Archivos sin versionar | Originales del logo y SVG históricos en `design/`, licencias, scripts y criterios portables de JVM incorporados. Cachés y estado local del IDE ignorados. |
+| Iconos | Material Symbols Outlined, peso 500, grade 0, óptica 24 y sin relleno; vectores locales en toda la UI. |
+| Crear | Hoja Material 3 con dos filas grandes, descripción, iconos y cierre. |
+| Recordatorios | Formulario propio con tarea, fecha/hora y detalle; guardado explícito y confirmación al descartar. Lista de pendientes con casilla y posposición, separada de la agenda. |
+
+## Compatibilidad
+
+Se conserva `com.example.cleannotes` como identificador y namespace, además de la base y las rutas existentes. Renombrarlos instalaría otra app o exigiría trasladar datos. El prefijo histórico del documento permanece únicamente en el lector y su prueba de compatibilidad. La URL GitHub y las capturas de `screenshots/` son históricas.
+
+## Verificación
+
+Compilación debug y release, lint de ambas variantes, 68 pruebas locales y dos instrumentadas sin fallos ni omisiones. El formateador de Android Studio valida 101 archivos. Las capturas de [ui-preview](ui-preview/) usan datos sintéticos de Robolectric.
+
+En Xiaomi se probaron los flujos principales, una notificación con la app en segundo plano y la generación/compartición de texto y PDF. Se eliminaron los datos de prueba y se verificó que los registros originales permanecen idénticos. Consulta [Pruebas](pruebas.md) para los resultados y los casos aún pendientes.
+
+## Mantener el estilo
+
+Las instrucciones de formato están en [Desarrollo](desarrollo.md#formato-compartido). Los iconos proceden de la fuente oficial de Google; [design](../design/README.md) conserva procedencia, ejes, huella y generador. Las licencias de Inter y Material Symbols están en `app/src/main/assets/licenses/`.
+
+Las ampliaciones posteriores de carpetas, arranque y transiciones se documentan en [Carpetas](carpetas.md) y [Movimiento](movimiento.md).
+
+La revisión de cristal, cuadrícula y colección científica está en [Cristal](glass-ui.md) y [Ciencia breve](ciencia-breve.md). Tras recuperar ADB se verificó también la actualización en el realme, el cristal acelerado, las notas científicas, imágenes, avisos y exportación SAF; se corrigieron la accesibilidad del cuerpo nativo del editor y la lectura de los botones al ampliar el texto del sistema.
+
+## Material 3 · 25 de noviembre
+
+Se adopta la alternativa Material 3 solicitada para sustituir el cristal anterior. Fondo negro uniforme en oscuro, texto más contrastado, contenedores tonales, cabecera transparente con desplazamiento y protección del reloj, hojas inferiores continuas hasta el área de navegación y fecha de agenda de 16 sp en seminegrita. Haze deja de ser una dependencia. Compilación y lint de ambas variantes y 69 pruebas locales correctas; revisión visual en realme con tema claro y oscuro.
+
+
+## 26 de noviembre · Nota «To Dos»
+
+Los seis puntos se implementaron por orden numérico y con commits por funcionalidad: retirada de pantallas/recursos sin uso; navegación y creación mediante FAB; búsqueda enfocada al pulsar dos veces la lupa; fuente Markdown con vista previa y exportación compatible; herramientas de formato visibles y panel único; cuadrícula de Inicio con alternativa de agenda. Se conservan las fechas de creación, la privacidad de las tarjetas y el scroll de cabecera hasta el inicio. La revisión termina con 80 pruebas locales, compilaciones debug/release y lint correctos. No se actualizó el realme al perderse la conexión ADB después de leer la nota.
+
+
+## Corrección posterior: editor y acciones flotantes
+
+Se restaura el editor normal anterior, manteniendo lectura de notas guardadas en Markdown sin reescribirlas al abrir. El FAB despliega sus seis acciones encima del mismo botón, con cierre desde × o Volver. La cuadrícula de Home baja su celda mínima de 156 a 128 dp para mostrar dos columnas en el realme de 360 dp; conserva el modo agenda de una columna. Las pruebas locales quedan en 79 casos y pasan las compilaciones debug/release y lint de ambas variantes.
+
+
+## Menú moderno, eliminación de casillas y FAB radial
+
+El editor normal conserva de nuevo la barra visible y el panel único de formato, sin volver al editor de sintaxis. Cada casilla se puede eliminar desde su × y recuperar desde Deshacer. El FAB presenta sus seis acciones en dos arcos radiales concéntricos, con animación y controles sin solapamiento a 320 dp. Se mantienen la cuadrícula de Inicio y los cambios anteriores de compatibilidad de documentos.

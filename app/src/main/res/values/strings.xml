@@ -1,3 +1,20 @@
 <resources>
-    <string name="app_name">Clean Notes</string>
+    <string name="app_name">Clean Mind</string>
+    <string name="home">Inicio</string>
+    <string name="notes">Notas</string>
+    <string name="nav_reminders">Recordar</string>
+    <string name="search">Buscar</string>
+    <string name="settings">Ajustes</string>
+    <string name="back">Volver</string>
+    <string name="create">Crear</string>
+    <string name="note">Nota</string>
+    <string name="cancel">Cancelar</string>
+    <string name="appearance">Apariencia</string>
+    <string name="appearance_body">Elige el ambiente para tus ideas.</string>
+    <string name="theme_system">Como el dispositivo</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="about_body">Un lugar tranquilo para pensar, escribir y recordar.</string>
+    <string name="preferences_error">No se han podido leer o guardar los ajustes. Vuelve a seleccionar el tema para reintentar el guardado.</string>
+    <string name="retry">Reintentar</string>
 </resources>

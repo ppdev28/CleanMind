@@ -1,81 +1,155 @@
 package com.example.cleannotes.presentation.ui.theme
 
 import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 
-private val DarkColorScheme = darkColorScheme(
-	primary = MainBlueDark,
-	secondary = DarkBlueAccentDark,
-	tertiary = LightBlueBG,
-	background = NearBlackBG,
-	surface = DarkSurface,
-	onPrimary = NearBlackBG,
-	onSecondary = OffWhiteText,
-	onTertiary = DarkCharcoalText,
-	onBackground = OffWhiteText,
-	onSurface = OffWhiteText
-)
+private val LightColors =
+	lightColorScheme(
+		primary = AccentBlue,
+		onPrimary = Gray0,
+		primaryContainer = BlueContainer,
+		onPrimaryContainer = BlueInk,
+		inversePrimary = AccentBlueLight,
+		secondary = Gray600,
+		onSecondary = Gray0,
+		secondaryContainer = Gray150,
+		onSecondaryContainer = Gray900,
+		tertiary = AccentBlue,
+		onTertiary = Gray0,
+		tertiaryContainer = BlueContainer,
+		onTertiaryContainer = BlueInk,
+		background = Color(0xFFF4F4F4),
+		onBackground = Color(0xFF3C3C3C),
+		surface = Color(0xFFFCFCFC),
+		onSurface = Color(0xFF3C3C3C),
+		surfaceVariant = Gray150,
+		onSurfaceVariant = Color(0xFF656565),
+		surfaceDim = Gray200,
+		surfaceBright = Gray0,
+		surfaceContainerLowest = Gray0,
+		surfaceContainerLow = Color(0xFFF6F6F6),
+		surfaceContainer = Gray150,
+		surfaceContainerHigh = Gray150,
+		surfaceContainerHighest = Gray200,
+		surfaceTint = Color.Transparent,
+		inverseSurface = Gray800,
+		inverseOnSurface = Gray100,
+		outline = Gray500,
+		outlineVariant = Color(0xFFDADADA),
+		error = Color(0xFFB3261E),
+		onError = Gray0,
+		errorContainer = Color(0xFFFCE8E6),
+		onErrorContainer = Color(0xFF601410),
+		scrim = Color.Black,
+		primaryFixed = BlueContainer,
+		primaryFixedDim = AccentBlueLight,
+		onPrimaryFixed = BlueInk,
+		onPrimaryFixedVariant = BlueInk,
+		secondaryFixed = Gray200,
+		secondaryFixedDim = Gray300,
+		onSecondaryFixed = Gray900,
+		onSecondaryFixedVariant = Gray600,
+		tertiaryFixed = BlueContainer,
+		tertiaryFixedDim = AccentBlueLight,
+		onTertiaryFixed = BlueInk,
+		onTertiaryFixedVariant = BlueInk,
+	)
 
-private val LightColorScheme = lightColorScheme(
-	primary = MainBlue,
-	secondary = DarkBlueAccent,
-	tertiary = LightBlueBG,
-	background = OffWhiteBG,
-	surface = Color.White,
-	onPrimary = DarkCharcoalText, // Provides contrast against MainBlue (e.g. inside FAB)
-	onSecondary = Color.White,
-	onTertiary = DarkCharcoalText,
-	onBackground = DarkCharcoalText,
-	onSurface = DarkCharcoalText
-)
+private val DarkColors =
+	darkColorScheme(
+		primary = AccentBlueLight,
+		onPrimary = Color(0xFF21313D),
+		primaryContainer = Color(0xFF2B3B46),
+		onPrimaryContainer = Color(0xFFD4DFE7),
+		inversePrimary = AccentBlue,
+		secondary = Gray300,
+		onSecondary = Gray900,
+		secondaryContainer = Gray800,
+		onSecondaryContainer = Gray200,
+		tertiary = AccentBlueLight,
+		onTertiary = BlueInk,
+		tertiaryContainer = BlueContainerDark,
+		onTertiaryContainer = BlueInkDark,
+		background = Color(0xFF141414),
+		onBackground = Color(0xFFDCDCDC),
+		surface = Color(0xFF0A0A0A),
+		onSurface = Color(0xFFDCDCDC),
+		surfaceVariant = Gray800,
+		onSurfaceVariant = Color(0xFFB3B3B3),
+		surfaceDim = Gray950,
+		surfaceBright = Gray750,
+		surfaceContainerLowest = Color(0xFF0A0A0A),
+		surfaceContainerLow = Color(0xFF141414),
+		surfaceContainer = Color(0xFF1F1F1F),
+		surfaceContainerHigh = Gray800,
+		surfaceContainerHighest = Gray750,
+		surfaceTint = Color.Transparent,
+		inverseSurface = Gray200,
+		inverseOnSurface = Gray900,
+		outline = Gray500,
+		outlineVariant = Color(0xFF2C2C2C),
+		error = Color(0xFFF2B8B5),
+		onError = Color(0xFF601410),
+		errorContainer = Color(0xFF5C2523),
+		onErrorContainer = Color(0xFFFCE8E6),
+		scrim = Color.Black,
+		primaryFixed = BlueContainer,
+		primaryFixedDim = AccentBlueLight,
+		onPrimaryFixed = BlueInk,
+		onPrimaryFixedVariant = BlueInk,
+		secondaryFixed = Gray200,
+		secondaryFixedDim = Gray300,
+		onSecondaryFixed = Gray900,
+		onSecondaryFixedVariant = Gray600,
+		tertiaryFixed = BlueContainer,
+		tertiaryFixedDim = AccentBlueLight,
+		onTertiaryFixed = BlueInk,
+		onTertiaryFixedVariant = BlueInk,
+	)
+
+internal fun appColors(dark: Boolean): ColorScheme = if (dark) DarkColors else LightColors
 
 @Composable
-fun CleanNotesTheme(
+fun CleanMindTheme(
 	darkTheme: Boolean = isSystemInDarkTheme(),
-	// Dynamic color is available on Android 12+
-	dynamicColor: Boolean = false, // Disabled to enforce the custom theme colors
-	content: @Composable () -> Unit
+	content: @Composable () -> Unit,
 ) {
-	val colorScheme = when {
-		dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-			val context = LocalContext.current
-			if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-		}
-
-		darkTheme -> DarkColorScheme
-		else -> LightColorScheme
-	}
 	val view = LocalView.current
 	if (!view.isInEditMode) {
 		SideEffect {
 			val window = (view.context as Activity).window
-
-			@Suppress("DEPRECATION")
-			window.statusBarColor = Color.Transparent.toArgb()
-
-			WindowCompat.setDecorFitsSystemWindows(window, false)
-
-			val insetsController = WindowCompat.getInsetsController(window, view)
-			insetsController.isAppearanceLightStatusBars = !darkTheme
+			if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+			WindowCompat.getInsetsController(window, view).apply {
+				isAppearanceLightStatusBars = !darkTheme
+				isAppearanceLightNavigationBars = !darkTheme
+			}
 		}
 	}
-
 	MaterialTheme(
-		colorScheme = colorScheme,
+		colorScheme = appColors(darkTheme),
 		typography = Typography,
-		content = content
+		content = {
+			CompositionLocalProvider(
+				LocalContentColor provides MaterialTheme.colorScheme.onBackground
+			) {
+				Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() }
+			}
+		},
 	)
 }
