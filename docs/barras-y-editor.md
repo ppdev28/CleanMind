@@ -1,10 +1,11 @@
 # Barras, Home y editor
 
-La revisión simplifica el cuaderno y utiliza la [navegación flexible de Material 3 Expressive](https://developer.android.com/develop/ui/compose/components/navigation-bar), disponible en la versión de Compose del proyecto.
+La revisión simplifica el cuaderno y utiliza la [barra de navegación de Material 3](https://developer.android.com/develop/ui/compose/components/navigation-bar), disponible en la versión de Compose del proyecto.
 
 ## Navegación y Home
 
-- Barra inferior acoplada al borde, con Inicio, Notas, Nueva nota, Recordar y Buscar. Los cuatro destinos muestran su selección; Nueva nota es una acción y abre la hoja **Crear**, con Nueva nota y Nuevo recordatorio desde cualquier pestaña, incluida Inicio.
+- Barra inferior de 80 dp acoplada al borde, con Inicio, Notas, Recordar y Buscar, iconos de 24 dp y etiquetas de 12 sp. Los cuatro destinos muestran su selección.
+- **Nueva nota** es un botón flotante extendido, abajo a la derecha, que abre la hoja **Crear**, con Nueva nota y Nuevo recordatorio desde cualquier pestaña, incluida Inicio. Se oculta durante la selección múltiple y con el teclado abierto. Las listas dejan 96 dp finales para que no tape el último elemento.
 - Buscar enfoca el campo al entrar. La barra se oculta con el teclado de búsqueda y reaparece al cerrarlo.
 - Nuevo recordatorio está en la hoja Crear y en el **+** de la cabecera de Recordar, también cuando hay avisos en la colección.
 - La Home conserva fechas y agrupación por creación, sin barra de búsqueda ni título «Tu agenda». El cambio entre cuadrícula y agenda está junto a Ajustes. En Notas y Buscar, el mismo lugar cambia lista/cuadrícula.
@@ -27,11 +28,11 @@ Se eliminan concentración y archivo del editor y el menú de las notas. Las not
 
 ## Contraste
 
-La app usa fondos carbón y blanco roto, texto gris y contornos suaves. El único acento es azul acero: `#3E7194` en claro y `#A1BDD2` en oscuro. Oscuro utiliza fondo `#181818`, superficies `#202020` y texto `#DCDCDC`; claro utiliza `#F0F0F0`, superficies `#F6F6F6` y texto `#3C3C3C`. No hay selector de paletas ni temas propios. Los errores conservan su color semántico.
+La app usa fondos casi negros y blanco roto, texto gris y contornos suaves. El único acento es azul acero: `#3E7194` en claro y `#A1BDD2` en oscuro. El contenido contrasta con las barras. Oscuro utiliza cabecera `#141414`, contenido `#0A0A0A`, barra inferior `#1F1F1F` y texto `#DCDCDC`; claro utiliza cabecera `#F4F4F4`, contenido `#FCFCFC`, barra inferior `#EEEEEE` y texto `#3C3C3C`. Las barras inferiores de los editores usan el mismo color que la de navegación. No hay selector de paletas ni temas propios. Los errores conservan su color semántico.
 
 ## Verificación
 
-Compilaciones debug/release, lint de ambas variantes y **97 pruebas locales** correctas, sin fallos ni omisiones. La suite conserva las regresiones del editor, casillas, metadatos, almacenamiento y selección múltiple. Incluye navegación de cinco acciones a 320 dp con texto grande, ausencia de solapamientos, búsqueda con foco, colocación de cambio de vista junto a Ajustes y acceso a notas archivadas antiguas.
+Compilaciones debug/release, lint de ambas variantes y **97 pruebas locales** correctas, sin fallos ni omisiones. La suite conserva las regresiones del editor, casillas, metadatos, almacenamiento y selección múltiple. Incluye navegación de cuatro destinos y botón flotante a 320 dp con texto grande, ausencia de solapamientos, búsqueda con foco, colocación de cambio de vista junto a Ajustes y acceso a notas archivadas antiguas.
 
 
 En la revisión anterior, la comprobación física se realizó en el Xiaomi Redmi Note 8 Pro conectado, Android API 36. Se verificaron los cinco accesos, creación contextual de aviso, cambio de vista en Home/Notas, ausencia de búsqueda en Home, dictado inferior con teclado, creación y persistencia de una casilla desde Lista, ausencia de casillas en formato y de archivo en el menú, búsqueda con foco y filtrado, navegación durante scroll y ambas apariencias. Las dos pruebas instrumentadas también pasaron. El modo previo Como el dispositivo se restauró. Se eliminó la nota temporal y su copia TXT y se compararon todos los campos de las 9 notas originales y las 2 carpetas. Las capturas del repositorio son sintéticas; las del dispositivo se mantienen fuera del repositorio.

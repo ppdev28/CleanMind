@@ -66,7 +66,7 @@ fun HomeAgenda(
 		LazyVerticalGrid(
 			columns = GridCells.Adaptive(128.dp),
 			state = if (gridMode) gridState else agendaState,
-			contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
+			contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = FabClearance),
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 		) {

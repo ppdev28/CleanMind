@@ -13,11 +13,11 @@ Clean Mind permite guardar ideas y apuntes personales en Android. No necesitas u
 | Editor | Título, subtítulo opcional, cuerpo de la nota, estado de guardado y acciones. |
 | Ajustes | Selección de apariencia e información sobre almacenamiento y recordatorios. |
 
-La barra inferior fija muestra **Inicio, Notas, Nueva nota, Recordar y Buscar**. Nueva nota abre una hoja con **Nueva nota** y **Nuevo recordatorio**, disponible también desde Inicio; Buscar enfoca el campo de consulta. La barra se oculta mientras se escribe una búsqueda y vuelve al cerrar el teclado. Durante una selección múltiple, sus acciones quedan desactivadas hasta cancelar o completar la selección. La cabecera se oculta al bajar y reaparece al llegar al inicio; el cambio de vista está junto al engranaje de Ajustes. La pluma del propio icono de la app acompaña al nombre Clean Mind.
+La barra inferior fija muestra **Inicio, Notas, Recordar y Buscar**. El botón flotante **Nueva nota** abre una hoja con **Nueva nota** y **Nuevo recordatorio**, disponible también desde Inicio; Buscar enfoca el campo de consulta. La barra y el botón se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, el botón se oculta y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera se oculta al bajar y reaparece al llegar al inicio; el cambio de vista está junto al engranaje de Ajustes. La pluma del propio icono de la app acompaña al nombre Clean Mind.
 
 ## Crear una nota
 
-1. Pulsa **Nueva nota** en el centro de la barra inferior.
+1. Pulsa el botón flotante **Nueva nota**, abajo a la derecha.
 2. Elige **Nueva nota** en la hoja de creación.
 3. Escribe un título opcional; si lo dejas vacío, la app utiliza una primera línea legible al guardar.
 4. Añade un subtítulo opcional y el texto de la nota.
@@ -55,7 +55,7 @@ La elección de vista pertenece al estado de cada pestaña. No hay un ajuste glo
 
 ## Crear un recordatorio
 
-1. Desde Inicio, pulsa **Nueva nota → Nuevo recordatorio** en la barra inferior. También puedes abrir **Recordar** y pulsar el **+** de su cabecera.
+1. Desde Inicio, pulsa **Nueva nota → Nuevo recordatorio** en el botón flotante. También puedes abrir **Recordar** y pulsar el **+** de su cabecera.
 2. Escribe **¿Qué quieres recordar?**.
 3. Activa **Avisarme** y elige la fecha y la hora, o desactívalo para guardar un pendiente sin notificación.
 4. Añade un detalle opcional y pulsa **Guardar recordatorio**.
@@ -73,7 +73,7 @@ Pulsa la notificación para abrir su nota o **Posponer** (duración configurable
 
 ## Organizar en carpetas
 
-En **Notas** las carpetas aparecen en cuadrícula. El icono de carpeta con **+** abre **Gestionar carpetas**, donde puedes crearlas o renombrarlas. Selecciona una para consultar sus notas; el botón **Nueva nota** de la barra inferior utiliza esa carpeta. Mantén pulsada una nota y abre **Más acciones de selección → Mover a carpeta**. **Sin carpeta** reúne las notas sin asignación. Eliminar una carpeta conserva sus notas. Notas no muestra una barra de búsqueda; utiliza la pestaña **Buscar**. Estas carpetas son independientes del directorio de copias TXT de Ajustes. Consulta [Carpetas](carpetas.md).
+En **Notas** las carpetas aparecen en cuadrícula. El icono de carpeta con **+** abre **Gestionar carpetas**, donde puedes crearlas o renombrarlas. Selecciona una para consultar sus notas; el botón flotante **Nueva nota** utiliza esa carpeta. Mantén pulsada una nota y abre **Más acciones de selección → Mover a carpeta**. **Sin carpeta** reúne las notas sin asignación. Eliminar una carpeta conserva sus notas. Notas no muestra una barra de búsqueda; utiliza la pestaña **Buscar**. Estas carpetas son independientes del directorio de copias TXT de Ajustes. Consulta [Carpetas](carpetas.md).
 
 ## Buscar
 

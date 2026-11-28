@@ -40,7 +40,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.presentation.ui.components.FabClearance
 import com.example.cleannotes.presentation.ui.components.HomeAgenda
+import com.example.cleannotes.presentation.ui.components.NewNoteFab
 import com.example.cleannotes.presentation.ui.components.NotebookBottomBar
 import com.example.cleannotes.presentation.ui.components.ContentSheet
 import com.example.cleannotes.presentation.ui.components.CustomTopBar
@@ -184,6 +186,8 @@ fun NotebookScreen(
 	if (creating) NoteCreationSheet(
 		onCreate = { reminder -> creating = false; onCreate(reminder) },
 		onDismiss = { creating = false })
+	val keyboardVisible =
+		WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
 	Scaffold(
 		modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
 		containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -231,14 +235,18 @@ fun NotebookScreen(
 			}
 		},
 		bottomBar = {
-			if (WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) NotebookBottomBar(
+			if (!keyboardVisible) NotebookBottomBar(
 				selectedTab = state.selectedTab,
 				onTabSelected = { tab ->
 					onQueryChange(""); onTabSelected(tab)
 					if (tab == NotesTab.SEARCH) searchFocusRequest++
 				},
-				onCreate = { creating = true },
 				enabled = !selecting && active && !state.deletion.busy,
+			)
+		},
+		floatingActionButton = {
+			if (!keyboardVisible && !selecting) NewNoteFab(
+				onClick = { if (active && !state.deletion.busy) creating = true },
 				folderName = if (state.selectedTab == NotesTab.NOTES) state.folders.firstOrNull { it.id == state.selectedFolderId }?.name else null,
 			)
 		},
@@ -387,7 +395,7 @@ fun NotebookScreen(
 													start = 24.dp,
 													end = 24.dp,
 													top = 8.dp,
-													bottom = 24.dp,
+													bottom = FabClearance,
 												),
 											verticalArrangement = Arrangement.spacedBy(16.dp),
 											horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -592,7 +600,7 @@ private fun ReminderCollection(
 				start = 24.dp,
 				end = 24.dp,
 				top = 8.dp,
-				bottom = 24.dp
+				bottom = FabClearance
 			),
 		verticalArrangement = Arrangement.spacedBy(8.dp),
 	) {

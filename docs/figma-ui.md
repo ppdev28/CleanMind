@@ -7,7 +7,7 @@ Referencia: [Clean Mind, archivo de Figma](https://www.figma.com/design/qokv6yTT
 ## Implementación
 
 - Inicio sin barra de búsqueda y con cuadrícula adaptable, con opción de agenda vertical: separador horizontal y fecha completa, sin círculos ni etiquetas laterales y todas las notas creadas en ese día. No se limita a diez notas.
-- Cabecera opaca con ocultación al bajar y reapertura al llegar al inicio. La navegación inferior ofrece Inicio, Notas, Nueva nota, Recordar y Buscar; Buscar enfoca el campo y el cambio de vista se encuentra junto a Ajustes. Se mantienen colores y tipografía del estilo actual.
+- Cabecera opaca con ocultación al bajar y reapertura al llegar al inicio. La navegación inferior ofrece Inicio, Notas, Recordar y Buscar, con Nueva nota como botón flotante; Buscar enfoca el campo y el cambio de vista se encuentra junto a Ajustes. Se mantienen colores y tipografía del estilo actual.
 - Filtros Todas, Fijadas y Con imágenes; vistas de lista y cuadrícula.
 - Tarjetas de título, subtítulo y metadatos. Se mantiene la petición anterior de ocultar el cuerpo en Home: las vistas previas de la referencia reciben el subtítulo independiente, no una extracción del contenido.
 - Editor con guardado visible, fijado, dictado en la fila inferior, captura de listas/imágenes y hoja de recordatorio. Las herramientas de formato, compartir y exportar permanecen disponibles.

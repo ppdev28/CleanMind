@@ -162,7 +162,7 @@ fun ReminderEditorScreen(
 			)
 		},
 		bottomBar = {
-			Surface(color = MaterialTheme.colorScheme.surface) {
+			Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
 				Button(
 					onClick = {
 						if (

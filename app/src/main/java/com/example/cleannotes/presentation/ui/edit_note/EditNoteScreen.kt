@@ -248,10 +248,8 @@ fun EditNoteScreen(
 		},
 		bottomBar = {
 
-			Surface(color = MaterialTheme.colorScheme.surface) {
+			Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
 				Column(Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) {
-					HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
 					FlowRow(
 						Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
 						horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -497,7 +495,7 @@ private fun CaptureTool(
 			contentDescription = if (label == "Dictar") "Dictar por voz" else label
 		},
 		shape = RoundedCornerShape(12.dp),
-		color = MaterialTheme.colorScheme.surfaceContainer,
+		color = MaterialTheme.colorScheme.surfaceContainerHighest,
 	) {
 		Column(
 			Modifier.heightIn(min = if (compact) 48.dp else 68.dp)

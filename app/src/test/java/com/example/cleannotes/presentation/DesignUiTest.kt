@@ -3,6 +3,7 @@ package com.example.cleannotes.presentation
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.Surface
@@ -628,15 +629,15 @@ class DesignUiTest {
 
 	@Test
 	@Config(qualifiers = "es-w320dp-h740dp-mdpi")
-	fun bottomNavigationFitsFiveActionsWithoutOverlapping() {
+	fun bottomNavigationAndFabFitWithoutOverlapping() {
 		compose.setContent {
 			val density = LocalDensity.current
 			CompositionLocalProvider(LocalDensity provides Density(density.density, 1.35f)) {
 				CleanMindTheme(darkTheme = true) {
-					com.example.cleannotes.presentation.ui.components.NotebookBottomBar(
-						NotesTab.HOME,
-						{},
-						{})
+					Column {
+						com.example.cleannotes.presentation.ui.components.NewNoteFab({})
+						com.example.cleannotes.presentation.ui.components.NotebookBottomBar(NotesTab.HOME, {})
+					}
 				}
 			}
 		}
@@ -651,13 +652,16 @@ class DesignUiTest {
 		}
 		labels.forEach { label ->
 			val layouts = mutableListOf<TextLayoutResult>()
-			compose.onNodeWithText(label)
+			compose.onNodeWithText(label, useUnmergedTree = true)
 				.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
 			assertEquals(
 				label.length,
 				layouts.single().getLineEnd(layouts.single().lineCount - 1, visibleEnd = true)
 			)
 		}
+		val destination =
+			compose.onNodeWithContentDescription("Inicio").fetchSemanticsNode().boundsInRoot
+		assertEquals(80f, destination.height, 1f)
 		compose.onAllNodes(isDialog()).assertCountEquals(0)
 		screenshot("bottom-bar-compact-dark")
 	}
