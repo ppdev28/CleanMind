@@ -25,6 +25,9 @@ import com.example.cleannotes.presentation.notebook.NotebookScreen
 import com.example.cleannotes.presentation.notebook.NotesViewModel
 import com.example.cleannotes.presentation.ui.ai.AIAssistantHost
 import com.example.cleannotes.presentation.ui.ai.AICommandBar
+import com.example.cleannotes.presentation.ui.ai.AISettingsCallbacks
+import com.example.cleannotes.presentation.ui.ai.AISettingsScreen
+import com.example.cleannotes.presentation.ui.ai.AISettingsViewModel
 import com.example.cleannotes.presentation.ui.ai.placeholderFor
 import com.example.cleannotes.presentation.ui.edit_note.EditNoteScreen
 import com.example.cleannotes.presentation.ui.edit_note.viewmodel.EditNoteViewModel
@@ -98,7 +101,7 @@ fun NotesApp(
 								AIAssistantHost(
 									screen,
 									onOpenNote = { open(Destination.Editor(noteId = it)) },
-									onOpenSettings = { open(Destination.Settings) },
+									onOpenSettings = { open(Destination.AISettings) },
 								) { openAssistant ->
 								NotebookScreen(
 									state,
@@ -153,6 +156,30 @@ fun NotesApp(
 									settingsViewModel::setThemeMode,
 									goBack,
 									settingsViewModel::retry,
+									onOpenAI = { open(Destination.AISettings) },
+								)
+							}
+							entry<Destination.AISettings> {
+								val viewModel = hiltViewModel<AISettingsViewModel>()
+								val state by viewModel.state.collectAsStateWithLifecycle()
+								LaunchedEffect(viewModel) { viewModel.refreshHistory() }
+								AISettingsScreen(
+									state,
+									AISettingsCallbacks(
+										onBack = goBack,
+										onEnabled = viewModel::setEnabled,
+										onModel = viewModel::setModel,
+										onKeyInput = viewModel::onKeyInput,
+										onSaveKey = viewModel::saveKey,
+										onDeleteKey = viewModel::deleteKey,
+										onTest = viewModel::testConnection,
+										onNotes = viewModel::setAllowNotes,
+										onTasks = viewModel::setAllowTasks,
+										onSaveHistory = viewModel::setSaveHistory,
+										onClearHistory = viewModel::clearHistory,
+										onSaveLimits = viewModel::saveLimits,
+										onSaveInstructions = viewModel::saveInstructions,
+									),
 								)
 							}
 							entry<Destination.Editor> { destination ->
@@ -182,7 +209,7 @@ fun NotesApp(
 									AIAssistantHost(
 										AIScreenContext(AIScreen.EDITOR, destination.noteId),
 										onOpenNote = { open(Destination.Editor(noteId = it)) },
-										onOpenSettings = { open(Destination.Settings) },
+										onOpenSettings = { open(Destination.AISettings) },
 										prepare = viewModel::saveForAssistant,
 										onNotesChanged = viewModel::reloadAfterExternalChange,
 									) { openAssistant ->

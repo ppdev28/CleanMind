@@ -21,8 +21,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.R
 import com.example.cleannotes.model.ThemeMode
+import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.components.ContentSheet
 import com.example.cleannotes.presentation.ui.components.ScreenTopBar
+import com.example.cleannotes.presentation.ui.design.DesignRow
 import com.example.cleannotes.presentation.ui.design.MindIcons
 import com.example.cleannotes.presentation.ui.design.appSurface
 
@@ -33,6 +35,7 @@ fun SettingsScreen(
 	onBack: () -> Unit,
 	onRetry: () -> Unit,
 	storageContent: @Composable () -> Unit = { StorageSettings() },
+	onOpenAI: () -> Unit = {},
 ) {
 	val context = LocalContext.current
 	Scaffold(
@@ -98,6 +101,12 @@ fun SettingsScreen(
 							}
 					}
 				}
+				DesignRow(
+					"Inteligencia artificial",
+					AIIcons.Spark,
+					"Gemini, permisos, privacidad y límites",
+					onClick = onOpenAI,
+				)
 				Surface(
 					modifier = Modifier.appSurface(RoundedCornerShape(22.dp)),
 					shape = RoundedCornerShape(22.dp),
