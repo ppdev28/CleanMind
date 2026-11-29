@@ -147,6 +147,7 @@ class AIUiTest {
 		assertEquals(listOf("1"), discarded)
 		assertEquals(listOf(false, true), confirmed)
 		compose.onNodeWithText("Hecho · Abrir").assertDoesNotExist()
+		compose.onNodeWithText("Volcar ideas").assertDoesNotExist()
 	}
 
 	/**

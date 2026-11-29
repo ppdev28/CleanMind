@@ -85,7 +85,8 @@ fun AICommandPanel(
 			Modifier.weight(1f, fill = false),
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 		) {
-			if (idle)
+			// While there is something to decide, nothing else competes for attention.
+			if (idle && state.proposals.none { it.open })
 				item(key = "suggestions") {
 					Column {
 						FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

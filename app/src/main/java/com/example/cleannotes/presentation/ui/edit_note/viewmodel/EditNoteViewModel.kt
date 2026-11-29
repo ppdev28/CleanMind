@@ -138,12 +138,20 @@ constructor(
 		viewModelScope.launch { if (persist()) onSaved(currentNoteId) }
 	}
 
-	/** Adopts a change written elsewhere. Unsaved edits are never overwritten. */
 	fun reloadAfterExternalChange(ids: Set<Int>) {
-		val id = currentNoteId?.takeIf { it in ids } ?: return
+		if (currentNoteId in ids) refreshFromStorage()
+	}
+
+	/**
+	 * Adopts a change written elsewhere, for instance by the assistant while this editor was behind
+	 * another screen. Unsaved edits are never overwritten.
+	 */
+	fun refreshFromStorage() {
+		val id = currentNoteId ?: return
 		viewModelScope.launch {
 			saveMutex.withLock {
-				if (uiState.value.hasChanges) return@withLock
+				val state = uiState.value
+				if (state.hasChanges || state.isLoading || state.loadFailed) return@withLock
 				val note =
 					try {
 						repository.getNote(id)
@@ -152,6 +160,9 @@ constructor(
 					} catch (_: Exception) {
 						null
 					} ?: return@withLock
+				// Typing may have resumed while the note was read.
+				if (uiState.value.hasChanges) return@withLock
+				if (note.title == savedTitle && note.content == savedContent) return@withLock
 				savedTitle = note.title
 				savedContent = note.content
 				_uiState.update {

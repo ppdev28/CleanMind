@@ -230,6 +230,19 @@ class AICommandViewModelTest {
 	}
 
 	@Test
+	fun `an editor returning to the front adopts changes made meanwhile`() = test {
+		world.note(1, "Nota", "Antes")
+		val editor = editor(world.repository, 1)
+		advanceUntilIdle()
+		world.note(1, "Nota", "Cambiada por detrás")
+		editor.refreshFromStorage()
+		advanceUntilIdle()
+		assertTrue(editor.uiState.value.content.contains("por detrás"))
+		assertFalse(editor.uiState.value.hasChanges)
+		assertEquals(0, world.repository.writes)
+	}
+
+	@Test
 	fun `the editor never overwrites unsaved typing with a reload`() = test {
 		world.note(1, "Nota", "Antes")
 		val editor = editor(world.repository, 1)

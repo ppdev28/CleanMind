@@ -193,6 +193,8 @@ fun NotesApp(
 								LaunchedEffect(viewModel, destination.folderId) {
 									viewModel.setInitialFolder(destination.folderId)
 								}
+								// Runs again when the editor returns to the front.
+								LaunchedEffect(viewModel) { viewModel.refreshFromStorage() }
 								LaunchedEffect(state.exitRequested) {
 									if (state.exitRequested) goBack()
 								}
