@@ -54,7 +54,7 @@ Los avisos de nuevas versiones no implican por sí solos que la app tenga un fal
 
 Los enlaces del repositorio deben ser relativos. No incluyas rutas personales del SDK, credenciales ni instrucciones que dependan del equipo de una persona. No declares verificada una función en dispositivo si solo se ha comprobado con pruebas JVM o lectura de código.
 
-Las capturas actuales de `screenshots/` son históricas. Cuando se autorice una nueva sesión de revisión visual, podrán reemplazarse por imágenes del diseño actual y actualizarse sus referencias.
+Las capturas de `screenshots/` ilustran el README y corresponden a la versión 1.0.0, tomadas en un emulador con contenido de ejemplo. Actualízalas cuando cambie la interfaz, sin incluir notas personales.
 
 ## Preparar una distribución
 

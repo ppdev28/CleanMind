@@ -14,7 +14,7 @@ Revisión del 24 de noviembre de 2026, rama `feat/figma-complete-ui`.
 
 ## Compatibilidad
 
-Se conserva `com.example.cleannotes` como identificador y namespace, además de la base y las rutas existentes. Renombrarlos instalaría otra app o exigiría trasladar datos. El prefijo histórico del documento permanece únicamente en el lector y su prueba de compatibilidad. La URL GitHub y las capturas de `screenshots/` son históricas.
+Se conserva `com.example.cleannotes` como identificador y namespace, además de la base y las rutas existentes. Renombrarlos instalaría otra app o exigiría trasladar datos. El prefijo histórico del documento permanece únicamente en el lector y su prueba de compatibilidad. En aquella revisión, la URL GitHub y las capturas de `screenshots/` eran históricas.
 
 ## Verificación
 
