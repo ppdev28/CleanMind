@@ -23,3 +23,8 @@ local.properties
 
 # Kotlin compiler caches
 .kotlin/
+
+# Local API keys
+.env
+.env.*
+!.env.example
