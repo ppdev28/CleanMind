@@ -6,11 +6,12 @@ La interfaz está construida con Jetpack Compose y Material 3. La arquitectura u
 
 ## Funciones
 
-- Crear, editar y eliminar notas con formato visual, listas, imágenes, archivos y deshacer/rehacer.
+- Escribir notas como documentos de [bloques](docs/editor.md): títulos, listas, tareas, plegables, citas, destacados, código, imágenes, enlaces y referencias entre notas, con menús `/` y `@`, arrastre y deshacer/rehacer.
 - Dictar texto mediante el reconocimiento de voz de Android y abrir fotografías a pantalla completa.
 - Obtener vistas previas automáticas de enlaces y eliminar selecciones de notas o recordatorios.
-- Guardar automáticamente mientras escribes y mostrar el estado de guardado.
-- Eliminar casillas y recuperarlas con Deshacer; herramientas visibles y un panel único de formato.
+- Guardar automáticamente mientras escribes, mostrar el estado de guardado y conservar las notas anteriores.
+- Con Gemini activado, transformar texto desde el editor con vista previa y confirmación.
+- Añadir icono y etiquetas opcionales a las notas.
 - Consultar la actividad por fecha o cambiar a una cuadrícula adaptable.
 - Navegar con la barra inferior Inicio, Notas, Recordar y Buscar y crear con el botón flotante Nueva nota; búsqueda con foco directo, cambio de vista junto a Ajustes y hoja de creación de notas y recordatorios accesible desde Inicio.
 - Organizar notas en [carpetas](docs/carpetas.md) en cuadrícula, con creación, renombrado y movimiento.
@@ -31,6 +32,7 @@ Los recordatorios permiten notificaciones configurables, repetición y posposici
 | [Guía de uso](docs/guia-de-uso.md) | Pantallas, notas, recordatorios, búsqueda, ajustes y errores. |
 | [Desarrollo](docs/desarrollo.md) | Preparación del entorno, compilación, dependencias y artefactos. |
 | [Arquitectura](docs/arquitectura.md) | Decisión MVVM + UDF, responsabilidades, navegación y estado. |
+| [Editor por bloques](docs/editor.md) | Uso, atajos, modelo, migración, recuperación y límites. |
 | [Datos y migraciones](docs/datos-y-migraciones.md) | Modelo, Room, DataStore, compatibilidad y almacenamiento. |
 | [Asistente de IA](docs/ia.md) | Clave de API, funciones, privacidad, límites y arquitectura. |
 | [Pruebas](docs/pruebas.md) | Comandos locales, cobertura real y validación pendiente. |

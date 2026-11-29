@@ -19,7 +19,7 @@ La primera ejecución puede descargar dependencias y los componentes de Android 
 ./gradlew :app:testDebugUnitTest
 
 # Solo el editor.
-./gradlew :app:testDebugUnitTest --tests 'com.example.cleannotes.presentation.EditNoteViewModelTest'
+./gradlew :app:testDebugUnitTest --tests 'com.example.cleannotes.blocks.*' --tests 'com.example.cleannotes.editor.*' --tests '*EditNoteViewModelTest'
 
 # Solo almacenamiento y preferencias.
 ./gradlew :app:testDebugUnitTest --tests 'com.example.cleannotes.data.*'
@@ -34,7 +34,7 @@ Los filtros mostrados corresponden a las clases presentes en el repositorio.
 
 | Clase | Casos | Comportamiento comprobado |
 | --- | --- | --- |
-| `EditNoteViewModelTest` | 14 | Autoguardados sobre la misma fila, salida inmediata, escritura lenta, fallos y reintento, guardado explícito de recordatorios, salida repetida, reversión del texto, título vacío, borrador restaurado, texto literal `Remember` y fallo de carga; creación de una nota en la carpeta seleccionada y nota de solo archivo, incluida retirada de su último adjunto. |
+| `EditNoteViewModelTest` | 29 | Autoguardado sobre la misma fila, plazo máximo escribiendo sin pausa, guardado al pasar a segundo plano, salida inmediata, escritura lenta, fallos y reintento, descarte, eliminación durante una escritura, documentos ilegibles, borradores restaurados sin pisar contenido nuevo, recarga tras cambios externos, carpeta elegida, guardado explícito de recordatorios y nota de solo archivo. |
 | `NotesViewModelTest` | 12 | Filtros y búsqueda, reintento de carga, error de eliminación, detención de observación sin suscriptores y restauración de consulta/pestaña/carpeta, creación de carpetas, fallo/reintento de movimientos y borrado múltiple con error, reintento y bloqueo de envíos duplicados; acceso a notas antiguas archivadas sin reescritura y renovación de búsqueda/metadatos en copias editadas. |
 | `SettingsViewModelTest` | 1 | Conservación del tema persistido cuando falla una escritura y recuperación al reintentar. |
 | `NoteStorageTest` | 6 | Migración 2→4 con SQLite y operaciones de repositorio con IDs estables y orden de consulta; rollback entre bloques de borrado y cancelación de avisos seleccionados. |
@@ -43,16 +43,23 @@ Los filtros mostrados corresponden a las clases presentes en el repositorio.
 | `UserPreferencesRepositoryTest` | 2 | Migración del tema anterior a DataStore y conservación de una nueva selección al reabrir y limpieza de las antiguas claves de paletas conservando el modo y otras preferencias. |
 | `DestinationTest` | 1 | Serialización y deserialización de destinos con argumentos tipados. |
 | `DateUtilsTest` | 3 | Agrupación de fechas de años distintos, detección de hoy/ayer y reutilización de formatos por hilo con cambio de idioma/zona horaria. |
-| `RichEditorTest` | 13 | Compatibilidad con texto antiguo, serialización, reapertura con negrita, deshacer/rehacer, limpieza parcial, listas, casillas, espaciado, color con selección conservada y estado de la barra y continuación/salida de listas con Intro, subtítulos y conservación de metadatos al deshacer y disponibilidad del campo nativo para accesibilidad y conservación del Editable/composición IME al cambiar metadatos. |
-| `MarkdownCompatibilityTest` | 5 | Documentos normales sin cambios, lectura de documentos Markdown como texto con formato conservando metadatos y destinos de enlaces, estilos/tablas/tareas anteriores, HTML literal y texto legible para buscar/compartir. |
-| `VoiceDictationTest` | 2 | Intent de reconocimiento, resultados cancelados/vacíos, inserción en selección y deshacer conservando adjuntos. |
+| `BlockOpsTest` | 29 | Dividir, unir, borrar, duplicar, mover, soltar, sangrar y convertir bloques sin perder texto; plegables, numeración, pegado y rangos de formato. |
+| `BlockMigrationTest` | 13 | Migración de texto plano, con formato y Markdown: orden, contenido, formato, metadatos, determinismo, idempotencia, serialización y documentos ilegibles. |
+| `BlockInterchangeTest` | 7 | Ida y vuelta por Markdown y HTML, HTML de otras apps sin contenido activo, texto que no debe interpretarse y direcciones permitidas. |
+| `BlockEditorControllerTest` | 29 | Deshacer y rehacer, foco, atajos, menús `/` y `@`, referencias, formato, enlaces, código, selección, arrastre y dictado. |
+| `BlockEditTextTest` | 18 | Campo nativo: composición IME, Intro y Retroceso de teclado táctil y físico, atajos, pegado, estilos, referencias y accesibilidad. |
+| `BlockEditorUiTest` | 32 | Pantalla completa: migración sin escritura, herramientas contextuales, menús, arrastre, selección, propiedades, menú de la nota, bloques avanzados, IA con vista previa, texto grande, nota larga y colocación del menú. |
+| `BlockStorageTest` | 5 | Copia única antes de convertir, fechas y carpeta conservadas, documentos ilegibles intactos, escritura del asistente sobre bloques y exportación. |
+| `EditorAssistTest` | 12 | Envío solo del contenido elegido, permisos y límites, respuestas inválidas, cancelación y aplicación de propuestas sin perder bloques ni referencias. |
+| `MarkdownCompatibilityTest` | 3 | Estilos, tablas, tareas y código de documentos Markdown, HTML literal y texto legible para buscar y compartir. |
+| `VoiceDictationTest` | 2 | Intent de reconocimiento, resultados cancelados o vacíos, inserción en la selección y deshacer conservando adjuntos. |
 | `AttachmentsAndLinksTest` | 3 | Serialización, historial, copia privada independiente y validación de rutas, extracción de URLs y metadatos HTML. |
 | `AppColorsTest` | 1 | Acento azul acero fijo y contraste de texto/acciones en claro y oscuro. |
 | `ExampleUnitTest` | 1 | Prueba aritmética de ejemplo del proyecto; no valida funcionalidad de Clean Mind. |
 | `ReminderExportTest` | 5 | Repetición y serialización, programación/recuperación/cancelación de alarmas, TXT UTF-8 y paginación visual de exportación. |
-| `DesignUiTest` | 22 | Capturas locales, privacidad de previews, compartir con pulsación larga, búsqueda/cuadrícula, herramientas inferiores del editor, completado, ajustes, selección de fecha/hora y formulario independiente con confirmación al descartar y filtrado/movimiento de notas entre carpetas y exclusión de Volver en destinos ocultos, carpetas en cuadrícula y ausencia de búsqueda en Notas y botones del editor sin palabras partidas ni truncadas a 320 dp con fuente 1.35; ocultación al descender, permanencia oculta al invertir el scroll a mitad de la lista y reapertura al llegar al inicio, conservando los límites del contenido fuera de las barras; ausencia de personalización de paletas en Ajustes y borrado múltiple confirmado en Home y recordatorios sin completar avisos; navegación inferior de 80 dp con botón flotante de creación, creación contextual de avisos y ubicación del dictado, manteniendo Lista y retirando las casillas del formato. |
+| `DesignUiTest` | 18 | Capturas locales, privacidad de previews, compartir con pulsación larga, búsqueda y cuadrícula, completado, ajustes, selección de fecha y hora, formulario de recordatorio con confirmación al descartar, carpetas, cabecera que se oculta y reaparece, borrado múltiple, navegación inferior y botón flotante. |
 
-Total actual: **97 pruebas locales**, de las cuales una es el ejemplo aritmético original. Esta cifra describe la suite actual y debe revisarse al añadir o retirar casos; no es un porcentaje de cobertura de código.
+Total actual: **335 pruebas locales** (334 superadas y 1 omitida, `GeminiLiveTest`, que necesita una clave); una es el ejemplo aritmético original. La tabla no detalla las clases del asistente, descritas en [Asistente de IA](ia.md). Esta cifra describe la suite actual; no es un porcentaje de cobertura de código.
 
 Las pruebas de ViewModel usan `kotlinx-coroutines-test` para controlar la ejecución y el tiempo virtual. `FakeNoteRepository` permite simular lentitud, errores y cambios observables.
 
@@ -108,7 +115,7 @@ Se creó una carpeta y una nota dentro de ella, se renombró, se movió la nota 
 - Permisos denegados, reinicio, restricciones de batería y repeticiones durante periodos largos en hardware real.
 - Migración desde una instalación real de la base de datos versión 2, backup y restauración del sistema.
 
-`app/src/androidTest/` contiene dos pruebas instrumentadas: el identificador del paquete y el pegado de una URI de imagen desde el portapapeles real a `RichNoteEditor`. La segunda crea una imagen temporal propia, restaura el portapapeles en `finally` y no modifica notas. No constituyen una suite completa de navegación.
+`app/src/androidTest/` contiene dos pruebas instrumentadas: el identificador del paquete y el pegado de una URI de imagen desde el portapapeles real a un campo del editor. La segunda crea una imagen temporal propia, restaura el portapapeles en `finally` y no modifica notas. No constituyen una suite completa de navegación.
 
 ## Añadir pruebas útiles
 
@@ -269,3 +276,21 @@ Cubren el protocolo y los errores de Gemini contra un servidor HTTP local (strea
 En un emulador Android API 35 pasaron las **3 pruebas instrumentadas** de IA: cifrado con Keystore (incluida la detección de archivos alterados) y recorrido enviar–editar–confirmar–guardar en una base Room en memoria, con proveedor simulado. También se recorrió la app y una release firmada con la clave de depuración: activar la IA, guardar una clave ficticia y comprobar la conexión y una petición contra el servidor real de Google, que la rechazó como se esperaba, sin crashes. Los cuerpos de petición generados por la app para todos los modos superaron el análisis de campos del servidor real.
 
 **No verificado:** ninguna respuesta real de Gemini, porque no se dispuso de una clave. Quedan sin comprobar la validación del contenido de los esquemas por la API, la calidad de las respuestas y las cuotas. No se instaló ni probó nada en los teléfonos físicos.
+
+## Editor por bloques · 29 de noviembre de 2026
+
+Tras `clean`, `:app:testDebugUnitTest`, `:app:assembleDebug`, `:app:lintDebug`, `:app:lintRelease`, `:app:assembleRelease` y `:app:assembleDebugAndroidTest` terminaron correctamente: **335 pruebas, 334 superadas, 0 fallos y 1 omitida**. La rama de partida tenía 194. Lint no informa errores; permanecen recomendaciones de dependencias, API y KTX.
+
+Se retiraron `RichEditorTest` y los casos de `MarkdownCompatibilityTest` y `DesignUiTest` ligados al editor anterior; sus comportamientos se comprueban ahora en las clases de bloques.
+
+En un emulador Android API 35 (1080×2400), actualizando una instalación anterior con sus notas:
+
+- Abrir notas de texto, con formato y Markdown no escribió ninguna fila; editar una modificó solo esa fila y dejó una copia idéntica al original. El comando de recuperación restauró el contenido byte a byte.
+- Teclado táctil LatinIME: Intro, Retroceso al inicio, menú `/` filtrado y elegido con Intro, referencia `@`, atajo de lista y selección de texto.
+- Arrastre con pulsación larga, navegación a una referencia y regreso, nota nueva con foco inmediato, apariencia clara y oscura, horizontal, texto al 150 % y nota de 800 líneas sin ANR. Las métricas de fluidez del emulador sin GPU no son representativas.
+- Compilación release con R8 firmada con la clave local de desarrollo: apertura, migración y guardado.
+- **5 pruebas instrumentadas** superadas, incluido el pegado de una imagen desde el portapapeles.
+
+La revisión en el emulador corrigió imágenes que tapaban bloques, el menú sobre la línea escrita, el desplazamiento involuntario al arrastrar, la pérdida del historial al volver de una referencia y la falta de altura en horizontal.
+
+**No verificado:** respuestas reales de Gemini, TalkBack, ratón o escritorio, teléfonos físicos y dispositivos anteriores a Android 15. No se instaló nada en los teléfonos conectados.

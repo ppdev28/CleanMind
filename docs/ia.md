@@ -15,7 +15,7 @@ La clave se cifra con AES-256-GCM y una clave de Android Keystore, en `noBackupF
 
 ## Uso
 
-La barra aparece sobre la navegación inferior en Inicio, Notas, Recordar y Buscar. En el editor de notas es el icono de la barra superior. El editor de recordatorios no la incluye.
+La barra aparece sobre la navegación inferior en Inicio, Notas, Recordar y Buscar. En el editor de notas está en **Más opciones → Asistente**. El editor de recordatorios no la incluye.
 
 | Función | Cómo |
 | --- | --- |
@@ -30,14 +30,18 @@ La barra aparece sobre la navegación inferior en Inicio, Notas, Recordar y Busc
 
 Cada propuesta se puede marcar, editar o descartar. **Confirmar selección** y **Confirmar todo** aplican los cambios uno a uno; solo aparece «Hecho» cuando se ha guardado. Una propuesta se aplica como máximo una vez, los posibles duplicados llegan sin marcar y una petición nueva reemplaza las propuestas pendientes. Cerrar el panel cancela la generación.
 
+## Acciones dentro del editor
+
+**Acciones de IA** transforma la selección, un bloque o la nota completa: resumir, mejorar, simplificar, corregir ortografía, extraer tareas, convertir en checklist, organizar, dividir en pasos y sugerir título o etiquetas. Es una petición sin herramientas ni historial que envía **solo** el texto elegido, hasta 12.000 caracteres y 150 bloques. El resultado se previsualiza y solo se aplica al confirmarlo. Requiere **Acceso a notas**. Ver [Editor por bloques](editor.md#acciones-de-ia).
+
 ## Correspondencia con las entidades de la app
 
 | Concepto | En Clean Mind |
 | --- | --- |
-| Nota, idea, pensamiento, lista | Nota, con casillas si es una lista |
+| Nota, idea, pensamiento, lista | Nota, con bloques de tarea si es una lista |
 | Tarea y recordatorio | Recordatorio, con fecha de aviso opcional |
 | Subtareas | Casillas de una nota |
-| Categorías y etiquetas | Carpetas (no existen etiquetas) |
+| Categorías y etiquetas | Carpetas; las etiquetas de nota solo se editan y sugieren en el editor |
 | Prioridad, duración, dependencias | No se guardan; se comentan en la respuesta. Se puede proponer fijar una nota |
 
 No se ha cambiado el esquema de Room ni se han añadido entidades.
@@ -128,7 +132,7 @@ adb -s emulator-5554 shell am instrument -w -e package com.example.cleannotes.ai
 - Validar respuestas reales de Gemini con una clave: calidad, llamadas a herramientas, salidas estructuradas y cifras de cuota.
 - Resolver el uso de servicios de pago antes de distribuir en Europa.
 - Barra en el editor de recordatorios y selección de varias notas como contexto.
-- Reemplazar texto de una nota (hoy solo se añade, para no perder formato).
+- Reemplazar texto desde el asistente general (solo añade); el reemplazo con vista previa está en las acciones del editor.
 - Conservar propuestas si Android cierra el proceso.
 - Traducir la interfaz: los textos del asistente están en español.
 

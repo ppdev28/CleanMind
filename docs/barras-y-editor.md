@@ -18,6 +18,8 @@ La pulsación larga selecciona directamente una nota o recordatorio, sin hoja in
 
 ## Editor
 
+> Sustituido por el [editor por bloques](editor.md). Este apartado describe la revisión anterior.
+
 La fila inferior ofrece **Dictar, Lista, Imagen y Recordar**. Con teclado usa iconos compactos y con texto grande puede distribuirse en dos filas para evitar recortes.
 
 Se retira el menú global de tres puntos: Compartir está en la cabecera, Deshacer/Rehacer en la barra de formato y las inserciones en la fila inferior. Todos los botones de la barra de formato, incluido Más formato y espaciado, comparten el mismo scroll horizontal; no hay un botón fijo que recorte las opciones al pasar por debajo. El panel completo de formato y las opciones propias de cada imagen permanecen disponibles.
