@@ -107,10 +107,10 @@ internal fun BlockToolbar(
 							controller.indent()
 						}
 						tool(MindIcons.SwapHoriz, "Convertir bloques", some, actions.convert)
-						tool(MindIcons.ContentCopy, "Duplicar bloques", some) {
+						tool(MindIcons.Duplicate, "Duplicar bloques", some) {
 							controller.duplicate()
 						}
-						tool(MindIcons.TextFields, "Copiar bloques", some, actions.copy)
+						tool(MindIcons.ContentCopy, "Copiar bloques", some, actions.copy)
 						tool(MindIcons.Delete, "Eliminar bloques", some, actions.delete)
 						tool(MindIcons.SelectAll, "Seleccionar todos") { controller.selectAll() }
 					}

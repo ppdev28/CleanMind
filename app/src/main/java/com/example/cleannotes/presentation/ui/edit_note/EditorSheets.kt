@@ -159,8 +159,8 @@ internal fun BlockActionsSheet(
 			ActionRow("Reducir nivel", MindIcons.FormatIndentDecrease) { run(controller::outdent) }
 			if (block.type != BlockType.IMAGE)
 				ActionRow("Convertir en…", MindIcons.SwapHoriz) { run(onConvert) }
-			ActionRow("Duplicar", MindIcons.ContentCopy) { run(controller::duplicate) }
-			ActionRow("Copiar", MindIcons.TextFields) { run(onCopy) }
+			ActionRow("Duplicar", MindIcons.Duplicate) { run(controller::duplicate) }
+			ActionRow("Copiar", MindIcons.ContentCopy) { run(onCopy) }
 			ActionRow("Seleccionar varios", MindIcons.SelectAll) {
 				run { controller.startSelection(block.id) }
 			}

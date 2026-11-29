@@ -1,20 +1,31 @@
 package com.example.cleannotes.presentation.ui.edit_note.blocks
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.blocks.BlockOps
 import com.example.cleannotes.presentation.ui.edit_note.EditorContext
 
-private fun key(id: String) = "block:$id"
+private const val KEY_PREFIX = "block:"
+
+private fun key(id: String) = KEY_PREFIX + id
 
 /**
  * The document: a header, the blocks and whatever follows them, in one scrolling column. Only the
@@ -37,6 +48,9 @@ internal fun BlockList(
 	val numbers = remember(blocks) { BlockOps.numbers(blocks) }
 	val palette = rememberEditorPalette()
 	val spacing = EditorSpacing(controller.document)
+	val drag = remember { BlockDragState() }
+	val order = shown.map { it.id }
+	if (drag.dragged != null) DragTracking(drag, state, order)
 	// A new cursor position outside the screen is brought into view so its field can exist.
 	val requested = controller.focusRequest?.caret?.blockId
 	LaunchedEffect(requested) {
@@ -46,13 +60,32 @@ internal fun BlockList(
 		if (index >= 0 && state.layoutInfo.visibleItemsInfo.none { it.key == key(requested) })
 			state.animateScrollToItem(index + 1)
 	}
+	val indicator = MaterialTheme.colorScheme.primary
 	LazyColumn(
-		modifier = modifier,
+		modifier =
+			modifier
+				.onGloballyPositioned { drag.list = it }
+				.drawWithContent {
+					drawContent()
+					drag.target?.let {
+						drawRoundRect(
+							indicator,
+							Offset(BlockGutter.toPx(), it.line - 1.5.dp.toPx()),
+							Size(size.width - 2 * BlockGutter.toPx(), 3.dp.toPx()),
+							CornerRadius(2.dp.toPx()),
+						)
+					}
+				},
 		state = state,
 		contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
 	) {
 		item(key = "header") { header() }
-		items(shown, key = { key(it.id) }, contentType = { it.type }) { block ->
+		items(
+			shown,
+			key = { key(it.id) },
+			// Converting between text types keeps the same field, so the keyboard stays open.
+			contentType = { if (it.type.textual) "text" else it.type },
+		) { block ->
 			BlockRow(
 				block,
 				numbers[block.id],
@@ -64,6 +97,10 @@ internal fun BlockList(
 				spacing,
 				enabled,
 				solitary = blocks.size == 1,
+				modifier =
+					if (drag.dragged == block.id) Modifier.alpha(0.4f) else Modifier,
+				drag = drag,
+				menu = { SuggestionMenu(it, controller) },
 			)
 		}
 		item(key = "end") {
@@ -83,5 +120,48 @@ internal fun BlockList(
 			)
 		}
 		item(key = "footer") { footer() }
+	}
+}
+
+/** While dragging, the target follows the pointer and the list scrolls near its edges. */
+@Composable
+private fun DragTracking(drag: BlockDragState, state: LazyListState, order: List<String>) {
+	val current by rememberUpdatedState(order)
+	val edge = with(LocalDensity.current) { 72.dp.toPx() }
+	LaunchedEffect(drag, state) {
+		snapshotFlow { drag.pointer to state.layoutInfo }
+			.collect { (pointer, info) ->
+				val spans =
+					info.visibleItemsInfo.mapNotNull { item ->
+						val key = item.key as? String
+						if (key == null || !key.startsWith(KEY_PREFIX)) null
+						else {
+							val top = (item.offset - info.viewportStartOffset).toFloat()
+							BlockSpan(key.removePrefix(KEY_PREFIX), top, top + item.size)
+						}
+					}
+				drag.target = dropTarget(spans, current, pointer)
+			}
+	}
+	val speed by
+		remember(drag, state, edge) {
+			derivedStateOf {
+				val height = state.layoutInfo.viewportSize.height
+				val beyond =
+					when {
+						drag.pointer < edge && state.canScrollBackward -> drag.pointer - edge
+						drag.pointer > height - edge && state.canScrollForward ->
+							drag.pointer - (height - edge)
+						else -> 0f
+					}
+				(beyond / 4).coerceIn(-48f, 48f)
+			}
+		}
+	val scrolling = speed != 0f
+	LaunchedEffect(scrolling) {
+		while (scrolling) {
+			withFrameNanos {}
+			state.scrollBy(speed)
+		}
 	}
 }

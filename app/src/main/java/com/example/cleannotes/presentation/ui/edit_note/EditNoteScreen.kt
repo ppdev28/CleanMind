@@ -143,8 +143,13 @@ fun EditNoteScreen(
 				override fun openReference(noteId: Int, createdAt: Long) = follow(noteId, createdAt)
 
 				override fun showBlockMenu(id: String) {
-					controller.highlight(id)
-					blockMenu = true
+					if (controller.selecting) controller.toggleSelected(id)
+					else {
+						if (controller.activeId != id || !controller.focused)
+							controller.highlight(id)
+						keyboard?.hide()
+						blockMenu = true
+					}
 				}
 
 				override fun showError(message: String) = message(text = message)

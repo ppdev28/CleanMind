@@ -8,6 +8,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -34,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -188,23 +192,28 @@ internal fun BlockRow(
 	enabled: Boolean,
 	solitary: Boolean,
 	modifier: Modifier = Modifier,
-	handle: @Composable BoxScope.() -> Unit = {},
+	drag: BlockDragState = remember { BlockDragState() },
 	menu: @Composable (BlockEditText) -> Unit = {},
 ) {
 	val active = controller.activeId == block.id && controller.focused
 	val selecting = controller.selecting
 	val selected = selecting && block.id in controller.selected
 	val highlighted = controller.highlighted == block.id
-	// The block being written stays alive when scrolled away, keeping the keyboard open.
+	// A row stays alive while it is written or dragged, even when scrolled away: the keyboard
+	// stays open and the gesture is not cut off.
 	val pinnable = LocalPinnableContainer.current
-	DisposableEffect(pinnable, controller.activeId == block.id) {
-		val pin = if (controller.activeId == block.id) pinnable?.pin() else null
+	val keep = controller.activeId == block.id || drag.dragged == block.id
+	DisposableEffect(pinnable, keep) {
+		val pin = if (keep) pinnable?.pin() else null
 		onDispose { pin?.release() }
 	}
+	val pointer = remember { MutableInteractionSource() }
+	val hovered by pointer.collectIsHoveredAsState()
 	Box(
 		modifier
 			.fillMaxWidth()
 			.testTag("block")
+			.hoverable(pointer)
 			.background(
 				if (selected) MaterialTheme.colorScheme.tertiaryContainer
 				else androidx.compose.ui.graphics.Color.Transparent
@@ -250,7 +259,14 @@ internal fun BlockRow(
 				Box(frame) {
 					MediaBlock(block, controller, actions, context, enabled && !selecting)
 				}
-			if (selecting) Checkbox(selected, null, Modifier.padding(start = 8.dp).size(32.dp))
+			if (selecting)
+				Box(
+					Modifier.padding(start = 12.dp)
+						.size(20.dp, with(LocalDensity.current) { 20.sp.toDp() }),
+					contentAlignment = Alignment.Center,
+				) {
+					Checkbox(selected, null)
+				}
 		}
 		if (selecting)
 			Box(
@@ -264,7 +280,20 @@ internal fun BlockRow(
 								.trim()
 					}
 			)
-		handle()
+		// Only the block in use, or under the mouse, offers its handle.
+		if (selecting || enabled && (active || highlighted || hovered || drag.dragged == block.id))
+			DragHandle(
+				block.id,
+				drag,
+				controller,
+				onMenu = { actions.showBlockMenu(block.id) },
+				modifier =
+					Modifier.align(if (selecting) Alignment.TopEnd else Alignment.TopStart)
+						.padding(
+							start = if (selecting) 0.dp else DepthIndent * block.depth,
+							top = if (block.type.heading) 12.dp else 0.dp,
+						),
+			)
 	}
 }
 
@@ -329,42 +358,41 @@ private fun Prefix(block: Block, number: Int?, controller: BlockEditorController
 	}
 }
 
-/** The quiet decoration of quotes, callouts and code. Other blocks have none. */
+/**
+ * The quiet decoration of quotes, callouts and code. Every type shares one layout structure, so
+ * converting a block never recreates its text field.
+ */
 @Composable
 private fun TextContainer(type: BlockType, modifier: Modifier, content: @Composable () -> Unit) {
 	val colors = MaterialTheme.colorScheme
-	when (type) {
-		BlockType.QUOTE ->
-			Box(
-				modifier
-					.drawBehind {
+	val decoration =
+		when (type) {
+			BlockType.QUOTE ->
+				Modifier.drawBehind {
 						val width = 3.dp.toPx()
-						val x = if (layoutDirection.name == "Ltr") width / 2 else size.width - width / 2
+						val x =
+							if (layoutDirection == LayoutDirection.Ltr) width / 2
+							else size.width - width / 2
 						drawLine(colors.outline, Offset(x, 0f), Offset(x, size.height), width)
 					}
 					.padding(start = 16.dp, top = 2.dp, bottom = 2.dp)
-			) {
-				content()
-			}
-		BlockType.CALLOUT ->
-			Row(
-				modifier
-					.background(colors.surfaceContainer, RoundedCornerShape(12.dp))
-					.padding(12.dp),
-				horizontalArrangement = Arrangement.spacedBy(12.dp),
-			) {
-				Icon(MindIcons.Callout, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
-				Box(Modifier.weight(1f)) { content() }
-			}
-		BlockType.CODE ->
-			Box(
-				modifier
-					.background(colors.surfaceContainerHigh, RoundedCornerShape(12.dp))
+			BlockType.CALLOUT ->
+				Modifier.background(colors.surfaceContainer, RoundedCornerShape(12.dp))
 					.padding(12.dp)
-			) {
-				content()
-			}
-		else -> Box(modifier) { content() }
+			BlockType.CODE ->
+				Modifier.background(colors.surfaceContainerHigh, RoundedCornerShape(12.dp))
+					.padding(12.dp)
+			else -> Modifier
+		}
+	Row(modifier.then(decoration)) {
+		if (type == BlockType.CALLOUT)
+			Icon(
+				MindIcons.Callout,
+				null,
+				Modifier.padding(end = 12.dp).size(20.dp),
+				tint = colors.onSurfaceVariant,
+			)
+		Box(Modifier.weight(1f)) { content() }
 	}
 }
 
@@ -387,7 +415,6 @@ private fun TextBlock(
 		onReset = {
 			controller.detach(it.blockId, it)
 			it.listener = null
-			it.clearFocus()
 		},
 		onRelease = {
 			controller.detach(it.blockId, it)

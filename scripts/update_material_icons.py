@@ -69,6 +69,7 @@ CLASSIC = {
     "Checklist": "checklist",
     "Code": "code",
     "DragIndicator": "drag_indicator",
+    "Duplicate": "library_add",
     "ExpandLess": "expand_less",
     "ExpandMore": "expand_more",
     "FormatClear": "format_clear",

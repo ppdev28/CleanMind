@@ -331,6 +331,129 @@ class BlockEditorUiTest {
 		screenshot("block-editor-light")
 	}
 
+	/** Types one character at a time, as a keyboard commits them. */
+	private fun type(field: BlockEditText, value: String) {
+		value.forEach { char ->
+			compose.runOnIdle { field.text.insert(field.selectionEnd, char.toString()) }
+			compose.waitForIdle()
+		}
+	}
+
+	@Test
+	fun typingASlashOpensAFilteredMenuThatReplacesTheCommand() {
+		show(note(block("", id = "a")))
+		focus("", 0)
+		val field = fields().single()
+		type(field, "/")
+		compose.onNodeWithText("Título 1").assertIsDisplayed()
+		compose.onNodeWithText("/heading").assertIsDisplayed()
+		type(field, "cit")
+		compose.onNodeWithText("Título 1").assertDoesNotExist()
+		screenshot("slash-menu-dark")
+		compose.onNodeWithText("Cita").performClick()
+		compose.waitForIdle()
+		assertEquals(BlockType.QUOTE, blocks.single().type)
+		assertEquals("", blocks.single().text)
+		compose.onNodeWithText("/quote").assertDoesNotExist()
+	}
+
+	@Test
+	fun theEnterKeyChoosesFromTheMenuAndNeverSplitsTheLine() {
+		show(note(block("", id = "a")))
+		focus("", 0)
+		val field = fields().single()
+		type(field, "/todo")
+		compose.runOnIdle { field.text.insert(field.selectionEnd, "\n") }
+		compose.waitForIdle()
+		assertEquals(listOf(BlockType.CHECKLIST), blocks.map { it.type })
+		assertEquals("", blocks.single().text)
+		assertEquals("", fields().single().text.toString())
+	}
+
+	@Test
+	fun typingAnAtSignReferencesANote() {
+		show(
+			note(block("Revisar ", id = "a")),
+			editorContext =
+				EditorContext(loaded = true, notes = listOf(NoteTarget(4, "CoreOps", 40))),
+		)
+		focus("Revisar ", 8)
+		type(fields().single(), "@Core")
+		compose.onNodeWithText("CoreOps").performClick()
+		compose.waitForIdle()
+		assertEquals("Revisar @CoreOps ", blocks.single().text)
+		assertEquals(setOf(4), latest().referencedNoteIds)
+		screenshot("reference-dark")
+	}
+
+	@Test
+	fun theHandleAppearsForTheBlockInUseAndItsMenuMovesIt() {
+		show(note(block("Uno"), block("Dos")))
+		compose.onNodeWithContentDescription("Mover bloque").assertDoesNotExist()
+		focus("Dos", 3)
+		compose.onNodeWithContentDescription("Mover bloque").performClick()
+		compose.onNodeWithText("Bloque · Texto").assertIsDisplayed()
+		compose.onNodeWithText("Subir").performClick()
+		compose.waitForIdle()
+		assertEquals(listOf("Dos", "Uno"), blocks.map { it.text })
+	}
+
+	@Test
+	fun holdingTheHandleDragsTheBlockToANewPlace() {
+		show(note(block("Uno"), block("Dos"), block("Tres")))
+		focus("Tres", 4)
+		val handle = compose.onNodeWithContentDescription("Mover bloque")
+		val top = IntArray(2).also(field("Uno")::getLocationInWindow)[1]
+		val bottom = IntArray(2).also(field("Tres")::getLocationInWindow)[1]
+		handle.performTouchInput { down(center) }
+		compose.mainClock.advanceTimeBy(1_000)
+		handle.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, -20f)) }
+		compose.waitForIdle()
+		handle.performTouchInput {
+			moveBy(androidx.compose.ui.geometry.Offset(0f, (top - bottom).toFloat()))
+		}
+		compose.mainClock.advanceTimeBy(100)
+		screenshot("drag-dark")
+		handle.performTouchInput { up() }
+		compose.waitForIdle()
+		assertEquals(listOf("Tres", "Uno", "Dos"), blocks.map { it.text })
+		compose.onNodeWithText("Bloque · Texto").assertDoesNotExist()
+	}
+
+	@Test
+	fun severalBlocksCanBeSelectedDeletedAndRecovered() {
+		show(note(block("Uno"), block("Dos"), block("Tres")))
+		compose.onNodeWithContentDescription("Más opciones").performClick()
+		compose.onNodeWithText("Seleccionar bloques").performClick()
+		compose.waitForIdle()
+		compose.onNodeWithContentDescription("Seleccionar bloque Texto Uno").performClick()
+		compose.waitForIdle()
+		compose.onNodeWithContentDescription("2 bloques seleccionados").assertExists()
+		screenshot("selection-dark")
+		compose.onNodeWithContentDescription("Eliminar bloques").performScrollTo().performClick()
+		compose.waitForIdle()
+		assertEquals(listOf("Dos"), blocks.map { it.text })
+		compose.onNodeWithText("Bloque eliminado · Deshacer").performClick()
+		compose.waitForIdle()
+		assertEquals(listOf("Uno", "Dos", "Tres"), blocks.map { it.text })
+	}
+
+	@Test
+	fun theDropTargetFollowsTheMiddleOfEachBlock() {
+		val spans =
+			listOf(
+				com.example.cleannotes.presentation.ui.edit_note.blocks.BlockSpan("a", 0f, 40f),
+				com.example.cleannotes.presentation.ui.edit_note.blocks.BlockSpan("b", 40f, 80f),
+			)
+		val order = listOf("a", "b", "c")
+		fun target(y: Float) =
+			com.example.cleannotes.presentation.ui.edit_note.blocks.dropTarget(spans, order, y)
+		assertEquals("a", target(10f)!!.beforeId)
+		assertEquals("b", target(30f)!!.beforeId)
+		assertEquals("c", target(70f)!!.beforeId)
+		assertEquals(80f, target(500f)!!.line)
+	}
+
 	private fun screenshot(name: String) {
 		compose.waitForIdle()
 		compose.runOnIdle {

@@ -473,22 +473,20 @@ object BlockOps {
 		newId: () -> String = ::newBlockId,
 	): Edit {
 		val target = blocks.firstOrNull { it.id == id }
-		val reuse = target != null && target.isBlank
-		if (target != null && reuse && chosen.type.textual) {
-			val converted = convert(blocks, target.id, chosen.type)
-			return converted.copy(focus = Caret(target.id, target.text.length))
+		if (target != null && target.isBlank) {
+			if (chosen.type.textual) {
+				val converted = convert(blocks, target.id, chosen.type)
+				return converted.copy(focus = Caret(target.id, target.text.length))
+			}
+			// The empty line moves below the new block: its field, and the keyboard, stay.
+			val line = convert(blocks, target.id, BlockType.PARAGRAPH).blocks
+			val above = insertBefore(line, target.id, listOf(chosen.withDepth(0))).blocks
+			return Edit(above, Caret(target.id, 0))
 		}
-		var result =
-			if (target != null && reuse)
-				replace(
-					blocks,
-					chosen.copy(id = target.id, properties = target.properties.copy(checked = false)),
-				)
-			else insertAfter(blocks, id, listOf(chosen)).blocks
-		val placed = if (reuse) target.id else chosen.id
-		if (chosen.type.textual) return Edit(result, Caret(placed, chosen.text.length))
+		var result = insertAfter(blocks, id, listOf(chosen)).blocks
+		if (chosen.type.textual) return Edit(result, Caret(chosen.id, chosen.text.length))
 		// There must always be somewhere to keep writing.
-		val index = result.indexOfFirst { it.id == placed }
+		val index = result.indexOfFirst { it.id == chosen.id }
 		val next = result.getOrNull(index + 1)
 		if (next == null || !next.type.textual) {
 			val paragraph = textBlock(depth = result[index].depth, id = newId())
