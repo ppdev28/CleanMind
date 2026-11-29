@@ -9,6 +9,8 @@ import androidx.compose.ui.res.stringResource
 import com.example.cleannotes.R
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
+import com.example.cleannotes.model.isPendingTask
+import com.example.cleannotes.model.matches
 import com.example.cleannotes.presentation.ui.design.DesignIconButton
 import com.example.cleannotes.presentation.ui.design.MindIcons
 
@@ -18,7 +20,7 @@ internal fun visibleNotes(state: NotesUiState, filter: String): List<Note> {
 	return state.allNotes.filter { note ->
 		when (state.selectedTab) {
 			NotesTab.HOME -> !note.isReminder
-			NotesTab.REMINDERS -> note.document.let { (note.isReminder || it.reminder != null) && !it.reminderCompleted }
+			NotesTab.REMINDERS -> note.isPendingTask
 			NotesTab.NOTES, NotesTab.SEARCH -> {
 				val matchesFilter = when (filter) {
 					"Fijadas" -> note.document.pinned
@@ -27,10 +29,7 @@ internal fun visibleNotes(state: NotesUiState, filter: String): List<Note> {
 				}
 				matchesFilter && if (state.selectedTab == NotesTab.NOTES) {
 					!note.isReminder && (state.selectedFolderId == null || if (state.selectedFolderId == 0) note.folderId == null else note.folderId == state.selectedFolderId)
-				} else term.isBlank() || note.title.contains(term, true) || note.searchableText.contains(
-					term,
-					true
-				)
+				} else note.matches(term)
 			}
 		}
 	}
