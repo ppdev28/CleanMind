@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.model.blocks.BlockContent
 import com.example.cleannotes.model.blocks.BlockType
 import com.example.cleannotes.model.blocks.MarkKind
 import com.example.cleannotes.model.blocks.normalizedUrl
@@ -142,6 +143,8 @@ internal fun BlockActionsSheet(
 	onConvert: () -> Unit,
 	onCopy: () -> Unit,
 	onDelete: () -> Unit,
+	onOpenLink: (String) -> Unit,
+	onOpenNote: (noteId: Int, createdAt: Long) -> Unit,
 	onDismiss: () -> Unit,
 ) {
 	val block = controller.blocks.firstOrNull { it.id == controller.anchorId } ?: return
@@ -151,6 +154,21 @@ internal fun BlockActionsSheet(
 	}
 	EditorSheet("Bloque · ${SlashCommands.label(block.type)}", onDismiss) {
 		Column {
+			when (val content = block.content) {
+				is BlockContent.Link -> {
+					ActionRow("Abrir enlace", MindIcons.OpenInNew) {
+						run { onOpenLink(content.url) }
+					}
+					ActionRow("Editar enlace", MindIcons.Link) {
+						run { controller.onRequest(BlockRequest.LINK) }
+					}
+				}
+				is BlockContent.NoteReference ->
+					ActionRow("Abrir nota", MindIcons.OpenInNew) {
+						run { onOpenNote(content.noteId, content.noteCreatedAt) }
+					}
+				else -> Unit
+			}
 			ActionRow("Insertar arriba", MindIcons.ArrowUpward) { run(controller::insertAbove) }
 			ActionRow("Insertar debajo", MindIcons.ArrowDownward) { run(controller::insertBelow) }
 			ActionRow("Subir", MindIcons.ExpandLess) { run { controller.move(up = true) } }
@@ -319,7 +337,7 @@ internal fun ImageSheet(
 }
 
 @Composable
-internal fun LinkDialog(
+internal fun LinkSheet(
 	url: String,
 	label: String,
 	existing: Boolean,
@@ -331,47 +349,42 @@ internal fun LinkDialog(
 	var address by rememberSaveable { mutableStateOf(url) }
 	var text by rememberSaveable { mutableStateOf(label) }
 	val valid = normalizedUrl(address)
-	AlertDialog(
-		onDismissRequest = onDismiss,
-		title = { Text(if (existing) "Editar enlace" else "Añadir enlace") },
-		text = {
-			Column(
-				Modifier.verticalScroll(rememberScrollState()),
-				verticalArrangement = Arrangement.spacedBy(8.dp),
-			) {
-				OutlinedTextField(
-					address,
-					{ address = it },
-					label = { Text("Dirección") },
-					placeholder = { Text("https://…") },
-					singleLine = true,
-					isError = address.isNotBlank() && valid == null,
-					supportingText =
-						if (address.isNotBlank() && valid == null) {
-							{ Text("Usa una dirección web o de correo.") }
-						} else null,
-					keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-				)
-				OutlinedTextField(
-					text,
-					{ text = it },
-					label = { Text("Texto (opcional)") },
-					singleLine = true,
-				)
-				if (existing)
-					Row {
-						TextButton(onClick = { onOpen(url) }) { Text("Abrir") }
-						TextButton(onClick = onRemove) { Text("Quitar enlace") }
-					}
+	EditorSheet(if (existing) "Editar enlace" else "Añadir enlace", onDismiss) {
+		OutlinedTextField(
+			address,
+			{ address = it },
+			Modifier.fillMaxWidth(),
+			label = { Text("Dirección") },
+			placeholder = { Text("https://…") },
+			singleLine = true,
+			isError = address.isNotBlank() && valid == null,
+			supportingText =
+				if (address.isNotBlank() && valid == null) {
+					{ Text("Usa una dirección web o de correo.") }
+				} else null,
+			keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+		)
+		OutlinedTextField(
+			text,
+			{ text = it },
+			Modifier.fillMaxWidth(),
+			label = { Text("Texto (opcional)") },
+			singleLine = true,
+		)
+		Button(
+			onClick = { onSave(valid!!, text.trim()) },
+			enabled = valid != null,
+			modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+			shape = RoundedCornerShape(16.dp),
+		) {
+			Text("Guardar enlace")
+		}
+		if (existing)
+			Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+				TextButton(onClick = { onOpen(url) }) { Text("Abrir") }
+				TextButton(onClick = onRemove) { Text("Quitar enlace") }
 			}
-		},
-		confirmButton = {
-			TextButton(onClick = { onSave(valid!!, text.trim()) }, enabled = valid != null) {
-				Text("Guardar enlace")
-			}
-		},
-		dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-	)
+	}
 }
 
 @Composable

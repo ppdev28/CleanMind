@@ -120,7 +120,11 @@ class BlockEditText(context: Context) : EditText(context), BlockHandle {
 		inputType = TEXT_INPUT
 		// A full screen keyboard would hide the rest of the note in landscape.
 		imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
-		setOnFocusChangeListener { _, focused -> listener?.focusChanged(blockId, focused) }
+		setOnFocusChangeListener { _, focused ->
+			listener?.focusChanged(blockId, focused)
+			// Gaining focus does not always move the cursor, which still has to be reported.
+			if (focused) listener?.selectionChanged(blockId, selectionStart, selectionEnd)
+		}
 		addTextChangedListener(
 			object : TextWatcher {
 				override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {

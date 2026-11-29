@@ -302,17 +302,19 @@ private fun Prefix(block: Block, number: Int?, controller: BlockEditorController
 	val color = MaterialTheme.colorScheme.onSurfaceVariant
 	// Markers are centred on the first line of text, whatever the system text size.
 	val line = with(LocalDensity.current) { 20.sp.toDp() }
+	// The same line height as the box, so numbers sit on the baseline of their text.
+	val marker = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 20.sp)
 	when (block.type) {
 		BlockType.BULLET ->
 			Box(Modifier.width(24.dp).height(line), contentAlignment = Alignment.CenterStart) {
-				Text(listOf("•", "◦", "▪")[block.depth % 3], color = color)
+				Text(listOf("•", "◦", "▪")[block.depth % 3], color = color, style = marker)
 			}
 		BlockType.NUMBERED ->
 			Box(
 				Modifier.widthIn(min = 24.dp).height(line).padding(end = 6.dp),
 				contentAlignment = Alignment.CenterStart,
 			) {
-				Text("$number.", color = color, style = MaterialTheme.typography.bodyLarge)
+				Text("$number.", color = color, style = marker)
 			}
 		// Compose enlarges the touch area of these small controls to 48 dp.
 		BlockType.CHECKLIST ->

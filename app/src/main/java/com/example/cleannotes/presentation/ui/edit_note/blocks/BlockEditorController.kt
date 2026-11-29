@@ -809,6 +809,10 @@ class BlockEditorController(
 					it.end >= selection.end
 			}
 
+	/** The link block chosen with the block menu, which link editing then changes. */
+	val chosenLink: Block?
+		get() = highlighted?.let(::block)?.takeIf { it.type == BlockType.LINK }
+
 	/** The text a new link would cover. */
 	val selectedText: String
 		get() {
@@ -822,6 +826,11 @@ class BlockEditorController(
 	 * cursor, or adds a link block when the line is empty.
 	 */
 	fun link(url: String, label: String = "") {
+		val card = chosenLink
+		if (card != null) {
+			replaceBlock(card.copy(content = BlockContent.Link(url, label)))
+			return
+		}
 		val current = activeBlock
 		if (current == null || !current.type.textual || current.type == BlockType.CODE || current.isBlank) {
 			insert(linkBlock(url, label, newId()))

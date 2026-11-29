@@ -330,6 +330,8 @@ fun EditNoteScreen(
 			onConvert = { convertMenu = true },
 			onCopy = ::copy,
 			onDelete = ::delete,
+			onOpenLink = ::openLink,
+			onOpenNote = ::follow,
 			onDismiss = { blockMenu = false },
 		)
 	if (formatMenu) FormatSheet(controller, enabled) { formatMenu = false }
@@ -352,13 +354,17 @@ fun EditNoteScreen(
 			onDismiss = { notePicker = false },
 		)
 	if (linkDialog) {
-		val link = controller.activeLink
-		LinkDialog(
-			url = link?.url.orEmpty(),
+		// Either a link block chosen from its menu, or the link in the text being written.
+		val card = controller.chosenLink
+		val content = card?.content as? BlockContent.Link
+		val link = controller.activeLink.takeIf { card == null }
+		LinkSheet(
+			url = content?.url ?: link?.url.orEmpty(),
 			label =
-				link?.let { controller.activeBlock?.text?.substring(it.start, it.end) }
+				content?.title
+					?: link?.let { controller.activeBlock?.text?.substring(it.start, it.end) }
 					?: controller.selectedText,
-			existing = link != null,
+			existing = card != null || link != null,
 			onSave = { url, label ->
 				linkDialog = false
 				controller.link(url, label)
@@ -366,7 +372,7 @@ fun EditNoteScreen(
 			onOpen = ::openLink,
 			onRemove = {
 				linkDialog = false
-				controller.removeLink()
+				if (card != null) controller.delete(card.id) else controller.removeLink()
 			},
 			onDismiss = { linkDialog = false },
 		)

@@ -454,6 +454,123 @@ class BlockEditorUiTest {
 		assertEquals(80f, target(500f)!!.line)
 	}
 
+	private fun advancedNote() =
+		note(
+			block("Proyecto", BlockType.HEADING1),
+			block("Detalles", BlockType.TOGGLE, "toggle"),
+			textBlock("Dentro del plegable", depth = 1, id = "inside"),
+			block("Recuerda respirar", BlockType.CALLOUT),
+			block("Una cita", BlockType.QUOTE),
+			block("val calma = true", BlockType.CODE),
+			dividerBlock(id = "line"),
+			textBlock("Uno", BlockType.NUMBERED, id = "one"),
+			textBlock("Dos", BlockType.NUMBERED, id = "two"),
+			referenceBlock(4, 40, "CoreOps", "reference"),
+			referenceBlock(9, 90, "Borrada", "gone"),
+			linkBlock("mailto:equipo@example.com", "Escribir al equipo", "link"),
+			imageBlock("missing.jpg", "image"),
+		)
+
+	private val targets =
+		EditorContext(loaded = true, notes = listOf(NoteTarget(4, "CoreOps v2", 40)))
+
+	@Test
+	fun advancedBlocksRenderWithTheirContent() {
+		show(advancedNote(), editorContext = targets)
+		listOf("Proyecto", "Detalles", "Dentro del plegable", "val calma = true").forEach {
+			field(it)
+		}
+		compose.onNodeWithText("1.").assertExists()
+		compose.onNodeWithText("2.").assertExists()
+		compose.onNodeWithContentDescription("Separador").assertExists()
+		compose.onNodeWithText("CoreOps v2").performScrollTo().assertIsDisplayed()
+		screenshot("advanced-blocks-dark")
+	}
+
+	@Test
+	fun aToggleHidesAndShowsItsContent() {
+		show(advancedNote())
+		compose.onNodeWithContentDescription("Plegar").performClick()
+		compose.waitForIdle()
+		assertTrue(fields().none { it.text.toString() == "Dentro del plegable" })
+		assertTrue(blocks.first { it.id == "toggle" }.collapsed)
+		assertEquals("Dentro del plegable", blocks.first { it.id == "inside" }.text)
+		compose.onNodeWithContentDescription("Desplegar").performClick()
+		compose.waitForIdle()
+		field("Dentro del plegable")
+	}
+
+	@Test
+	fun referencesOpenTheirNoteAndExplainWhenItIsGone() {
+		val opened = mutableListOf<Int>()
+		var flushed = false
+		show(
+			note(
+				referenceBlock(4, 40, "CoreOps", "reference"),
+				referenceBlock(9, 90, "Borrada", "gone"),
+			),
+			editorContext = targets,
+			actions = EditorActions(openNote = opened::add, flush = { flushed = true }),
+		)
+		compose.onNodeWithText("CoreOps v2").performClick()
+		assertEquals(listOf(4), opened)
+		assertTrue(flushed)
+		compose.onNodeWithText("Nota eliminada").assertIsDisplayed()
+		compose.onNodeWithText("Borrada").performClick()
+		compose.onNodeWithText("La nota referenciada ya no existe.").assertIsDisplayed()
+		assertEquals(listOf(4), opened)
+		assertTrue(changes.isEmpty())
+	}
+
+	@Test
+	fun aLinkBlockIsAddedAndEditedWithoutLeavingTheNote() {
+		show(note(block("", id = "a")))
+		compose.onNodeWithContentDescription("Añadir bloque").performClick()
+		compose.onNodeWithText("Enlace").performScrollTo().performClick()
+		compose.onNodeWithText("Guardar enlace").assertIsNotEnabled()
+		compose.onNodeWithText("Dirección").performTextInput("javascript:alert(1)")
+		compose.onNodeWithText("Guardar enlace").assertIsNotEnabled()
+		compose.onNodeWithText("Dirección").performTextClearance()
+		compose.onNodeWithText("Dirección").performTextInput("equipo@example.com")
+		compose.onNodeWithText("Texto (opcional)").performTextInput("Equipo")
+		compose.onNodeWithText("Guardar enlace").performClick()
+		compose.waitForIdle()
+		assertEquals(
+			BlockContent.Link("mailto:equipo@example.com", "Equipo"),
+			blocks.first().content,
+		)
+		compose.onNodeWithText("Equipo").performTouchInput { longClick() }
+		compose.onNodeWithText("Editar enlace").performClick()
+		compose.onNodeWithText("Texto (opcional)").performTextReplacement("El equipo")
+		compose.onNodeWithText("Guardar enlace").performClick()
+		compose.waitForIdle()
+		assertEquals("El equipo", (blocks.first().content as BlockContent.Link).title)
+		assertEquals(2, blocks.size)
+	}
+
+	@Test
+	fun aMissingImageCanStillBeRemoved() {
+		show(note(imageBlock("missing.jpg", "image"), block("Texto")))
+		compose.waitUntil {
+			compose.onAllNodesWithText("Imagen no disponible").fetchSemanticsNodes().isNotEmpty()
+		}
+		compose.onNodeWithText("Imagen no disponible").performClick()
+		compose.onNodeWithText("Eliminar bloque").performScrollTo().performClick()
+		compose.waitForIdle()
+		assertEquals(listOf("Texto"), blocks.map { it.text })
+	}
+
+	@Test
+	fun thePickerInsertsAReferenceFromTheToolbar() {
+		show(note(block("Ver", id = "a")), editorContext = targets)
+		focus("Ver", 3)
+		compose.onNodeWithContentDescription("Referenciar nota").performScrollTo().performClick()
+		compose.onNodeWithText("Buscar nota").performTextInput("core")
+		compose.onNodeWithText("CoreOps v2").performClick()
+		compose.waitForIdle()
+		assertEquals("Ver @CoreOps v2 ", blocks.single().text)
+	}
+
 	private fun screenshot(name: String) {
 		compose.waitForIdle()
 		compose.runOnIdle {
