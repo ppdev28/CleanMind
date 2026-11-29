@@ -13,6 +13,7 @@ data class SmartResult(
 	val proposals: List<Pair<AIAction, Boolean>> = emptyList(),
 	val noteIds: List<Int> = emptyList(),
 	val notice: String? = null,
+	val draft: EditorDraft? = null,
 )
 
 sealed interface SmartPlan {
@@ -25,6 +26,8 @@ sealed interface SmartPlan {
 		/** Null for a streamed text answer. */
 		val schema: JsonObject?,
 		val data: String?,
+		/** Sends nothing but the task and its data, and leaves no trace in the history. */
+		val isolated: Boolean = false,
 		val read: (answer: String, workspace: Workspace) -> SmartResult,
 	) : SmartPlan
 }
@@ -42,7 +45,13 @@ class SmartFeatures @Inject constructor() {
 			AIMode.PLAN_DAY -> planDay(command, workspace)
 			AIMode.PRIORITIZE -> prioritize(workspace)
 			AIMode.SUMMARIZE -> summarize(command, workspace)
+			AIMode.EDIT -> edit(command, workspace)
 		}
+
+	private fun edit(command: AICommand, workspace: Workspace): SmartPlan {
+		allow(workspace.settings.allowNotes)
+		return EditorAssist.plan(command.edit ?: throw AIException(AIErrorKind.EMPTY_INPUT))
+	}
 
 	private fun brainDump(workspace: Workspace): SmartPlan {
 		val settings = workspace.settings

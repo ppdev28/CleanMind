@@ -13,11 +13,15 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.example.cleannotes.ai.services.EditorDraft
+import com.example.cleannotes.ai.services.EditorLine
+import com.example.cleannotes.ai.services.EditorRequest
 import com.example.cleannotes.model.*
 import com.example.cleannotes.model.blocks.*
 import com.example.cleannotes.presentation.ui.edit_note.*
 import com.example.cleannotes.presentation.ui.edit_note.blocks.BlockEditText
 import com.example.cleannotes.presentation.ui.theme.CleanMindTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +50,7 @@ class BlockEditorUiTest {
 		width: Int = 390,
 		dark: Boolean = true,
 		status: SaveStatus = SaveStatus.IDLE,
+		ai: EditorAssistant? = null,
 	) {
 		var saved = document
 		latest = { saved }
@@ -83,6 +88,7 @@ class BlockEditorUiTest {
 							{},
 							editorContext = editorContext,
 							actions = actions,
+							ai = ai,
 						)
 					}
 				}
@@ -569,6 +575,72 @@ class BlockEditorUiTest {
 		compose.onNodeWithText("CoreOps v2").performClick()
 		compose.waitForIdle()
 		assertEquals("Ver @CoreOps v2 ", blocks.single().text)
+	}
+
+	/** Answers with a fixed draft once a request is made. */
+	private class ScriptedAssistant(private val answer: EditorDraft) : EditorAssistant {
+		override val state = MutableStateFlow(EditorAIState())
+		val requests = mutableListOf<EditorRequest>()
+		var resets = 0
+
+		override fun run(request: EditorRequest, noteId: Int?) {
+			requests += request
+			state.value = EditorAIState(draft = answer)
+		}
+
+		override fun retry() = Unit
+
+		override fun reset() {
+			resets++
+			state.value = EditorAIState()
+		}
+	}
+
+	@Test
+	fun withoutAnAssistantTheEditorShowsNoAiControl() {
+		show(note(block("Texto")))
+		compose.onNodeWithContentDescription("Acciones de IA").assertDoesNotExist()
+	}
+
+	@Test
+	fun anAiProposalIsPreviewedAndChangesNothingUntilAccepted() {
+		val assistant =
+			ScriptedAssistant(
+				EditorDraft.Lines(listOf(EditorLine("checklist", "Comprar pan")))
+			)
+		show(note(block("comprar pan", id = "a")), ai = assistant)
+		compose.onNodeWithContentDescription("Acciones de IA").performScrollTo().performClick()
+		compose.onNodeWithText("Selección").assertDoesNotExist()
+		compose.onNodeWithText("Nota completa").assertExists()
+		compose.onNodeWithText("Convertir en checklist").performScrollTo().performClick()
+		compose.onNodeWithText("Vista previa").assertIsDisplayed()
+		compose.onNodeWithText("☐ Comprar pan").assertExists()
+		assertEquals(listOf("comprar pan"), assistant.requests.single().lines.map { it.text })
+		assertTrue(changes.isEmpty())
+		screenshot("ai-preview-dark")
+		compose.onNodeWithText("Descartar").performScrollTo().performClick()
+		compose.waitForIdle()
+		assertTrue(changes.isEmpty())
+		compose.onNodeWithContentDescription("Acciones de IA").performScrollTo().performClick()
+		compose.onNodeWithText("Convertir en checklist").performScrollTo().performClick()
+		compose.onNodeWithText("Reemplazar bloque").performScrollTo().performClick()
+		compose.waitForIdle()
+		assertEquals(listOf(BlockType.CHECKLIST), blocks.map { it.type })
+		assertEquals("Comprar pan", blocks.single().text)
+		assertTrue(assistant.resets > 0)
+	}
+
+	@Test
+	fun aSuggestedTitleIsUsedOnlyWhenChosen() {
+		val assistant = ScriptedAssistant(EditorDraft.Title("Compra del sábado"))
+		show(note(block("comprar pan")), title = "", ai = assistant)
+		compose.onNodeWithContentDescription("Acciones de IA").performScrollTo().performClick()
+		compose.onNodeWithText("Nota completa").performClick()
+		compose.onNodeWithText("Sugerir título").performScrollTo().performClick()
+		assertTrue(titles.isEmpty())
+		compose.onNodeWithText("Usar como título").performClick()
+		compose.waitForIdle()
+		assertEquals(listOf("Compra del sábado"), titles)
 	}
 
 	private fun screenshot(name: String) {

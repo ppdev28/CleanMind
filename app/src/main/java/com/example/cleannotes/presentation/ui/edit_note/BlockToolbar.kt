@@ -113,6 +113,9 @@ internal fun BlockToolbar(
 						tool(MindIcons.ContentCopy, "Copiar bloques", some, actions.copy)
 						tool(MindIcons.Delete, "Eliminar bloques", some, actions.delete)
 						tool(MindIcons.SelectAll, "Seleccionar todos") { controller.selectAll() }
+						actions.assistant?.let {
+							tool(AIIcons.Spark, "Acciones de IA", some, it)
+						}
 					}
 					1 -> {
 						style(MindIcons.FormatBold, "Negrita", MarkKind.BOLD)

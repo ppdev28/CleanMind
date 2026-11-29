@@ -35,6 +35,9 @@ enum class AIErrorKind(val message: String, val needsSettings: Boolean = false) 
 	INVALID_OUTPUT("La respuesta no tenía un formato válido. Vuelve a intentarlo."),
 	EMPTY_INPUT("Escribe qué necesitas."),
 	INPUT_TOO_LONG("El texto es demasiado largo. Admite hasta 6.000 caracteres."),
+	CONTENT_TOO_LONG(
+		"El contenido es demasiado largo para la IA. Elige un bloque o un fragmento más corto."
+	),
 	STORAGE("No se pudo leer o guardar la configuración segura de la IA.", true),
 }
 

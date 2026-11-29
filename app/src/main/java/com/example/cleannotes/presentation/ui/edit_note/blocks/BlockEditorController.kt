@@ -993,6 +993,13 @@ class BlockEditorController(
 
 	// Document
 
+	/** Applies a change prepared elsewhere as a single undoable step. */
+	fun transform(edit: Edit) {
+		trigger = null
+		history.seal()
+		apply(edit)
+	}
+
 	/** Changes details outside the body, which undo does not cover. */
 	fun update(transform: (NoteDocument) -> NoteDocument) {
 		publish(transform(document))

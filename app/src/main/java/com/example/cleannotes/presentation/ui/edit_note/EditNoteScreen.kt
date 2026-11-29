@@ -31,6 +31,7 @@ class EditorActions(
 	val flush: () -> Unit = {},
 	val discard: () -> Unit = {},
 	val errorShown: () -> Unit = {},
+	val openAISettings: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,6 +46,8 @@ fun EditNoteScreen(
 	onAssistant: (() -> Unit)? = null,
 	editorContext: EditorContext = EditorContext(),
 	actions: EditorActions = EditorActions(),
+	/** Null while the AI is disabled, so the editor shows no trace of it. */
+	ai: EditorAssistant? = null,
 ) {
 	val event by rememberUpdatedState(onEvent)
 	val callbacks by rememberUpdatedState(actions)
@@ -98,6 +101,15 @@ fun EditNoteScreen(
 	var folderMenu by rememberSaveable { mutableStateOf(false) }
 	var confirmDelete by rememberSaveable { mutableStateOf(false) }
 	var discard by remember { mutableStateOf(false) }
+	/** What the assistant may receive, captured before its sheet takes the focus. */
+	var aiTargets by remember(controller) { mutableStateOf<Map<AIScope, AITarget>?>(null) }
+	val openAI: (() -> Unit)? =
+		if (ai == null) null
+		else
+			({
+				aiTargets = controller.aiTargets()
+				keyboard?.hide()
+			})
 
 	fun openLink(url: String) {
 		try {
@@ -332,6 +344,7 @@ fun EditNoteScreen(
 			onDelete = ::delete,
 			onOpenLink = ::openLink,
 			onOpenNote = ::follow,
+			onAssistant = openAI,
 			onDismiss = { blockMenu = false },
 		)
 	if (formatMenu) FormatSheet(controller, enabled) { formatMenu = false }
@@ -379,6 +392,24 @@ fun EditNoteScreen(
 	}
 	if (folderMenu)
 		FolderSheet(editorContext, actions.moveToFolder) { folderMenu = false }
+	aiTargets?.let { targets ->
+		if (ai != null)
+			EditorAISheet(
+				ai,
+				targets,
+				editorContext.noteId,
+				onApply = { target, lines, mode ->
+					if (!controller.applyDraft(target, lines, mode))
+						message("El contenido ha cambiado. Vuelve a pedir la propuesta.")
+				},
+				onTitle = { event(EditNoteEvent.EnteredTitle(it)) },
+				onTags = { added ->
+					controller.update { it.copy(tags = addTag(it.tags, added.joinToString(","))) }
+				},
+				onSettings = actions.openAISettings,
+				onDismiss = { aiTargets = null },
+			)
+	}
 
 	Scaffold(
 		containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -422,6 +453,7 @@ fun EditNoteScreen(
 					delete = ::delete,
 					copy = ::copy,
 					hideKeyboard = ::blur,
+					assistant = openAI,
 				),
 			)
 		},

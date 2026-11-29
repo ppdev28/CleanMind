@@ -30,6 +30,7 @@ import com.example.cleannotes.presentation.ui.ai.AISettingsScreen
 import com.example.cleannotes.presentation.ui.ai.AISettingsViewModel
 import com.example.cleannotes.presentation.ui.ai.placeholderFor
 import com.example.cleannotes.presentation.ui.edit_note.EditNoteScreen
+import com.example.cleannotes.presentation.ui.edit_note.EditorAIViewModel
 import com.example.cleannotes.presentation.ui.edit_note.EditorActions
 import com.example.cleannotes.presentation.ui.edit_note.viewmodel.EditNoteViewModel
 import com.example.cleannotes.presentation.ui.motion.AppMotion
@@ -242,7 +243,14 @@ fun NotesApp(
 													flush = viewModel::flush,
 													discard = viewModel::discard,
 													errorShown = viewModel::clearActionError,
+													openAISettings = {
+														open(Destination.AISettings)
+													},
 												),
+											ai =
+												openAssistant?.let {
+													hiltViewModel<EditorAIViewModel>()
+												},
 										)
 									}
 								}

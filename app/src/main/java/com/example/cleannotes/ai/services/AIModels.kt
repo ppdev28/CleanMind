@@ -4,7 +4,10 @@ import com.example.cleannotes.ai.domain.AIErrorKind
 import com.example.cleannotes.ai.domain.AIUsage
 import com.example.cleannotes.ai.domain.ActionProposal
 
-/** [ASK] converses with tools; the others are one focused request. */
+/**
+ * [ASK] converses with tools; the others are one focused request. [EDIT] transforms content chosen
+ * in the editor.
+ */
 enum class AIMode {
 	ASK,
 	BRAIN_DUMP,
@@ -12,6 +15,7 @@ enum class AIMode {
 	PLAN_DAY,
 	PRIORITIZE,
 	SUMMARIZE,
+	EDIT,
 }
 
 data class AICommand(
@@ -20,6 +24,8 @@ data class AICommand(
 	val mode: AIMode = AIMode.ASK,
 	/** Longest step the user wants when breaking something down. */
 	val stepMinutes: Int = 15,
+	/** The content of an [AIMode.EDIT] request. */
+	val edit: EditorRequest? = null,
 ) {
 	override fun toString() = "AICommand(mode=$mode, prompt=[REDACTED])"
 }
@@ -33,6 +39,7 @@ data class AIOutcome(
 	val references: List<AIReference> = emptyList(),
 	val usage: AIUsage = AIUsage(),
 	val notice: String? = null,
+	val draft: EditorDraft? = null,
 )
 
 sealed interface AIUpdate {

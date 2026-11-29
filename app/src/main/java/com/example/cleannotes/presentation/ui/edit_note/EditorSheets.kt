@@ -23,6 +23,7 @@ import com.example.cleannotes.model.blocks.BlockContent
 import com.example.cleannotes.model.blocks.BlockType
 import com.example.cleannotes.model.blocks.MarkKind
 import com.example.cleannotes.model.blocks.normalizedUrl
+import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.design.AppBottomSheet
 import com.example.cleannotes.presentation.ui.design.MindIcons
 import com.example.cleannotes.presentation.ui.edit_note.blocks.BlockEditorController
@@ -145,6 +146,7 @@ internal fun BlockActionsSheet(
 	onDelete: () -> Unit,
 	onOpenLink: (String) -> Unit,
 	onOpenNote: (noteId: Int, createdAt: Long) -> Unit,
+	onAssistant: (() -> Unit)?,
 	onDismiss: () -> Unit,
 ) {
 	val block = controller.blocks.firstOrNull { it.id == controller.anchorId } ?: return
@@ -169,6 +171,8 @@ internal fun BlockActionsSheet(
 					}
 				else -> Unit
 			}
+			if (onAssistant != null && block.type.textual)
+				ActionRow("Acciones de IA", AIIcons.Spark) { run(onAssistant) }
 			ActionRow("Insertar arriba", MindIcons.ArrowUpward) { run(controller::insertAbove) }
 			ActionRow("Insertar debajo", MindIcons.ArrowDownward) { run(controller::insertBelow) }
 			ActionRow("Subir", MindIcons.ExpandLess) { run { controller.move(up = true) } }
