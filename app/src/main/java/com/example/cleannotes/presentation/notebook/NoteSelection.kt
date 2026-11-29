@@ -24,7 +24,7 @@ internal fun visibleNotes(state: NotesUiState, filter: String): List<Note> {
 			NotesTab.NOTES, NotesTab.SEARCH -> {
 				val matchesFilter = when (filter) {
 					"Fijadas" -> note.document.pinned
-					"Con imágenes" -> note.document.images.isNotEmpty()
+					"Con imágenes" -> note.document.imageNames.isNotEmpty()
 					else -> true
 				}
 				matchesFilter && if (state.selectedTab == NotesTab.NOTES) {

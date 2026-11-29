@@ -89,16 +89,14 @@ constructor(
 				val document = note.document
 				val appended =
 					action.appendText?.trim()?.takeIf { it.isNotEmpty() }
+				val renamed =
+					document.copy(subtitle = action.subtitle?.trim() ?: document.subtitle)
 				save(
 					note.copy(
 						title = action.title?.let(::title) ?: note.title,
 						timestamp = now,
 					),
-					document.copy(
-						subtitle = action.subtitle?.trim() ?: document.subtitle,
-						// Existing characters are untouched, so formatting offsets stay valid.
-						text = appended?.let { append(document.text, it) } ?: document.text,
-					),
+					appended?.let(renamed::appendText) ?: renamed,
 				)
 			}
 			is AIAction.UpdateTask -> {
@@ -111,7 +109,7 @@ constructor(
 						action.clearDue -> null
 						action.dueAt != null ->
 							document.reminder?.copy(at = action.dueAt)
-								?: ReminderConfig(action.dueAt, document.text)
+								?: ReminderConfig(action.dueAt, document.bodyText)
 						else -> document.reminder
 					}
 				// Removing the date from a plain note would silently drop it from the task list,
@@ -137,15 +135,10 @@ constructor(
 			}
 			is AIAction.AddSubtasks -> {
 				val note = editableNote(action.targetId, settings)
-				val existing = note.document.checklist
-				val known = existing.map { titleKey(it.text) }.toSet()
+				val known = note.document.checklistTexts.map { titleKey(it) }.toSet()
 				val added = checkItems(action.steps.filter { titleKey(it) !in known })
 				if (added.isEmpty()) action.targetId
-				else
-					save(
-						note.copy(timestamp = now),
-						note.document.copy(checklist = existing + added),
-					)
+				else save(note.copy(timestamp = now), note.document.appendChecklist(added))
 			}
 			is AIAction.MoveToFolder -> {
 				editableNote(action.targetId, settings)
@@ -191,14 +184,6 @@ constructor(
 			.map { it.trim() }
 			.filter { it.isNotEmpty() }
 			.map { CheckItem(UUID.randomUUID().toString(), it) }
-
-	private fun append(text: String, addition: String) =
-		when {
-			text.isBlank() -> text + addition
-			text.endsWith("\n\n") -> text + addition
-			text.endsWith("\n") -> "$text\n$addition"
-			else -> "$text\n\n$addition"
-		}
 
 	private fun checkFuture(at: Long) {
 		if (at <= clock.now()) reject("La fecha ya ha pasado. Edítala antes de confirmar.")

@@ -109,7 +109,7 @@ fun DesignNoteCard(
 			else if (DateUtils.isYesterday(dateTimestamp)) "Ayer"
 			else DateUtils.shortDate(dateTimestamp)
 		)
-		add("${doc.images.size} ${if (doc.images.size == 1) "imagen" else "imágenes"}")
+		add("${doc.imageNames.size} ${if (doc.imageNames.size == 1) "imagen" else "imágenes"}")
 	}
 		.joinToString(" · ")
 	Surface(

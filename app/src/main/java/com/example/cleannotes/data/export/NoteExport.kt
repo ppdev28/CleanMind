@@ -11,6 +11,12 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.content.FileProvider
 import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.model.TextMark
+import com.example.cleannotes.model.blocks.Block
+import com.example.cleannotes.model.blocks.BlockContent
+import com.example.cleannotes.model.blocks.BlockOps
+import com.example.cleannotes.model.blocks.BlockType
+import com.example.cleannotes.model.blocks.MarkKind
 import java.io.File
 import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
@@ -29,9 +35,10 @@ object NoteExport {
 		listOf(
 			title,
 			document.subtitle,
-			if (document.markdown) com.example.cleannotes.model.MarkdownText.plain(document.text) else document.text,
+			document.bodyText,
 			document.checklist.joinToString("\n") { (if (it.done) "☑ " else "☐ ") + it.text },
 			document.files.joinToString("\n") { it.displayName },
+			document.tags.joinToString(" ") { "#$it" },
 		)
 			.filter { it.isNotBlank() }
 			.joinToString("\n\n")
@@ -92,7 +99,9 @@ object NoteExport {
 			value: CharSequence,
 			size: Float,
 			bold: Boolean,
-			alignment: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL
+			alignment: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL,
+			indent: Float = 0f,
+			gap: Float = 16f,
 		) {
 			val paint =
 				TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -106,7 +115,7 @@ object NoteExport {
 						)
 				}
 			val layout =
-				StaticLayout.Builder.obtain(value, 0, value.length, paint, 499)
+				StaticLayout.Builder.obtain(value, 0, value.length, paint, (499 - indent).toInt())
 					.setAlignment(alignment)
 					.setLineSpacing(3f, 1f)
 					.setIncludePad(false)
@@ -117,51 +126,16 @@ object NoteExport {
 				val height = bottom - top
 				if (y + height > 794) nextPage()
 				canvas.save()
-				canvas.clipRect(48f, y, 547f, y + height)
-				canvas.translate(48f, y - top)
+				canvas.clipRect(48f + indent, y, 547f, y + height)
+				canvas.translate(48f + indent, y - top)
 				layout.draw(canvas)
 				canvas.restore()
 				y += height
 			}
-			y += 16
+			y += gap
 		}
-		text(title, 22f, true)
-		if (document.subtitle.isNotBlank()) text(document.subtitle, 14f, false)
-		val body = android.text.SpannableStringBuilder(document.text)
-		document.marks.forEach { mark ->
-			if (mark.start < 0 || mark.end > body.length || mark.start >= mark.end) return@forEach
-			val span =
-				when (mark.kind) {
-					"bold" -> android.text.style.StyleSpan(android.graphics.Typeface.BOLD)
-					"italic" -> android.text.style.StyleSpan(android.graphics.Typeface.ITALIC)
-					"underline" -> android.text.style.UnderlineSpan()
-					"strike" -> android.text.style.StrikethroughSpan()
-					"size" -> android.text.style.RelativeSizeSpan(mark.value / 100f)
-					else -> return@forEach
-				}
-			body.setSpan(span, mark.start, mark.end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-		}
-		text(
-			if (document.markdown) com.example.cleannotes.text.MarkdownRendering.render(
-				document.text,
-				document.paragraphSpacing
-			) else body,
-			12f,
-			false,
-			Layout.Alignment.values()[document.textAlignment.coerceIn(0, 2)],
-		)
-		if (document.checklist.isNotEmpty())
-			text(
-				document.checklist.joinToString("\n") { (if (it.done) "☑ " else "☐ ") + it.text },
-				12f,
-				false,
-			)
-		if (document.files.isNotEmpty()) text(
-			"Archivos adjuntos:\n" + document.files.joinToString("\n") { it.displayName },
-			12f,
-			false
-		)
-		document.images.forEach { name ->
+
+		fun image(name: String) {
 			val bitmap =
 				android.graphics.BitmapFactory.decodeFile(
 					com.example.cleannotes.data.attachments.NoteImages.file(
@@ -169,7 +143,7 @@ object NoteExport {
 						name,
 					)
 						.path
-				) ?: return@forEach
+				) ?: return
 			try {
 				val width = minOf(499f, bitmap.width.toFloat())
 				val scale = minOf(width / bitmap.width, 650f / bitmap.height)
@@ -187,7 +161,143 @@ object NoteExport {
 				bitmap.recycle()
 			}
 		}
+
+		fun divider() {
+			if (y + 20 > 794) nextPage()
+			canvas.drawLine(
+				48f,
+				y + 4,
+				547f,
+				y + 4,
+				Paint().apply {
+					color = Color.GRAY
+					strokeWidth = 1f
+				},
+			)
+			y += 20
+		}
+
+		fun block(block: Block, number: Int?) {
+			val indent = block.depth * 18f
+			when (val content = block.content) {
+				BlockContent.Divider -> divider()
+				is BlockContent.Image -> image(content.file)
+				is BlockContent.Link ->
+					text(
+						listOf(content.title, content.url)
+							.filter { it.isNotBlank() }
+							.distinct()
+							.joinToString("\n"),
+						12f,
+						false,
+						indent = indent,
+						gap = 8f,
+					)
+				is BlockContent.NoteReference ->
+					text("@" + content.title, 12f, false, indent = indent, gap = 8f)
+				is BlockContent.Text -> {
+					if (content.text.isEmpty() && block.type == BlockType.PARAGRAPH) {
+						y += 12
+						return
+					}
+					val prefix =
+						when (block.type) {
+							BlockType.BULLET -> "• "
+							BlockType.NUMBERED -> "$number. "
+							BlockType.CHECKLIST -> if (block.checked) "☑ " else "☐ "
+							BlockType.TOGGLE -> "▸ "
+							else -> ""
+						}
+					val value = styled(content.text, content.marks)
+					value.insert(0, prefix)
+					if (block.type == BlockType.CODE)
+						value.setSpan(
+							android.text.style.TypefaceSpan("monospace"),
+							0,
+							value.length,
+							android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+						)
+					if (block.type == BlockType.QUOTE)
+						value.setSpan(
+							android.text.style.StyleSpan(android.graphics.Typeface.ITALIC),
+							0,
+							value.length,
+							android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+						)
+					val set =
+						block.type == BlockType.QUOTE ||
+							block.type == BlockType.CALLOUT ||
+							block.type == BlockType.CODE
+					text(
+						value,
+						when (block.type) {
+							BlockType.HEADING1 -> 18f
+							BlockType.HEADING2 -> 15.5f
+							BlockType.HEADING3 -> 13.5f
+							else -> 12f
+						},
+						block.type.heading,
+						Layout.Alignment.values()[block.properties.align.coerceIn(0, 2)],
+						indent + if (set) 16f else 0f,
+						if (block.type.heading) 10f else 6f,
+					)
+				}
+			}
+		}
+
+		text(title, 22f, true)
+		if (document.subtitle.isNotBlank()) text(document.subtitle, 14f, false)
+		val blocks = document.blocks
+		if (blocks != null) {
+			val numbers = BlockOps.numbers(blocks)
+			blocks.forEach { block(it, numbers[it.id]) }
+			y += 10
+		} else
+			text(
+				if (document.markdown)
+					com.example.cleannotes.text.MarkdownRendering.render(
+						document.text,
+						document.paragraphSpacing,
+					)
+				else styled(document.text, document.marks),
+				12f,
+				false,
+				Layout.Alignment.values()[document.textAlignment.coerceIn(0, 2)],
+			)
+		if (document.checklist.isNotEmpty())
+			text(
+				document.checklist.joinToString("\n") { (if (it.done) "☑ " else "☐ ") + it.text },
+				12f,
+				false,
+			)
+		if (document.files.isNotEmpty()) text(
+			"Archivos adjuntos:\n" + document.files.joinToString("\n") { it.displayName },
+			12f,
+			false
+		)
+		document.images.forEach { image(it) }
 		finishPage()
+	}
+
+	private fun styled(value: String, marks: List<TextMark>): android.text.SpannableStringBuilder {
+		val body = android.text.SpannableStringBuilder(value)
+		marks.forEach { mark ->
+			if (mark.start < 0 || mark.end > body.length || mark.start >= mark.end) return@forEach
+			val span =
+				when (mark.kind) {
+					MarkKind.BOLD -> android.text.style.StyleSpan(android.graphics.Typeface.BOLD)
+					MarkKind.ITALIC -> android.text.style.StyleSpan(android.graphics.Typeface.ITALIC)
+					MarkKind.UNDERLINE,
+					MarkKind.LINK -> android.text.style.UnderlineSpan()
+					MarkKind.STRIKE -> android.text.style.StrikethroughSpan()
+					MarkKind.CODE -> android.text.style.TypefaceSpan("monospace")
+					MarkKind.HIGHLIGHT -> android.text.style.BackgroundColorSpan(0xFFE5E5E5.toInt())
+					MarkKind.SIZE -> android.text.style.RelativeSizeSpan(mark.value / 100f)
+					else -> return@forEach
+				}
+			body.setSpan(span, mark.start, mark.end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+		}
+		return body
 	}
 
 	suspend fun shareFile(

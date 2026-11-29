@@ -31,7 +31,7 @@ data class SampleNoteCollection(val folder: String, val notes: List<SampleNote>)
 				existing.any { note ->
 					val document = note.document
 					note.title == sample.title &&
-							document.text == sample.text &&
+							(document.text == sample.text || document.bodyText == sample.text) &&
 							document.subtitle == sample.subtitle
 				}
 			}
