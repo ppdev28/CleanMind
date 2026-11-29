@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.presentation.ui.edit_note.blocks.BlockGutter
 import com.example.cleannotes.presentation.ui.motion.AppMotion
 import java.text.DateFormat
 
@@ -66,7 +67,7 @@ internal fun NoteHeader(
 	val folder = context.folders.firstOrNull { it.id == context.folderId }
 	val muted = MaterialTheme.colorScheme.onSurfaceVariant
 	Column(
-		Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 8.dp),
+		Modifier.fillMaxWidth().padding(horizontal = BlockGutter).padding(bottom = 8.dp),
 		verticalArrangement = Arrangement.spacedBy(8.dp),
 	) {
 		if (document.icon.isNotEmpty())

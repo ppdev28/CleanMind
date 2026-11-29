@@ -426,6 +426,103 @@ class BlockEditorUiTest {
 		compose.onNodeWithText("Bloque · Texto").assertDoesNotExist()
 	}
 
+	private fun topOf(text: String) = IntArray(2).also(field(text)::getLocationInWindow)[1]
+
+	@Test
+	fun movingTheHandleDragsAtOnceInsteadOfScrolling() {
+		show(note(block("Uno"), block("Dos"), block("Tres")))
+		focus("Tres", 4)
+		val handle = compose.onNodeWithContentDescription("Mover bloque")
+		val distance = (topOf("Uno") - topOf("Tres")).toFloat()
+		// No holding first: the finger goes down and moves straight away.
+		handle.performTouchInput {
+			down(center)
+			moveBy(androidx.compose.ui.geometry.Offset(0f, -30f))
+		}
+		compose.waitForIdle()
+		handle.performTouchInput {
+			// Past the middle of the first block, which is where the order changes.
+			moveBy(androidx.compose.ui.geometry.Offset(0f, distance + 10f))
+		}
+		compose.mainClock.advanceTimeBy(100)
+		// What is carried is named next to the finger.
+		compose.onNodeWithContentDescription("Moviendo Tres").assertExists()
+		handle.performTouchInput { up() }
+		compose.waitForIdle()
+		assertEquals(listOf("Tres", "Uno", "Dos"), blocks.map { it.text })
+		compose.onNodeWithContentDescription("Moviendo Tres").assertDoesNotExist()
+	}
+
+	@Test
+	fun holdingTheHandleWithoutMovingChangesNothing() {
+		show(note(block("Uno"), block("Dos")))
+		focus("Uno", 3)
+		val handle = compose.onNodeWithContentDescription("Mover bloque")
+		handle.performTouchInput { down(center) }
+		compose.mainClock.advanceTimeBy(1_000)
+		handle.performTouchInput { up() }
+		compose.waitForIdle()
+		assertEquals(listOf("Uno", "Dos"), blocks.map { it.text })
+		assertTrue(changes.isEmpty())
+		compose.onNodeWithText("Bloque · Texto").assertDoesNotExist()
+	}
+
+	@Test
+	fun aBlockWithoutTextIsDraggedByHoldingIt() {
+		show(note(block("Uno"), block("Dos"), linkBlock("https://example.com", "Equipo")))
+		val card = compose.onNodeWithText("Equipo")
+		val distance = topOf("Uno") - card.fetchSemanticsNode().positionInWindow.y
+		card.performTouchInput { down(center) }
+		compose.mainClock.advanceTimeBy(1_000)
+		card.performTouchInput {
+			moveBy(androidx.compose.ui.geometry.Offset(0f, -30f))
+		}
+		compose.waitForIdle()
+		card.performTouchInput {
+			moveBy(androidx.compose.ui.geometry.Offset(0f, distance))
+		}
+		compose.mainClock.advanceTimeBy(100)
+		card.performTouchInput { up() }
+		compose.waitForIdle()
+		assertEquals(
+			listOf(BlockType.LINK, BlockType.PARAGRAPH, BlockType.PARAGRAPH),
+			blocks.map { it.type },
+		)
+		// Moving it neither opens it nor shows its menu.
+		compose.onNodeWithText("Editar enlace").assertDoesNotExist()
+	}
+
+	@Test
+	fun enterAndBackspaceKeepWritingInTheSameField() {
+		show(note(block("Primero"), block("Último")))
+		focus("Primero", 7)
+		val writing = field("Primero")
+		compose.runOnIdle {
+			writing.onCreateInputConnection(android.view.inputmethod.EditorInfo())!!
+				.commitText("\n", 1)
+		}
+		compose.waitForIdle()
+		assertTrue(writing.isFocused)
+		assertEquals("", writing.text.toString())
+		// The keyboard goes on without waiting: the same field, now on the new line.
+		compose.runOnIdle { writing.text.insert(0, "Segundo") }
+		compose.waitForIdle()
+		assertEquals(listOf("Primero", "Segundo", "Último"), blocks.map { it.text })
+		assertTrue(writing.isFocused)
+		assertTrue(topOf("Primero") < topOf("Segundo"))
+		assertTrue(topOf("Segundo") < topOf("Último"))
+		compose.runOnIdle {
+			writing.setSelection(0)
+			writing.onCreateInputConnection(android.view.inputmethod.EditorInfo())!!
+				.deleteSurroundingText(1, 0)
+		}
+		compose.waitForIdle()
+		assertEquals(listOf("PrimeroSegundo", "Último"), blocks.map { it.text })
+		assertTrue(writing.isFocused)
+		assertEquals("PrimeroSegundo", writing.text.toString())
+		assertEquals(7, writing.selectionStart)
+	}
+
 	@Test
 	fun severalBlocksCanBeSelectedDeletedAndRecovered() {
 		show(note(block("Uno"), block("Dos"), block("Tres")))

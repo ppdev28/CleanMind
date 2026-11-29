@@ -132,6 +132,35 @@ class GeminiProviderTest {
 	}
 
 	@Test
+	fun `long list limits are described instead of sent`() {
+		server.enqueue(sse(textChunk("ok", "STOP")))
+		fun list(limit: Int) = buildJsonObject {
+			put("type", "array")
+			put("description", "Líneas.")
+			putJsonObject("items") { put("type", "string") }
+			put("maxItems", limit)
+		}
+		val schema = buildJsonObject {
+			put("type", "object")
+			putJsonObject("properties") {
+				put("short", list(40))
+				put("long", list(41))
+			}
+		}
+		events(request(schema = schema))
+		val wire =
+			Json.parseToJsonElement(server.takeRequest().body.readUtf8())
+				.jsonObject["generationConfig"]!!
+				.jsonObject["responseJsonSchema"]!!
+				.jsonObject["properties"]!!
+				.jsonObject
+		assertEquals(list(40), wire["short"])
+		val long = wire["long"]!!.jsonObject
+		assertEquals(setOf("type", "description", "items"), long.keys)
+		assertEquals("Líneas. Máximo 41 elementos.", long["description"]!!.jsonPrimitive.content)
+	}
+
+	@Test
 	fun `limits thinking on larger flash models and can forbid new tool calls`() {
 		server.enqueue(sse(textChunk("ok", "STOP")))
 		val tool = AIToolSpec("search_notes", "Busca", buildJsonObject { put("type", "object") })

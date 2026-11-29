@@ -58,6 +58,42 @@ class BlockEditorControllerTest {
 	private fun block(text: String, type: BlockType = PARAGRAPH, id: String = text) =
 		textBlock(text, type, id = id)
 
+	private class Field : BlockHandle {
+		var shown: Block? = null
+		var cursor: Int? = null
+
+		override fun show(block: Block) {
+			shown = block
+		}
+
+		override fun focus(start: Int, end: Int): Boolean {
+			cursor = start
+			return true
+		}
+	}
+
+	@Test
+	fun theFieldBeingWrittenFollowsTheCursorToTheNewLine() {
+		val editor = Editor(document(block("manana", id = "a")))
+		val field = Field()
+		editor.controller.attach("a", field)
+		editor.place(0, 6)
+		editor.controller.enter("a", 6, 6)
+		// No other field has to appear before the keyboard can go on.
+		val next = editor.blocks[1].id
+		assertEquals(next, field.shown?.id)
+		assertEquals(0, field.cursor)
+		assertNull(editor.controller.focusRequest)
+		assertEquals("a", editor.controller.rowKey(next))
+		assertNotEquals("a", editor.controller.rowKey("a"))
+		// Joining them again keeps the same field.
+		assertTrue(editor.controller.backspaceAtStart(next))
+		assertEquals("a", field.shown?.id)
+		assertEquals(6, field.cursor)
+		assertEquals("a", editor.controller.rowKey("a"))
+		assertEquals(listOf("manana"), editor.texts)
+	}
+
 	@Test
 	fun openingAnOlderNoteWritesNothing() {
 		val stored = NoteDocument("Texto", images = listOf("a.jpg"))

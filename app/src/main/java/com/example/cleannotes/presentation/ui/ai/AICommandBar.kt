@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 
 private val BarShape = RoundedCornerShape(18.dp)
 
-/** The collapsed entry point shown on the main screens. */
+/** The collapsed entry point shown on the main screens. Its surroundings decide the margins. */
 @Composable
 fun AICommandBar(placeholder: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
 	Surface(
@@ -26,14 +26,13 @@ fun AICommandBar(placeholder: String, onClick: () -> Unit, modifier: Modifier = 
 		modifier =
 			modifier
 				.fillMaxWidth()
-				.padding(horizontal = 16.dp, vertical = 8.dp)
 				.border(1.dp, MaterialTheme.colorScheme.outlineVariant, BarShape)
 				.semantics { contentDescription = "Abrir asistente: $placeholder" },
 		shape = BarShape,
 		color = MaterialTheme.colorScheme.surfaceContainerLow,
 	) {
 		Row(
-			Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+			Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp),
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 		) {

@@ -500,7 +500,9 @@ class DesignUiTest {
 			bounds.drop(index + 1)
 				.forEach { assertFalse("Navigation hit targets must not overlap", rect.overlaps(it)) }
 		}
-		labels.forEach { label ->
+		labels.forEach { name ->
+			// The creation button shows a shorter word than the one it is announced with.
+			val label = if (name == "Nueva nota") "Nueva" else name
 			val layouts = mutableListOf<TextLayoutResult>()
 			compose.onNodeWithText(label, useUnmergedTree = true)
 				.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }

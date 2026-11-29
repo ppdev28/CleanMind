@@ -78,7 +78,7 @@ fun placeholderFor(screen: AIScreen, mode: AIMode = AIMode.ASK): String =
 		AIMode.EDIT ->
 			when (screen) {
 				AIScreen.HOME -> "¿Qué tienes en mente?"
-				AIScreen.NOTES -> "Busca u organiza tus notas…"
+				AIScreen.NOTES -> "Busca u organiza notas…"
 				AIScreen.REMINDERS -> "¿Qué tienes pendiente?"
 				AIScreen.SEARCH -> "Pregunta por tus notas…"
 				AIScreen.EDITOR -> "¿Qué hago con esta nota?"

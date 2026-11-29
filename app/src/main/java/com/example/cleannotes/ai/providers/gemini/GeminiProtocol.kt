@@ -43,28 +43,40 @@ internal object GeminiProtocol {
 	}
 
 	/**
-	 * Gemini documents a subset of JSON Schema without string lengths, so each limit is told in the
-	 * description and still enforced locally on whatever comes back.
+	 * Gemini documents a subset of JSON Schema without string lengths, and it refuses a request
+	 * whose long lists give the schema "too many states for serving". Those limits are told in the
+	 * description instead and are still enforced locally on whatever comes back.
 	 */
 	private fun supported(schema: JsonElement): JsonElement =
 		when (schema) {
 			is JsonObject -> {
-				// A property may itself be called maxLength; only the keyword is a number.
-				val limit = (schema["maxLength"] as? JsonPrimitive)?.intOrNull
+				// A property may itself be called like a keyword; only the keyword is a number.
+				val length = schema.limit("maxLength")
+				val items = schema.limit("maxItems")?.takeIf { it > MAX_WIRE_ITEMS }
 				val kept =
 					schema
-						.filterNot { (key, value) -> key == "maxLength" && value is JsonPrimitive }
+						.filterNot { (key, value) ->
+							value is JsonPrimitive &&
+								(key == "maxLength" || key == "maxItems" && items != null)
+						}
 						.mapValues { supported(it.value) }
-				if (limit == null) JsonObject(kept)
+				val notes =
+					listOfNotNull(
+						length?.let { "Máximo $it caracteres." },
+						items?.let { "Máximo $it elementos." },
+					)
+				if (notes.isEmpty()) JsonObject(kept)
 				else {
 					val described = (kept["description"] as? JsonPrimitive)?.content.orEmpty()
-					val note = "$described Máximo $limit caracteres.".trim()
-					JsonObject(kept + ("description" to JsonPrimitive(note)))
+					val text = (listOf(described) + notes).joinToString(" ").trim()
+					JsonObject(kept + ("description" to JsonPrimitive(text)))
 				}
 			}
 			is JsonArray -> JsonArray(schema.map(::supported))
 			else -> schema
 		}
+
+	private fun JsonObject.limit(keyword: String) = (get(keyword) as? JsonPrimitive)?.intOrNull
 
 	private fun content(message: AIMessage): JsonObject =
 		when (message) {
@@ -215,6 +227,8 @@ internal object GeminiProtocol {
 
 	private fun JsonObject.int(name: String) = (get(name) as? JsonPrimitive)?.intOrNull
 
+	/** The longest list limit that is sent. The other features stay below it. */
+	private const val MAX_WIRE_ITEMS = 40
 	private const val MAX_TEXT_CHARS = 40_000
 	private const val MAX_PARTS = 4_000
 }

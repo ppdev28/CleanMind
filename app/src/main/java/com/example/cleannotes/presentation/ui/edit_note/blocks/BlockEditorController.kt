@@ -138,6 +138,9 @@ class BlockEditorController(
 	private var context by mutableStateOf(EditorContext())
 	private val handles = mutableMapOf<String, BlockHandle>()
 	private var serial = 0
+	/** The row on screen of each block whose row is not named after it. */
+	private val rows = mutableMapOf<String, String>()
+	private var rowSerial = 0
 	/** The block created by the last typed shortcut: Backspace there restores the characters. */
 	private var shortcutBlock: String? = null
 
@@ -162,6 +165,24 @@ class BlockEditorController(
 
 	fun detach(id: String, handle: BlockHandle) {
 		if (handles[id] === handle) handles.remove(id)
+	}
+
+	/** What identifies a block's row on screen: normally the block itself. */
+	fun rowKey(id: String) = rows[id] ?: id
+
+	/**
+	 * Takes the field being written along with the cursor, from one block to another. Moving the
+	 * focus to a different field would reconnect the keyboard, and whatever is typed meanwhile
+	 * would be lost.
+	 */
+	private fun carryField(from: String, to: String) {
+		if (from == to || !focused || activeId != from) return
+		val field = handles.remove(from) ?: return
+		val row = rowKey(from)
+		rows[from] = "row-${rowSerial++}"
+		rows[to] = row
+		handles[to] = field
+		activeId = to
 	}
 
 	fun focus(caret: Caret) {
@@ -372,6 +393,7 @@ class BlockEditorController(
 			if (inserted == "\n") BlockOps.split(prepared, id, at, newId = newId)
 			else BlockOps.paste(prepared, id, at, at, fragment(inserted), newId)
 		history.record(before)
+		if (inserted == "\n") edit.focus?.let { carryField(id, it.blockId) }
 		show(edit.blocks)
 		edit.focus?.let(::focus)
 	}
@@ -390,7 +412,9 @@ class BlockEditorController(
 			}
 			return false
 		}
-		apply(BlockOps.split(blocks, id, start, end, newId))
+		val edit = BlockOps.split(blocks, id, start, end, newId)
+		edit.focus?.let { carryField(id, it.blockId) }
+		apply(edit)
 		return true
 	}
 
@@ -401,6 +425,8 @@ class BlockEditorController(
 		}
 		val edit = BlockOps.backspace(blocks, id) ?: return false
 		trigger = null
+		// Joining two blocks keeps the field in use, for the same reason as splitting one.
+		if (edit.blocks.none { it.id == id }) edit.focus?.let { carryField(id, it.blockId) }
 		apply(edit)
 		return true
 	}
@@ -943,9 +969,17 @@ class BlockEditorController(
 		apply(edit, moveCursor = false)
 	}
 
+	/** What a drag chooses: the block itself, or the whole selection it belongs to. */
+	private fun draggedWith(draggedId: String) =
+		if (selecting && draggedId in selected) selected else setOf(draggedId)
+
+	/** Every block that moves when [draggedId] is dragged, nested content included. */
+	fun movingWith(draggedId: String): Set<String> =
+		BlockOps.subtrees(blocks, draggedWith(draggedId)).mapTo(mutableSetOf()) { it.id }
+
 	/** Drops the dragged block, with the rest of the selection, before another one. */
 	fun drop(draggedId: String, beforeId: String?) {
-		val ids = if (selecting && draggedId in selected) selected else setOf(draggedId)
+		val ids = draggedWith(draggedId)
 		history.seal()
 		apply(cursor(BlockOps.moveBefore(blocks, ids, beforeId)))
 	}

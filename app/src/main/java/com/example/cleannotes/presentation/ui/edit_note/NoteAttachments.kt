@@ -3,8 +3,7 @@ package com.example.cleannotes.presentation.ui.edit_note
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -110,14 +109,12 @@ fun NoteLinkPreviews(source: String, onError: (String) -> Unit) {
 	urls.forEach { url -> key(url) { LinkCard(url, onError = onError) } }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LinkCard(
 	url: String,
 	modifier: Modifier = Modifier,
 	label: String = "",
 	onError: (String) -> Unit,
-	onLongClick: (() -> Unit)? = null,
 	onClick: (() -> Unit)? = null,
 ) {
 	val context = LocalContext.current
@@ -145,11 +142,7 @@ fun LinkCard(
 	) {
 		Row(
 			Modifier.fillMaxWidth()
-				.combinedClickable(
-					onClick = { onClick?.invoke() ?: open() },
-					onLongClick = onLongClick,
-					onLongClickLabel = "Acciones del bloque",
-				)
+				.clickable { onClick?.invoke() ?: open() }
 				.padding(16.dp),
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 			verticalAlignment = Alignment.CenterVertically,

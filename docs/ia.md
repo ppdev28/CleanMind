@@ -52,6 +52,8 @@ Lectura (se ejecutan solas, dentro de los permisos): `search_notes`, `list_notes
 
 Escritura (solo crean propuestas): `create_note`, `update_note` (título, subtítulo o añadir al final), `create_task`, `update_task`, `complete_task`, `add_subtasks`, `move_note_to_folder`, `set_pinned`.
 
+Gemini no recibe las longitudes máximas de texto ni los límites de lista superiores a 40 elementos: se explican en la descripción y se comprueban al recibir la respuesta. Con un límite de 300 elementos, la API rechazaba las acciones del editor con un error 400 («too many states for serving»).
+
 No existe ninguna herramienta de borrado. Cada una declara un esquema JSON, valida los argumentos y comprueba permisos; `ActionExecutor` vuelve a comprobarlos al guardar. La búsqueda usa la misma regla que la pantalla Buscar (`Note.matches`).
 
 ## Qué se envía

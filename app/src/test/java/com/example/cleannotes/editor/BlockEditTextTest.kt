@@ -55,13 +55,19 @@ class BlockEditTextTest {
 			sync()
 		}
 
-		/** Creates and removes fields as the list of blocks does. */
+		/** Creates and removes fields as the list of blocks does: one for each row. */
 		fun sync() {
+			val rows = controller.blocks.map { controller.rowKey(it.id) }.toSet()
+			fields.keys.filterNot { it in rows }.forEach { row ->
+				val gone = fields.remove(row)!!
+				controller.detach(gone.blockId, gone)
+				root.removeView(gone)
+			}
 			controller.blocks
 				.filter { it.type.textual }
 				.forEach { block ->
 					val field =
-						fields.getOrPut(block.id) {
+						fields.getOrPut(controller.rowKey(block.id)) {
 							BlockEditText(activity).also {
 								it.listener = listener
 								root.addView(it, LinearLayout.LayoutParams(600, -2))
@@ -73,7 +79,7 @@ class BlockEditTextTest {
 			controller.focusRequest?.let(controller::deliver)
 		}
 
-		fun field(index: Int) = fields.getValue(controller.blocks[index].id)
+		fun field(index: Int) = fields.getValue(controller.rowKey(controller.blocks[index].id))
 
 		fun cursor(index: Int, start: Int, end: Int = start) =
 			field(index).apply {
@@ -142,9 +148,12 @@ class BlockEditTextTest {
 		connection.commitText("\n", 1)
 		screen.sync()
 		assertEquals(listOf("uno", "dos"), screen.texts)
-		assertEquals("uno", field.text.toString())
-		assertTrue(screen.field(1).isFocused)
-		assertEquals(0, screen.field(1).selectionStart)
+		// The field in use moves on with the cursor; the first half gets another one.
+		assertSame(field, screen.field(1))
+		assertEquals("dos", field.text.toString())
+		assertEquals("uno", screen.field(0).text.toString())
+		assertTrue(field.isFocused)
+		assertEquals(0, field.selectionStart)
 	}
 
 	@Test
@@ -164,7 +173,8 @@ class BlockEditTextTest {
 		assertTrue(connection.deleteSurroundingText(1, 0))
 		screen.sync()
 		assertEquals(listOf("unodos"), screen.texts)
-		assertTrue(screen.field(0).isFocused)
+		assertSame(field, screen.field(0))
+		assertTrue(field.isFocused)
 		assertEquals(3, screen.field(0).selectionStart)
 		assertEquals("unodos", screen.field(0).text.toString())
 	}

@@ -13,7 +13,7 @@ Clean Mind permite guardar ideas y apuntes personales en Android. No necesitas u
 | Editor | Cabecera con título y propiedades, bloques, estado de guardado y barra de herramientas. |
 | Ajustes | Selección de apariencia e información sobre almacenamiento y recordatorios. |
 
-La barra inferior fija muestra **Inicio, Notas, Recordar y Buscar**. El botón flotante **Nueva nota** abre una hoja con **Nueva nota** y **Nuevo recordatorio**, disponible también desde Inicio; Buscar enfoca el campo de consulta. La barra y el botón se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, el botón se oculta y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera se oculta al bajar y reaparece al llegar al inicio; el cambio de vista está junto al engranaje de Ajustes. La pluma del propio icono de la app acompaña al nombre Clean Mind.
+La barra inferior fija muestra **Inicio, Notas, Recordar y Buscar**. El botón **Nueva** abre una hoja con **Nueva nota** y **Nuevo recordatorio**, disponible también desde Inicio; flota abajo a la derecha o, con la IA activada, comparte fila con la barra del asistente; Buscar enfoca el campo de consulta. La barra y el botón se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, el botón se oculta y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera se oculta al bajar y reaparece al llegar al inicio; el cambio de vista está junto al engranaje de Ajustes. La pluma del propio icono de la app acompaña al nombre Clean Mind.
 
 ## Crear una nota
 
@@ -158,6 +158,6 @@ Los enlaces HTTP/HTTPS y `www.` escritos generan hasta cinco tarjetas al final; 
 
 ## Asistente
 
-Se activa en **Ajustes → Inteligencia artificial** con una clave de Gemini. Aparecen la barra «¿Qué tienes en mente?» sobre la navegación, **Asistente** en el menú del editor y **Acciones de IA** en su barra de herramientas, que siempre muestran una vista previa antes de cambiar nada. Sin conexión o sin cuota, el resto de la app funciona igual. Pasos, privacidad y límites en [Asistente de IA](ia.md).
+Se activa en **Ajustes → Inteligencia artificial** con una clave de Gemini. Aparecen la barra «¿Qué tienes en mente?» sobre la navegación, junto al botón **Nueva**, **Asistente** en el menú del editor y **Acciones de IA** en su barra de herramientas, que siempre muestran una vista previa antes de cambiar nada. Sin conexión o sin cuota, el resto de la app funciona igual. Pasos, privacidad y límites en [Asistente de IA](ia.md).
 
 [Índice de documentación](README.md).

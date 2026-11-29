@@ -294,3 +294,12 @@ En un emulador Android API 35 (1080×2400), actualizando una instalación anteri
 La revisión en el emulador corrigió imágenes que tapaban bloques, el menú sobre la línea escrita, el desplazamiento involuntario al arrastrar, la pérdida del historial al volver de una referencia y la falta de altura en horizontal.
 
 **No verificado:** respuestas reales de Gemini, TalkBack, ratón o escritorio, teléfonos físicos y dispositivos anteriores a Android 15. No se instaló nada en los teléfonos conectados.
+
+## Arrastre, barra de inicio e IA del editor · 29 de noviembre de 2026
+
+En un Redmi Note 8 Pro (Android 16, navegación por gestos, Gboard):
+
+- **Con la app ya instalada** se reprodujeron los fallos: el asa desplazaba la página si se movía sin esperar, un dedo desviado activaba «Atrás» y las acciones de IA del editor recibían de Gemini un error 400 por el esquema. Con la petición corregida (límite de lista retirado con el depurador) Gemini respondió; también funcionaron las sugerencias de título y etiquetas y la inserción de una propuesta. La nota temporal se eliminó y las siete notas previas quedaron idénticas.
+- **Con una instalación de prueba aparte** (`applicationIdSuffix` temporal, retirada al terminar): arrastre inmediato, con dedo desviado, en una nota larga con desplazamiento en ambos sentidos, de un separador y de varios bloques seleccionados; escritura continua, Intro y Retroceso sin pérdida de caracteres; fila de asistente y botón en Inicio y Notas.
+
+La versión con los cambios no se probó con una clave real: la instalación de prueba no tiene ninguna.

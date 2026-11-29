@@ -15,18 +15,20 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.cleannotes.model.blocks.Block
+import com.example.cleannotes.model.blocks.BlockContent
 import com.example.cleannotes.model.blocks.BlockOps
 import com.example.cleannotes.presentation.ui.edit_note.EditorContext
 
-private const val KEY_PREFIX = "block:"
-
-private fun key(id: String) = KEY_PREFIX + id
+private fun key(row: String) = "block:$row"
 
 /**
  * The document: a header, the blocks and whatever follows them, in one scrolling column. Only the
@@ -53,83 +55,116 @@ internal fun BlockList(
 	val spacing = EditorSpacing(controller.document)
 	val drag = remember { BlockDragState() }
 	val order = shown.map { it.id }
-	if (drag.dragged != null) DragTracking(drag, state, order)
+	val rows = shown.associate { key(controller.rowKey(it.id)) to it.id }
+	if (drag.dragged != null) DragTracking(drag, state, order, rows)
 	// A new cursor position outside the screen is brought into view so its field can exist.
 	val requested = controller.focusRequest?.caret?.blockId
 	LaunchedEffect(requested) {
 		if (requested == null) return@LaunchedEffect
 		withFrameNanos {}
 		val index = shown.indexOfFirst { it.id == requested }
-		if (index >= 0 && state.layoutInfo.visibleItemsInfo.none { it.key == key(requested) })
+		val row = key(controller.rowKey(requested))
+		if (index >= 0 && state.layoutInfo.visibleItemsInfo.none { it.key == row })
 			state.animateScrollToItem(index + 1)
 	}
 	val indicator = MaterialTheme.colorScheme.primary
-	LazyColumn(
-		modifier =
-			modifier
-				.onGloballyPositioned { drag.list = it }
-				.drawWithContent {
-					drawContent()
-					drag.target?.let {
-						drawRoundRect(
-							indicator,
-							Offset(BlockGutter.toPx(), it.line - 1.5.dp.toPx()),
-							Size(size.width - 2 * BlockGutter.toPx(), 3.dp.toPx()),
-							CornerRadius(2.dp.toPx()),
-						)
-					}
-				},
-		state = state,
-		contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
-	) {
-		item(key = "header") { header() }
-		items(
-			shown,
-			key = { key(it.id) },
-			// Converting between text types keeps the same field, so the keyboard stays open.
-			contentType = { if (it.type.textual) "text" else it.type },
-		) { block ->
-			BlockRow(
-				block,
-				numbers[block.id],
-				controller,
-				listener,
-				actions,
-				context,
-				palette,
-				spacing,
-				enabled,
-				solitary = blocks.size == 1,
-				modifier =
-					if (drag.dragged == block.id) Modifier.alpha(0.4f) else Modifier,
-				drag = drag,
-				menu = { SuggestionMenu(it, controller) },
-			)
+	Box(modifier) {
+		LazyColumn(
+			modifier =
+				Modifier.fillMaxSize()
+					.onGloballyPositioned { drag.list = it }
+					.drawWithContent {
+						drawContent()
+						drag.target?.let {
+							drawRoundRect(
+								indicator,
+								Offset(BlockGutter.toPx(), it.line - 1.5.dp.toPx()),
+								Size(size.width - 2 * BlockGutter.toPx(), 3.dp.toPx()),
+								CornerRadius(2.dp.toPx()),
+							)
+						}
+					},
+			state = state,
+			contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
+		) {
+			item(key = "header") { header() }
+			items(
+				shown,
+				key = { key(controller.rowKey(it.id)) },
+				// Converting between text types keeps the same field, so the keyboard stays open.
+				contentType = { if (it.type.textual) "text" else it.type },
+			) { block ->
+				BlockRow(
+					block,
+					numbers[block.id],
+					controller,
+					listener,
+					actions,
+					context,
+					palette,
+					spacing,
+					enabled,
+					solitary = blocks.size == 1,
+					modifier =
+						if (block.id in drag.moving) Modifier.alpha(0.35f) else Modifier,
+					drag = drag,
+					row = controller.rowKey(block.id),
+					menu = { SuggestionMenu(it, controller) },
+				)
+			}
+			item(key = "end") {
+				// Touching below the text keeps writing at the end, as on a sheet of paper.
+				Box(
+					Modifier.fillMaxWidth()
+						.height(endSpace)
+						.clickable(
+							interactionSource = remember { MutableInteractionSource() },
+							indication = null,
+							enabled = enabled && !controller.selecting,
+							onClickLabel = "Escribir al final",
+						) {
+							controller.writeAtEnd()
+						}
+						.semantics { contentDescription = "Escribir al final de la nota" }
+				)
+			}
+			item(key = "footer") { footer() }
 		}
-		item(key = "end") {
-			// Touching below the text keeps writing at the end, as on a sheet of paper.
-			Box(
-				Modifier.fillMaxWidth()
-					.height(endSpace)
-					.clickable(
-						interactionSource = remember { MutableInteractionSource() },
-						indication = null,
-						enabled = enabled && !controller.selecting,
-						onClickLabel = "Escribir al final",
-					) {
-						controller.writeAtEnd()
-					}
-					.semantics { contentDescription = "Escribir al final de la nota" }
-			)
+		drag.dragged?.let { id ->
+			blocks.firstOrNull { it.id == id }?.let { DragPreview(drag, describe(it)) }
 		}
-		item(key = "footer") { footer() }
 	}
 }
 
+/** The few words that name a block while it is carried. */
+private fun describe(block: Block): String =
+	when (val content = block.content) {
+		is BlockContent.Text -> content.text.lineSequence().first()
+		is BlockContent.Link -> content.title.ifBlank { content.url }
+		is BlockContent.NoteReference -> content.title
+		is BlockContent.Image -> "Imagen"
+		BlockContent.Divider -> "Separador"
+	}.ifBlank { SlashCommands.label(block.type) }
+
 /** While dragging, the target follows the pointer and the list scrolls near its edges. */
 @Composable
-private fun DragTracking(drag: BlockDragState, state: LazyListState, order: List<String>) {
+private fun DragTracking(
+	drag: BlockDragState,
+	state: LazyListState,
+	order: List<String>,
+	/** The block shown by each row of the list. */
+	rows: Map<String, String>,
+) {
 	val current by rememberUpdatedState(order)
+	val blocksByRow by rememberUpdatedState(rows)
+	val haptics = LocalHapticFeedback.current
+	// A light tick each time the block would land somewhere else.
+	LaunchedEffect(drag) {
+		snapshotFlow { drag.target?.let { it.beforeId ?: "" } }
+			.collect {
+				if (it != null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+			}
+	}
 	val edge = with(LocalDensity.current) { 56.dp.toPx() }
 	val slop = with(LocalDensity.current) { 12.dp.toPx() }
 	LaunchedEffect(drag, state) {
@@ -137,14 +172,14 @@ private fun DragTracking(drag: BlockDragState, state: LazyListState, order: List
 			.collect { (pointer, info) ->
 				val spans =
 					info.visibleItemsInfo.mapNotNull { item ->
-						val key = item.key as? String
-						if (key == null || !key.startsWith(KEY_PREFIX)) null
-						else {
+						blocksByRow[item.key]?.let { id ->
 							val top = (item.offset - info.viewportStartOffset).toFloat()
-							BlockSpan(key.removePrefix(KEY_PREFIX), top, top + item.size)
+							BlockSpan(id, top, top + item.size)
 						}
 					}
-				drag.target = dropTarget(spans, current, pointer)
+				// Over itself there is no line: lifting the finger there changes nothing.
+				drag.target =
+					dropTarget(spans, current, pointer)?.takeUnless { it.beforeId in drag.moving }
 			}
 	}
 	val speed by

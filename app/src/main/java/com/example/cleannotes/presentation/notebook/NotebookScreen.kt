@@ -37,9 +37,11 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.presentation.ui.components.DockedClearance
 import com.example.cleannotes.presentation.ui.components.FabClearance
 import com.example.cleannotes.presentation.ui.components.HomeAgenda
 import com.example.cleannotes.presentation.ui.components.NewNoteFab
@@ -190,6 +192,13 @@ fun NotebookScreen(
 		onDismiss = { creating = false })
 	val keyboardVisible =
 		WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+	val folderName =
+		if (state.selectedTab == NotesTab.NOTES)
+			state.folders.firstOrNull { it.id == state.selectedFolderId }?.name
+		else null
+	val create = { if (active && !state.deletion.busy) creating = true }
+	// With an assistant, its bar and the creation button share one row and nothing floats.
+	val listEnd = if (assistantBar != null) DockedClearance else FabClearance
 	Scaffold(
 		modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
 		containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -238,7 +247,21 @@ fun NotebookScreen(
 		},
 		bottomBar = {
 			if (!keyboardVisible) Column {
-				if (!selecting) assistantBar?.invoke()
+				if (!selecting && assistantBar != null)
+					Row(
+						Modifier.fillMaxWidth()
+							.padding(horizontal = 16.dp, vertical = 8.dp)
+							.height(IntrinsicSize.Min),
+						horizontalArrangement = Arrangement.spacedBy(12.dp),
+					) {
+						Box(
+							Modifier.weight(1f).fillMaxHeight(),
+							propagateMinConstraints = true,
+						) {
+							assistantBar()
+						}
+						NewNoteFab(create, Modifier.fillMaxHeight(), folderName, docked = true)
+					}
 				NotebookBottomBar(
 					selectedTab = state.selectedTab,
 					onTabSelected = { tab ->
@@ -250,10 +273,8 @@ fun NotebookScreen(
 			}
 		},
 		floatingActionButton = {
-			if (!keyboardVisible && !selecting) NewNoteFab(
-				onClick = { if (active && !state.deletion.busy) creating = true },
-				folderName = if (state.selectedTab == NotesTab.NOTES) state.folders.firstOrNull { it.id == state.selectedFolderId }?.name else null,
-			)
+			if (!keyboardVisible && !selecting && assistantBar == null)
+				NewNoteFab(create, folderName = folderName)
 		},
 	) { padding ->
 		ContentSheet(padding) {
@@ -300,6 +321,7 @@ fun NotebookScreen(
 									onSelect = { toggleSelection(it); onClearDeletionError() },
 									onCreate = onQuickCreate,
 									selectedIds = selection,
+									bottomSpace = listEnd,
 								)
 
 								notesTab -> {
@@ -400,7 +422,7 @@ fun NotebookScreen(
 													start = 24.dp,
 													end = 24.dp,
 													top = 8.dp,
-													bottom = FabClearance,
+													bottom = listEnd,
 												),
 											verticalArrangement = Arrangement.spacedBy(16.dp),
 											horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -484,7 +506,8 @@ fun NotebookScreen(
 									ReminderCollection(
 										visibleNotes, ::openOrSelect, onCreate, onUpdateNote,
 										selectedIds = selection, onToggleSelection = ::toggleSelection,
-										onSelect = { toggleSelection(it); onClearDeletionError() }
+										onSelect = { toggleSelection(it); onClearDeletionError() },
+										bottomSpace = listEnd,
 									)
 							}
 						}
@@ -577,6 +600,7 @@ private fun ReminderCollection(
 	selectedIds: Set<Int>,
 	onToggleSelection: (Note) -> Unit,
 	onSelect: (Note) -> Unit,
+	bottomSpace: Dp,
 ) {
 	val selecting = selectedIds.isNotEmpty()
 	val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
@@ -605,7 +629,7 @@ private fun ReminderCollection(
 				start = 24.dp,
 				end = 24.dp,
 				top = 8.dp,
-				bottom = FabClearance
+				bottom = bottomSpace
 			),
 		verticalArrangement = Arrangement.spacedBy(8.dp),
 	) {

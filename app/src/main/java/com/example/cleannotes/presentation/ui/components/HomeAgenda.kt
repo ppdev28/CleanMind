@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.creationTimestamp
@@ -55,6 +56,7 @@ fun HomeAgenda(
 	onSelect: (Note) -> Unit,
 	onCreate: () -> Unit,
 	selectedIds: Set<Int> = emptySet(),
+	bottomSpace: Dp = FabClearance,
 ) {
 	val gridState = rememberLazyGridState()
 	val agendaState = rememberLazyGridState()
@@ -66,7 +68,7 @@ fun HomeAgenda(
 		LazyVerticalGrid(
 			columns = GridCells.Adaptive(128.dp),
 			state = if (gridMode) gridState else agendaState,
-			contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = FabClearance),
+			contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = bottomSpace),
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 		) {

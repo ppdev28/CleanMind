@@ -189,7 +189,7 @@ Las carpetas usan la misma capa de datos, con `FolderEntity` y una clave externa
 
 `BlockMigration` convierte en memoria el texto plano, el texto con formato y las notas Markdown. Abrirlas no escribe; el primer guardado conserva una copia del contenido anterior. `MarkdownText` y `MarkdownRendering` siguen leyendo documentos antiguos para búsqueda y exportación. El esquema Room continúa en versión 4.
 
-`NotebookBottomBar` presenta Inicio, Notas, Recordar y Buscar con `NavigationBar` y elementos seleccionables; la creación es un botón aparte, `NewNoteFab`, colocado por el Scaffold. El estado de pestaña sigue perteneciendo a NotesViewModel. Buscar solicita foco con un contador de petición; la creación de recordatorios está en la cabecera de su colección. `HomeAgenda` conserva sus celdas adaptables de 128 dp y estados separados de cuadrícula y agenda. El control de vista se compone en `CustomTopBar`, junto a Ajustes. Se retira NotebookFab.
+`NotebookBottomBar` presenta Inicio, Notas, Recordar y Buscar con `NavigationBar` y elementos seleccionables; la creación es un botón aparte, `NewNoteFab`, que el Scaffold coloca flotando o, si hay asistente, junto a su barra. El estado de pestaña sigue perteneciendo a NotesViewModel. Buscar solicita foco con un contador de petición; la creación de recordatorios está en la cabecera de su colección. `HomeAgenda` conserva sus celdas adaptables de 128 dp y estados separados de cuadrícula y agenda. El control de vista se compone en `CustomTopBar`, junto a Ajustes. Se retira NotebookFab.
 
 ## Extensiones de To Dos · 28 de noviembre de 2026
 

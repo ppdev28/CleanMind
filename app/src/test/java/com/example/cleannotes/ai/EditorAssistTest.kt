@@ -1,6 +1,7 @@
 package com.example.cleannotes.ai
 
 import com.example.cleannotes.ai.domain.*
+import com.example.cleannotes.ai.providers.gemini.GeminiProtocol
 import com.example.cleannotes.ai.services.*
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.model.TextMark
@@ -12,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.*
+import kotlinx.serialization.json.*
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -114,6 +116,34 @@ class EditorAssistTest {
 					run(EditorTask.IMPROVE, chosen).failure.kind,
 				)
 			}
+	}
+
+	/** Gemini answers 400, "too many states", to a schema with long list limits. */
+	@Test
+	fun `no editor action sends a list limit that Gemini refuses`() = runTest {
+		fun limits(schema: JsonElement): List<Int> =
+			when (schema) {
+				is JsonObject ->
+					listOfNotNull((schema["maxItems"] as? JsonPrimitive)?.int) +
+						schema.values.flatMap(::limits)
+				is JsonArray -> schema.flatMap(::limits)
+				else -> emptyList()
+			}
+		EditorTask.entries.forEach { task ->
+			reply("""{"blocks":[],"title":"t","tags":["t"]}""")
+			run(task, chosen)
+			val body = GeminiProtocol.body(provider.requests.last())
+			val sent = body["generationConfig"]!!.jsonObject["responseJsonSchema"]!!
+			assertTrue(task.name, limits(sent).all { it <= 40 })
+		}
+	}
+
+	@Test
+	fun `a long answer is still accepted`() = runTest {
+		val answer = List(120) { """{"type":"bullet","text":"Paso $it"}""" }.joinToString(",")
+		reply("""{"blocks":[$answer]}""")
+		val draft = run(EditorTask.ORGANIZE, chosen).outcome.draft as EditorDraft.Lines
+		assertEquals(120, draft.lines.size)
 	}
 
 	@Test

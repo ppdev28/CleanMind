@@ -541,7 +541,7 @@ fun EditNoteScreen(
 					},
 					footer = {
 						Column(
-							Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+							Modifier.fillMaxWidth().padding(horizontal = BlockGutter),
 							verticalArrangement = Arrangement.spacedBy(12.dp),
 						) {
 							NoteFileList(document.files, enabled, { media.error = it }) { removed ->

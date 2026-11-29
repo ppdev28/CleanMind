@@ -5,7 +5,7 @@ La revisión simplifica el cuaderno y utiliza la [barra de navegación de Materi
 ## Navegación y Home
 
 - Barra inferior de 80 dp acoplada al borde, con Inicio, Notas, Recordar y Buscar, iconos de 24 dp y etiquetas de 12 sp. Los cuatro destinos muestran su selección.
-- **Nueva nota** es un botón flotante extendido, abajo a la derecha, que abre la hoja **Crear**, con Nueva nota y Nuevo recordatorio desde cualquier pestaña, incluida Inicio. Se oculta durante la selección múltiple y con el teclado abierto. Las listas dejan 96 dp finales para que no tape el último elemento.
+- El botón de creación, rotulado **Nueva** (anunciado como «Nueva nota»), mide 48 dp de alto. Flota abajo a la derecha; con el asistente activado se acopla a la derecha de su barra, en la misma fila y con la misma altura, y las listas solo dejan 16 dp finales. Abre la hoja **Crear**, con Nueva nota y Nuevo recordatorio desde cualquier pestaña, incluida Inicio. Se oculta durante la selección múltiple y con el teclado abierto. Las listas dejan 96 dp finales para que no tape el último elemento.
 - Buscar enfoca el campo al entrar. La barra se oculta con el teclado de búsqueda y reaparece al cerrarlo.
 - Nuevo recordatorio está en la hoja Crear y en el **+** de la cabecera de Recordar, también cuando hay avisos en la colección.
 - La Home conserva fechas y agrupación por creación, sin barra de búsqueda ni título «Tu agenda». El cambio entre cuadrícula y agenda está junto a Ajustes. En Notas y Buscar, el mismo lugar cambia lista/cuadrícula.

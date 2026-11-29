@@ -7,7 +7,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -53,7 +52,7 @@ import com.example.cleannotes.presentation.ui.edit_note.EditorContext
 import com.example.cleannotes.presentation.ui.edit_note.LinkCard
 
 /** Space on both sides of the text. The start side holds the contextual drag handle. */
-internal val BlockGutter = 24.dp
+internal val BlockGutter = 28.dp
 internal val DepthIndent = 24.dp
 
 /** Theme values the native text fields need. */
@@ -194,6 +193,7 @@ internal fun BlockRow(
 	solitary: Boolean,
 	modifier: Modifier = Modifier,
 	drag: BlockDragState = remember { BlockDragState() },
+	row: String = block.id,
 	menu: @Composable (BlockEditText) -> Unit = {},
 ) {
 	val active = controller.activeId == block.id && controller.focused
@@ -251,6 +251,7 @@ internal fun BlockRow(
 				TextContainer(block.type, frame) {
 					TextBlock(
 						block,
+						row,
 						style,
 						controller,
 						listener,
@@ -260,7 +261,11 @@ internal fun BlockRow(
 					)
 				}
 			} else
-				Box(frame) {
+				Box(
+					frame.holdToDrag(block.id, drag, controller, enabled && !selecting) {
+						actions.showBlockMenu(block.id)
+					}
+				) {
 					MediaBlock(block, controller, actions, context, enabled && !selecting)
 				}
 			if (selecting)
@@ -297,7 +302,7 @@ internal fun BlockRow(
 						Modifier.align(if (selecting) Alignment.TopEnd else Alignment.TopStart)
 							.padding(
 								start = if (selecting) 0.dp else DepthIndent * block.depth,
-								top = if (block.type.heading) 12.dp else 0.dp,
+								top = if (block.type.heading) 8.dp else 0.dp,
 							),
 				)
 			}
@@ -412,6 +417,7 @@ private fun TextContainer(type: BlockType, modifier: Modifier, content: @Composa
 @Composable
 private fun TextBlock(
 	block: Block,
+	row: String,
 	style: BlockTextStyle,
 	controller: BlockEditorController,
 	listener: BlockEditText.Listener,
@@ -433,6 +439,9 @@ private fun TextBlock(
 			it.listener = null
 		},
 		update = { view ->
+			// Splitting or joining blocks hands this field to another row's block. Until the list
+			// catches up, this row must not take it back.
+			if (controller.rowKey(block.id) != row) return@AndroidView
 			field = view
 			view.listener = listener
 			view.isEnabled = enabled
@@ -461,7 +470,6 @@ private fun TextBlock(
 	if (controller.trigger?.blockId == block.id) field?.let { menu(it) }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MediaBlock(
 	block: Block,
@@ -476,10 +484,10 @@ private fun MediaBlock(
 			Box(
 				Modifier.fillMaxWidth()
 					.height(32.dp)
-					.combinedClickable(
+					.clickable(
 						enabled = enabled,
-						onClick = menu,
 						onClickLabel = "Acciones del separador",
+						onClick = menu,
 					)
 					.semantics { contentDescription = "Separador" },
 				contentAlignment = Alignment.Center,
@@ -493,7 +501,6 @@ private fun MediaBlock(
 				Modifier.fillMaxWidth(),
 				content.title,
 				onError = actions::showError,
-				onLongClick = menu.takeIf { enabled },
 			)
 		is BlockContent.NoteReference -> {
 			val target = context.target(content.noteId, content.noteCreatedAt)
@@ -506,15 +513,9 @@ private fun MediaBlock(
 				Row(
 					Modifier.fillMaxWidth()
 						.heightIn(min = 56.dp)
-						.combinedClickable(
-							enabled = enabled,
-							onClick = {
-								actions.openReference(content.noteId, content.noteCreatedAt)
-							},
-							onClickLabel = "Abrir nota",
-							onLongClick = menu,
-							onLongClickLabel = "Acciones del bloque",
-						)
+						.clickable(enabled = enabled, onClickLabel = "Abrir nota") {
+							actions.openReference(content.noteId, content.noteCreatedAt)
+						}
 						.padding(horizontal = 16.dp, vertical = 8.dp),
 					verticalAlignment = Alignment.CenterVertically,
 					horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -546,7 +547,6 @@ private fun MediaBlock(
 	}
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ImageBlock(file: String, enabled: Boolean, onMenu: () -> Unit) {
 	val context = LocalContext.current
@@ -582,14 +582,11 @@ private fun ImageBlock(file: String, enabled: Boolean, onMenu: () -> Unit) {
 				}
 			}
 		}
+	// Holding is left to the row, which moves the block or offers its actions.
 	val gestures =
-		Modifier.combinedClickable(
-			enabled = enabled,
-			onClick = { if (picture != null) fullScreen = true else onMenu() },
-			onClickLabel = "Ampliar imagen",
-			onLongClick = onMenu,
-			onLongClickLabel = "Acciones de la imagen",
-		)
+		Modifier.clickable(enabled = enabled, onClickLabel = "Ampliar imagen") {
+			if (picture != null) fullScreen = true else onMenu()
+		}
 	if (picture != null)
 		BoxWithConstraints(Modifier.fillMaxWidth()) {
 			// The picture keeps its shape up to a height that leaves the text around it in view.

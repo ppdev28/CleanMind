@@ -250,6 +250,24 @@ class AIUiTest {
 	}
 
 	@Test
+	@Config(qualifiers = "es-w320dp-h740dp-mdpi")
+	fun `the command bar and the creation button share one row`() {
+		notebook(true)
+		fun bounds(label: String) =
+			compose.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode()
+				.boundsInRoot
+		val bar = bounds("Abrir asistente: ¿Qué tienes en mente?")
+		val create = bounds("Nueva nota")
+		val navigation = bounds("Inicio")
+		assertEquals(bar.top, create.top, 1f)
+		assertEquals(bar.bottom, create.bottom, 1f)
+		assertTrue(bar.right < create.left)
+		assertEquals(48f, bar.height, 1f)
+		assertTrue(create.width >= 48f && create.width < bar.width)
+		assertTrue(create.bottom < navigation.top)
+	}
+
+	@Test
 	fun `without ai the main screen has no trace of it`() {
 		notebook(false)
 		compose.onNodeWithText("¿Qué tienes en mente?").assertDoesNotExist()

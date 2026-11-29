@@ -23,7 +23,8 @@ Texto, Título 1–3, lista, lista numerada, lista de tareas, plegable, cita, de
 
 - **Insertar:** escribe `/` al principio de una línea o tras un espacio, o pulsa **+**. El menú filtra mientras escribes (`/heading`, `/todo`, `/bullet`, `/numbered`, `/toggle`, `/quote`, `/callout`, `/divider`, `/code`, `/image`, `/link`, `/note`, o su nombre en español). Una línea vacía se transforma; si tiene texto, el bloque nuevo se añade debajo. Direcciones y rutas no lo abren.
 - **Referenciar:** escribe `@` y el título de otra nota. Tocar la referencia abre la nota. Si cambia su título, se actualiza; si se elimina, aparece tachada o como «Nota eliminada».
-- **Acciones:** junto al bloque activo (o bajo el ratón) aparece un asa. Tócala para insertar arriba o debajo, subir, bajar, cambiar nivel, convertir, duplicar, copiar, seleccionar varios o eliminar. Mantenla pulsada (con ratón, arrastra directamente) para moverlo; una línea muestra dónde caerá.
+- **Acciones:** junto al bloque activo (o bajo el ratón) aparece un asa. Tócala para insertar arriba o debajo, subir, bajar, cambiar nivel, convertir, duplicar, copiar, seleccionar varios o eliminar. Arrástrala, o mantenla pulsada, para moverlo.
+- **Mover:** el bloque viaja junto al dedo y una línea muestra dónde caerá; soltarlo sobre sí mismo no cambia nada. Cerca de los bordes la lista se desplaza sola. Imágenes, enlaces, referencias y separadores se arrastran manteniéndolos pulsados en cualquier punto (al soltar sin mover aparece su menú). Con varios bloques seleccionados, arrastrar el asa de uno los mueve todos. La franja del asa está excluida del gesto «Atrás» de Android.
 - **Anidar:** hasta cinco niveles. Un plegable oculta los bloques anidados bajo él sin borrarlos.
 
 ### Atajos al escribir
@@ -47,6 +48,8 @@ En una línea de texto: `# `, `## `, `### `, `- `, `1. `, `[] `, `> `, `---` y `
 | ↑↓, Intro, Esc con un menú abierto | Elegir o cerrar |
 
 En un bloque de código, Intro escribe un salto de línea; Intro en una última línea vacía sale del bloque.
+
+Al dividir con Intro, o unir con Retroceso, el campo en el que se escribe pasa con el cursor al bloque siguiente o anterior (`BlockEditorController.rowKey`). El teclado no se reconecta, así que no se pierde lo que se teclea enseguida. Los identificadores de los bloques no cambian.
 
 ## Decisión de tecnología
 
