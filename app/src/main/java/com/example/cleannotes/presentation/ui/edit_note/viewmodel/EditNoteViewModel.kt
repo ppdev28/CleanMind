@@ -130,6 +130,42 @@ constructor(
 		}
 	}
 
+	/** Stores the draft first, so the assistant reads and changes what is on screen. */
+	fun saveForAssistant(onSaved: (noteId: Int?) -> Unit) {
+		val state = uiState.value
+		if (state.isLoading || state.loadFailed || state.isClosing) return
+		debounceJob?.cancel()
+		viewModelScope.launch { if (persist()) onSaved(currentNoteId) }
+	}
+
+	/** Adopts a change written elsewhere. Unsaved edits are never overwritten. */
+	fun reloadAfterExternalChange(ids: Set<Int>) {
+		val id = currentNoteId?.takeIf { it in ids } ?: return
+		viewModelScope.launch {
+			saveMutex.withLock {
+				if (uiState.value.hasChanges) return@withLock
+				val note =
+					try {
+						repository.getNote(id)
+					} catch (e: CancellationException) {
+						throw e
+					} catch (_: Exception) {
+						null
+					} ?: return@withLock
+				savedTitle = note.title
+				savedContent = note.content
+				_uiState.update {
+					it.copy(
+						title = note.title,
+						content = note.content,
+						saveStatus = SaveStatus.SAVED,
+					)
+				}
+				rememberDraft()
+			}
+		}
+	}
+
 	private suspend fun persist(): Boolean = saveMutex.withLock {
 		val state = uiState.value
 		if (state.isLoading || state.loadFailed) return@withLock false

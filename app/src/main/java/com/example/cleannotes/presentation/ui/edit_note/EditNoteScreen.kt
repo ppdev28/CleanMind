@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cleannotes.model.CheckItem
 import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.components.ContentSheet
 import com.example.cleannotes.presentation.ui.design.*
 import com.example.cleannotes.presentation.ui.edit_note.richtext.*
@@ -39,6 +40,7 @@ fun EditNoteScreen(
 	onBack: () -> Unit,
 	quickCapture: Boolean = false,
 	active: Boolean = true,
+	onAssistant: (() -> Unit)? = null,
 ) {
 	val document = remember(state.content) {
 		com.example.cleannotes.text.RichDocumentCompatibility.editable(NoteDocument.decode(state.content))
@@ -229,6 +231,9 @@ fun EditNoteScreen(
 						if (state.saveStatus == SaveStatus.ERROR) MaterialTheme.colorScheme.error
 						else MaterialTheme.colorScheme.onSurfaceVariant,
 				)
+				onAssistant?.let {
+					DesignIconButton(AIIcons.Spark, "Asistente", enabled, it)
+				}
 				DesignIconButton(MindIcons.Share, "Compartir nota", enabled) { share = true }
 				IconToggleButton(
 					checked = document.pinned,

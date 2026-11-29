@@ -17,9 +17,15 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.example.cleannotes.ai.services.AIScreen
+import com.example.cleannotes.ai.services.AIScreenContext
 import com.example.cleannotes.model.ThemeMode
+import com.example.cleannotes.presentation.notebook.NotesTab
 import com.example.cleannotes.presentation.notebook.NotebookScreen
 import com.example.cleannotes.presentation.notebook.NotesViewModel
+import com.example.cleannotes.presentation.ui.ai.AIAssistantHost
+import com.example.cleannotes.presentation.ui.ai.AICommandBar
+import com.example.cleannotes.presentation.ui.ai.placeholderFor
 import com.example.cleannotes.presentation.ui.edit_note.EditNoteScreen
 import com.example.cleannotes.presentation.ui.edit_note.viewmodel.EditNoteViewModel
 import com.example.cleannotes.presentation.ui.motion.AppMotion
@@ -88,6 +94,12 @@ fun NotesApp(
 							entry<Destination.Notebook> {
 								val viewModel = hiltViewModel<NotesViewModel>()
 								val state by viewModel.uiState.collectAsStateWithLifecycle()
+								val screen = AIScreenContext(state.selectedTab.assistantScreen())
+								AIAssistantHost(
+									screen,
+									onOpenNote = { open(Destination.Editor(noteId = it)) },
+									onOpenSettings = { open(Destination.Settings) },
+								) { openAssistant ->
 								NotebookScreen(
 									state,
 									viewModel::onTabSelected,
@@ -126,7 +138,14 @@ fun NotesApp(
 									onQuickCreate = {
 										open(Destination.Editor(quickCapture = true))
 									},
+									assistantBar =
+										openAssistant?.let { openIt ->
+											{
+												AICommandBar(placeholderFor(screen.screen), openIt)
+											}
+										},
 								)
+								}
 							}
 							entry<Destination.Settings> {
 								SettingsScreen(
@@ -160,14 +179,23 @@ fun NotesApp(
 											active = backStack.lastOrNull() == destination,
 										)
 								else
-									EditNoteScreen(
-										state,
-										viewModel::onEvent,
-										viewModel::saveAndClose,
-										goBack,
-										destination.quickCapture,
-										active = backStack.lastOrNull() == destination,
-									)
+									AIAssistantHost(
+										AIScreenContext(AIScreen.EDITOR, destination.noteId),
+										onOpenNote = { open(Destination.Editor(noteId = it)) },
+										onOpenSettings = { open(Destination.Settings) },
+										prepare = viewModel::saveForAssistant,
+										onNotesChanged = viewModel::reloadAfterExternalChange,
+									) { openAssistant ->
+										EditNoteScreen(
+											state,
+											viewModel::onEvent,
+											viewModel::saveAndClose,
+											goBack,
+											destination.quickCapture,
+											active = backStack.lastOrNull() == destination,
+											onAssistant = openAssistant,
+										)
+									}
 							}
 						},
 				)
@@ -175,3 +203,11 @@ fun NotesApp(
 		}
 	}
 }
+
+private fun NotesTab.assistantScreen() =
+	when (this) {
+		NotesTab.HOME -> AIScreen.HOME
+		NotesTab.NOTES -> AIScreen.NOTES
+		NotesTab.REMINDERS -> AIScreen.REMINDERS
+		NotesTab.SEARCH -> AIScreen.SEARCH
+	}

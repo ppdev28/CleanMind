@@ -78,6 +78,8 @@ fun NotebookScreen(
 	active: Boolean = true,
 	onDeleteSelection: (Set<Int>) -> Unit = {},
 	onClearDeletionError: () -> Unit = {},
+	/** Entry point to the assistant, absent while the AI is disabled. */
+	assistantBar: (@Composable () -> Unit)? = null,
 ) {
 	var searchFocusRequest by rememberSaveable { mutableIntStateOf(0) }
 	val topBarScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
@@ -235,14 +237,17 @@ fun NotebookScreen(
 			}
 		},
 		bottomBar = {
-			if (!keyboardVisible) NotebookBottomBar(
-				selectedTab = state.selectedTab,
-				onTabSelected = { tab ->
-					onQueryChange(""); onTabSelected(tab)
-					if (tab == NotesTab.SEARCH) searchFocusRequest++
-				},
-				enabled = !selecting && active && !state.deletion.busy,
-			)
+			if (!keyboardVisible) Column {
+				if (!selecting) assistantBar?.invoke()
+				NotebookBottomBar(
+					selectedTab = state.selectedTab,
+					onTabSelected = { tab ->
+						onQueryChange(""); onTabSelected(tab)
+						if (tab == NotesTab.SEARCH) searchFocusRequest++
+					},
+					enabled = !selecting && active && !state.deletion.busy,
+				)
+			}
 		},
 		floatingActionButton = {
 			if (!keyboardVisible && !selecting) NewNoteFab(
