@@ -10,13 +10,14 @@ class NoteBody private constructor(private val raw: String?, private val structu
 	val content: String by lazy { raw ?: requireNotNull(structured).encode() }
 	val document: NoteDocument by lazy { structured ?: NoteDocument.decode(content) }
 
+	/** Documents are compared as values: the stored side is decoded once, never re-encoded. */
 	override fun equals(other: Any?) =
 		this === other ||
 			other is NoteBody &&
-				if (structured != null && other.structured != null) structured == other.structured
-				else content == other.content
+				if (structured == null && other.structured == null) content == other.content
+				else document == other.document
 
-	override fun hashCode() = content.hashCode()
+	override fun hashCode() = document.hashCode()
 
 	override fun toString() = "NoteBody([REDACTED])"
 

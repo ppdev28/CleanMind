@@ -1009,3 +1009,18 @@ class BlockEditorController(
 		const val MAX_MENTIONS = 6
 	}
 }
+
+/**
+ * Keeps the undo history of an editing session while its screen is recreated, as after a rotation or
+ * a visit to a referenced note. A body replaced from storage starts a new one.
+ */
+class EditorHistoryStore {
+	private var revision: Int? = null
+	private var history = EditHistory<EditorSnapshot>()
+
+	fun forRevision(next: Int): EditHistory<EditorSnapshot> {
+		if (revision != null && revision != next) history = EditHistory()
+		revision = next
+		return history
+	}
+}

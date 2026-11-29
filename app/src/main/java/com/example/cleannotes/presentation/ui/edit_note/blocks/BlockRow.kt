@@ -151,6 +151,7 @@ private fun textStyle(
 		hintColor = palette.muted,
 		spans = palette.spans,
 		hint = placeholder(block.type, active, solitary),
+		name = SlashCommands.label(block.type),
 		align = block.properties.align,
 		struck = done,
 		code = code,
@@ -207,6 +208,9 @@ internal fun BlockRow(
 		val pin = if (keep) pinnable?.pin() else null
 		onDispose { pin?.release() }
 	}
+	// Rows with their own control are taller, so that it is comfortable to touch.
+	val control = block.type == BlockType.CHECKLIST || block.type == BlockType.TOGGLE
+	val vertical = if (control) 7.dp else 3.dp
 	val pointer = remember { MutableInteractionSource() }
 	val hovered by pointer.collectIsHoveredAsState()
 	Box(
@@ -224,9 +228,9 @@ internal fun BlockRow(
 				.padding(
 					start = BlockGutter + DepthIndent * block.depth,
 					end = BlockGutter,
-					top = if (block.type.heading) 12.dp else 3.dp,
+					top = if (block.type.heading) 12.dp else vertical,
 					bottom =
-						3.dp + if (block.type.textual) spacing.paragraph.dp else 0.dp,
+						vertical + if (block.type.textual) spacing.paragraph.dp else 0.dp,
 				),
 			verticalAlignment = Alignment.Top,
 		) {
@@ -282,18 +286,21 @@ internal fun BlockRow(
 			)
 		// Only the block in use, or under the mouse, offers its handle.
 		if (selecting || enabled && (active || highlighted || hovered || drag.dragged == block.id))
-			DragHandle(
-				block.id,
-				drag,
-				controller,
-				onMenu = { actions.showBlockMenu(block.id) },
-				modifier =
-					Modifier.align(if (selecting) Alignment.TopEnd else Alignment.TopStart)
-						.padding(
-							start = if (selecting) 0.dp else DepthIndent * block.depth,
-							top = if (block.type.heading) 12.dp else 0.dp,
-						),
-			)
+			// Laid over the row, so that showing the handle never moves the text.
+			Box(Modifier.matchParentSize()) {
+				DragHandle(
+					block.id,
+					drag,
+					controller,
+					onMenu = { actions.showBlockMenu(block.id) },
+					modifier =
+						Modifier.align(if (selecting) Alignment.TopEnd else Alignment.TopStart)
+							.padding(
+								start = if (selecting) 0.dp else DepthIndent * block.depth,
+								top = if (block.type.heading) 12.dp else 0.dp,
+							),
+				)
+			}
 	}
 }
 
@@ -311,7 +318,10 @@ private fun Prefix(block: Block, number: Int?, controller: BlockEditorController
 			}
 		BlockType.NUMBERED ->
 			Box(
-				Modifier.widthIn(min = 24.dp).height(line).padding(end = 6.dp),
+				// The gap stays the same however wide the number is.
+				Modifier.padding(end = 8.dp)
+					.widthIn(min = with(LocalDensity.current) { 16.sp.toDp() })
+					.height(line),
 				contentAlignment = Alignment.CenterStart,
 			) {
 				Text("$number.", color = color, style = marker)
@@ -581,19 +591,19 @@ private fun ImageBlock(file: String, enabled: Boolean, onMenu: () -> Unit) {
 			onLongClickLabel = "Acciones de la imagen",
 		)
 	if (picture != null)
-		Image(
-			picture.asImageBitmap(),
-			"Imagen de la nota",
-			Modifier.fillMaxWidth()
-				.heightIn(max = 280.dp)
-				.aspectRatio(
-					(picture.width.toFloat() / picture.height).coerceIn(0.75f, 3f),
-					matchHeightConstraintsFirst = false,
-				)
-				.clip(RoundedCornerShape(16.dp))
-				.then(gestures),
-			contentScale = ContentScale.Crop,
-		)
+		BoxWithConstraints(Modifier.fillMaxWidth()) {
+			// The picture keeps its shape up to a height that leaves the text around it in view.
+			val ratio = (picture.width.toFloat() / picture.height).coerceIn(0.25f, 3f)
+			Image(
+				picture.asImageBitmap(),
+				"Imagen de la nota",
+				Modifier.fillMaxWidth()
+					.height(minOf(maxWidth / ratio, 280.dp))
+					.clip(RoundedCornerShape(16.dp))
+					.then(gestures),
+				contentScale = ContentScale.Crop,
+			)
+		}
 	else
 		Text(
 			if (loaded) "Imagen no disponible" else "Cargando imagen…",

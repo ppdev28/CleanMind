@@ -324,6 +324,16 @@ class BlockEditTextTest {
 	}
 
 	@Test
+	fun anEmptyFieldWithoutPlaceholderStillSaysWhatItIs() {
+		val screen = screen("")
+		val field = screen.field(0)
+		field.show(screen.controller.blocks[0], style.copy(name = "Cita"))
+		val info = android.view.accessibility.AccessibilityNodeInfo.obtain()
+		field.onInitializeAccessibilityNodeInfo(info)
+		assertEquals("Cita", info.hintText.toString())
+	}
+
+	@Test
 	fun theFieldNeverTakesOverTheWholeScreen() {
 		val info = EditorInfo()
 		screen("").field(0).onCreateInputConnection(info)

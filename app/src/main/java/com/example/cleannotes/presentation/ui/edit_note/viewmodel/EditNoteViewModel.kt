@@ -13,6 +13,7 @@ import com.example.cleannotes.presentation.ui.edit_note.EditorContext
 import com.example.cleannotes.presentation.ui.edit_note.NoteBody
 import com.example.cleannotes.presentation.ui.edit_note.NoteTarget
 import com.example.cleannotes.presentation.ui.edit_note.SaveStatus
+import com.example.cleannotes.presentation.ui.edit_note.blocks.EditorHistoryStore
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -76,6 +77,8 @@ constructor(
 	/** Bounds the time that continuous typing can go unsaved. */
 	private var deadlineJob: Job? = null
 	private val saveMutex = Mutex()
+	/** In memory only: it ends with the editing session and is never stored. */
+	val history = EditorHistoryStore()
 	/** The note was deleted or its draft discarded: nothing may write it again. */
 	private var abandoned = false
 
@@ -121,8 +124,10 @@ constructor(
 					savedTitle = note.title
 					storedTitle = note.title
 					savedBody = NoteBody.of(note.content)
-					val restoredTitle = savedStateHandle.contains("draftTitle")
-					val restoredBody = savedStateHandle.contains("draftContent")
+					// A draft without pending changes is only a copy, and storage may be newer.
+					val pending = savedStateHandle.get<Boolean>("hasChanges") == true
+					val restoredTitle = pending && savedStateHandle.contains("draftTitle")
+					val restoredBody = pending && savedStateHandle.contains("draftContent")
 					_uiState.update { state ->
 						val title = if (restoredTitle) state.title else note.title
 						val body = if (restoredBody) state.body else savedBody
@@ -189,7 +194,13 @@ constructor(
 				is EditNoteEvent.EnteredContent -> state.copy(body = NoteBody.of(event.value))
 				is EditNoteEvent.EnteredDocument -> state.copy(body = NoteBody.of(event.document))
 			}
-		val changed = edited.title != savedTitle || edited.body != savedBody
+		// A new note left empty has nothing pending: it is never stored.
+		val nothing =
+			!edited.isReminder &&
+				currentNoteId == null &&
+				edited.title.isBlank() &&
+				edited.body.document.isEmpty
+		val changed = !nothing && (edited.title != savedTitle || edited.body != savedBody)
 		_uiState.value =
 			edited.copy(
 				hasChanges = changed,

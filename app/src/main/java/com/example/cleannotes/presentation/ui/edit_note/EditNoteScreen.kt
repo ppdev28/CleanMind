@@ -8,13 +8,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.example.cleannotes.data.links.LinkPreviews
 import com.example.cleannotes.model.blocks.*
 import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.components.ContentSheet
@@ -48,6 +51,7 @@ fun EditNoteScreen(
 	actions: EditorActions = EditorActions(),
 	/** Null while the AI is disabled, so the editor shows no trace of it. */
 	ai: EditorAssistant? = null,
+	history: EditorHistoryStore = remember { EditorHistoryStore() },
 ) {
 	val event by rememberUpdatedState(onEvent)
 	val callbacks by rememberUpdatedState(actions)
@@ -56,7 +60,7 @@ fun EditNoteScreen(
 	// A new controller only when the body is replaced from storage: edits never rebuild it.
 	val controller =
 		remember(state.revision) {
-			BlockEditorController(state.body.document).also {
+			BlockEditorController(state.body.document, history.forRevision(state.revision)).also {
 				it.onChange = { document -> event(EditNoteEvent.EnteredDocument(document)) }
 			}
 		}
@@ -229,6 +233,12 @@ fun EditNoteScreen(
 		) { allowed ->
 			if (!allowed) message("Activa las notificaciones en Ajustes para recibir el aviso.")
 		}
+
+	// In landscape the keyboard leaves room for little more than the line being written, so the
+	// top bar steps aside until the keyboard closes.
+	val cramped =
+		LocalConfiguration.current.screenHeightDp < 480 &&
+			WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
 	val document = controller.document
 	val noteActions =
@@ -419,7 +429,8 @@ fun EditNoteScreen(
 			),
 		snackbarHost = { DesignSnackbarHost(snackbar) },
 		topBar = {
-			EditorTopBar(state, noteActions, enabled, close, onSaveAndClose)
+			if (cramped) Spacer(Modifier.statusBarsPadding())
+			else EditorTopBar(state, noteActions, enabled, close, onSaveAndClose)
 		},
 		bottomBar = {
 			BlockToolbar(
@@ -476,7 +487,28 @@ fun EditNoteScreen(
 						color = MaterialTheme.colorScheme.onSurfaceVariant,
 					)
 				}
-			else
+			else {
+				// Addresses written anywhere in the note, each shown with a preview below it.
+				val addresses =
+					remember(state.title, controller.blocks, document.subtitle) {
+						val source = buildList {
+							add(state.title)
+							add(document.subtitle)
+							controller.blocks.forEach { block ->
+								if (block.type != BlockType.CODE) {
+									add(block.text)
+									block.marks
+										.filter { it.kind == MarkKind.LINK }
+										.forEach { add(it.url) }
+								}
+							}
+						}
+						source.joinToString("\n")
+					}
+				val attached =
+					remember(addresses, document.files) {
+						document.files.isNotEmpty() || LinkPreviews.urls(addresses).isNotEmpty()
+					}
 				BlockList(
 					controller,
 					listener,
@@ -485,6 +517,7 @@ fun EditNoteScreen(
 					list,
 					enabled,
 					Modifier.fillMaxSize(),
+					endSpace = if (attached) 48.dp else 160.dp,
 					header = {
 						NoteHeader(
 							state.title,
@@ -518,29 +551,18 @@ fun EditNoteScreen(
 									)
 								}
 							}
-							val addresses =
-								remember(state.title, controller.blocks, document.subtitle) {
-									buildList {
-											add(state.title)
-											add(document.subtitle)
-											controller.blocks.forEach { block ->
-												if (block.type != BlockType.CODE) {
-													add(block.text)
-													addAll(
-														block.marks
-															.filter { it.kind == MarkKind.LINK }
-															.map { it.url }
-													)
-												}
-											}
-										}
-										.joinToString("\n")
-								}
 							NoteLinkPreviews(addresses) { media.error = it }
+							if (quickCapture)
+								Text(
+									"Puedes organizarlo después.",
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onSurfaceVariant,
+								)
 							if (media.importing) LinearProgressIndicator(Modifier.fillMaxWidth())
 						}
 					},
 				)
+			}
 		}
 	}
 }

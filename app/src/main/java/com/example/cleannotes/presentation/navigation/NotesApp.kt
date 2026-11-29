@@ -251,6 +251,7 @@ fun NotesApp(
 												openAssistant?.let {
 													hiltViewModel<EditorAIViewModel>()
 												},
+											history = viewModel.history,
 										)
 									}
 								}

@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.blocks.BlockOps
 import com.example.cleannotes.presentation.ui.edit_note.EditorContext
@@ -40,6 +41,8 @@ internal fun BlockList(
 	state: LazyListState,
 	enabled: Boolean,
 	modifier: Modifier = Modifier,
+	/** Room below the text that keeps writing at the end when touched. */
+	endSpace: Dp = 160.dp,
 	header: @Composable () -> Unit,
 	footer: @Composable () -> Unit,
 ) {
@@ -107,7 +110,7 @@ internal fun BlockList(
 			// Touching below the text keeps writing at the end, as on a sheet of paper.
 			Box(
 				Modifier.fillMaxWidth()
-					.height(160.dp)
+					.height(endSpace)
 					.clickable(
 						interactionSource = remember { MutableInteractionSource() },
 						indication = null,
@@ -127,7 +130,8 @@ internal fun BlockList(
 @Composable
 private fun DragTracking(drag: BlockDragState, state: LazyListState, order: List<String>) {
 	val current by rememberUpdatedState(order)
-	val edge = with(LocalDensity.current) { 72.dp.toPx() }
+	val edge = with(LocalDensity.current) { 56.dp.toPx() }
+	val slop = with(LocalDensity.current) { 12.dp.toPx() }
 	LaunchedEffect(drag, state) {
 		snapshotFlow { drag.pointer to state.layoutInfo }
 			.collect { (pointer, info) ->
@@ -146,15 +150,11 @@ private fun DragTracking(drag: BlockDragState, state: LazyListState, order: List
 	val speed by
 		remember(drag, state, edge) {
 			derivedStateOf {
-				val height = state.layoutInfo.viewportSize.height
-				val beyond =
-					when {
-						drag.pointer < edge && state.canScrollBackward -> drag.pointer - edge
-						drag.pointer > height - edge && state.canScrollForward ->
-							drag.pointer - (height - edge)
-						else -> 0f
-					}
-				(beyond / 4).coerceIn(-48f, 48f)
+				val height = state.layoutInfo.viewportSize.height.toFloat()
+				val wanted = edgeScroll(drag.pointer, drag.origin, height, edge, slop)
+				val possible =
+					if (wanted < 0) state.canScrollBackward else state.canScrollForward
+				if (possible) wanted else 0f
 			}
 		}
 	val scrolling = speed != 0f

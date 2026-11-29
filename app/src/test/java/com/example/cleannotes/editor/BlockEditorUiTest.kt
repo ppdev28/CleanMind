@@ -445,6 +445,85 @@ class BlockEditorUiTest {
 	}
 
 	@Test
+	fun undoSurvivesTheScreenBeingRecreated() {
+		val history = com.example.cleannotes.presentation.ui.edit_note.blocks.EditorHistoryStore()
+		var shown by mutableStateOf(true)
+		var state by
+			mutableStateOf(
+				EditNoteUiState(title = "Nota", body = NoteBody.of(note(block("Uno", id = "a"))))
+			)
+		compose.setContent {
+			CleanMindTheme {
+				if (shown)
+					EditNoteScreen(
+						state,
+						{
+							if (it is EditNoteEvent.EnteredDocument)
+								state = state.copy(body = NoteBody.of(it.document))
+						},
+						{},
+						{},
+						history = history,
+					)
+			}
+		}
+		compose.waitForIdle()
+		compose.runOnIdle { field("Uno").text.insert(3, " y dos") }
+		compose.waitForIdle()
+		compose.runOnIdle { shown = false }
+		compose.waitForIdle()
+		compose.runOnIdle { shown = true }
+		compose.waitForIdle()
+		compose.onNodeWithContentDescription("Deshacer").assertIsEnabled().performClick()
+		compose.waitForIdle()
+		assertEquals("Uno", state.body.document.bodyText)
+		// A body replaced from storage has nothing of the former one to undo.
+		compose.runOnIdle {
+			state = state.copy(body = NoteBody.of(note(block("Otra", id = "b"))), revision = 1)
+		}
+		compose.waitForIdle()
+		compose.onNodeWithContentDescription("Deshacer").assertIsNotEnabled()
+		compose.onNodeWithContentDescription("Rehacer").assertIsNotEnabled()
+	}
+
+	@Test
+	fun theMenuSitsBelowTheCursorOrAboveItButNeverOverIt() {
+		fun top(anchorTop: Int, windowHeight: Int) =
+			com.example.cleannotes.presentation.ui.edit_note.blocks
+				.CursorPosition(0, 0, 40, bottomLimit = 1_000, margin = 10)
+				.calculatePosition(
+					androidx.compose.ui.unit.IntRect(0, anchorTop, 500, anchorTop + 40),
+					androidx.compose.ui.unit.IntSize(1_000, windowHeight),
+					androidx.compose.ui.unit.LayoutDirection.Ltr,
+					androidx.compose.ui.unit.IntSize(300, 400),
+				)
+				.y
+		// The size given to the popup does not change where the keyboard is.
+		listOf(1_000, 2_400).forEach { height ->
+			assertEquals(150, top(100, height))
+			assertEquals(290, top(700, height))
+		}
+	}
+
+	@Test
+	fun theListScrollsOnlyWhenADragIsTakenTowardsAnEdge() {
+		fun speed(pointer: Float, origin: Float) =
+			com.example.cleannotes.presentation.ui.edit_note.blocks.edgeScroll(
+				pointer,
+				origin,
+				height = 600f,
+				edge = 60f,
+				slop = 10f,
+			)
+		assertEquals(0f, speed(580f, 580f))
+		assertEquals(0f, speed(300f, 580f))
+		assertTrue(speed(595f, 300f) > 0f)
+		assertTrue(speed(10f, 300f) < 0f)
+		assertEquals(0f, speed(20f, 20f))
+		assertEquals(-48f, speed(-900f, 300f))
+	}
+
+	@Test
 	fun theDropTargetFollowsTheMiddleOfEachBlock() {
 		val spans =
 			listOf(
@@ -564,6 +643,36 @@ class BlockEditorUiTest {
 		compose.onNodeWithText("Eliminar bloque").performScrollTo().performClick()
 		compose.waitForIdle()
 		assertEquals(listOf("Texto"), blocks.map { it.text })
+	}
+
+	@Test
+	fun aTallPictureStaysBetweenTheBlocksAroundIt() {
+		val name = "0f0f0f0f-0000-4000-8000-000000000001.jpg"
+		val context = org.robolectric.RuntimeEnvironment.getApplication()
+		val file = com.example.cleannotes.data.attachments.NoteImages.file(context, name)
+		val tall =
+			android.graphics.Bitmap.createBitmap(300, 900, android.graphics.Bitmap.Config.ARGB_8888)
+		file.outputStream().use { tall.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+		try {
+			show(note(block("Antes"), imageBlock(name, "image"), block("Después")))
+			compose.waitUntil(5_000) {
+				compose
+					.onAllNodesWithContentDescription("Imagen de la nota")
+					.fetchSemanticsNodes()
+					.isNotEmpty()
+			}
+			val picture =
+				compose
+					.onNodeWithContentDescription("Imagen de la nota")
+					.fetchSemanticsNode()
+					.boundsInWindow
+			fun top(text: String) = IntArray(2).also(field(text)::getLocationInWindow)[1]
+			assertTrue(picture.top >= top("Antes") + field("Antes").height)
+			assertTrue(picture.bottom <= top("Después"))
+			assertTrue(picture.height <= with(compose.density) { 281.dp.toPx() })
+		} finally {
+			file.delete()
+		}
 	}
 
 	@Test

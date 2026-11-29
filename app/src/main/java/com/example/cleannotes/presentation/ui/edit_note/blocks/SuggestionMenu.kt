@@ -40,8 +40,11 @@ internal class CursorPosition(
 	private val cursorLeft: Int,
 	private val cursorTop: Int,
 	private val cursorBottom: Int,
-	/** Height covered at the bottom of the window. */
-	private val covered: Int,
+	/**
+	 * The lowest position the menu may reach, in the coordinates of the anchor. It comes from the
+	 * editor's window: the size given to popups may or may not already leave out the keyboard.
+	 */
+	private val bottomLimit: Int,
 	private val margin: Int,
 ) : PopupPositionProvider {
 	override fun calculatePosition(
@@ -54,7 +57,7 @@ internal class CursorPosition(
 		val x = (anchorBounds.left + cursorLeft).coerceIn(margin, widest)
 		val below = anchorBounds.top + cursorBottom + margin
 		val y =
-			if (below + popupContentSize.height <= windowSize.height - covered) below
+			if (below + popupContentSize.height <= bottomLimit) below
 			else
 				(anchorBounds.top + cursorTop - margin - popupContentSize.height)
 					.coerceAtLeast(margin)
@@ -83,13 +86,14 @@ internal fun SuggestionMenu(field: BlockEditText, controller: BlockEditorControl
 			)
 	val cursor = field.cursorRect() ?: android.graphics.Rect()
 	val location = IntArray(2).also(field::getLocationInWindow)
-	val window = LocalWindowInfo.current.containerSize.height
+	val bottomLimit = LocalWindowInfo.current.containerSize.height - covered
 	val space =
 		maxOf(
-			window - covered - location[1] - cursor.bottom,
+			bottomLimit - location[1] - cursor.bottom,
 			location[1] + cursor.top - WindowInsets.statusBars.getTop(density),
 		) - 2 * margin
-	val height = with(density) { space.toDp() }.coerceIn(144.dp, 320.dp)
+	// A short screen gets a shorter menu, which scrolls, rather than one covering the line.
+	val height = with(density) { space.toDp() }.coerceIn(96.dp, 320.dp)
 	val list = rememberLazyListState()
 	LaunchedEffect(controller.menuIndex, suggestions.size) {
 		val visible = list.layoutInfo.visibleItemsInfo
@@ -102,7 +106,7 @@ internal fun SuggestionMenu(field: BlockEditText, controller: BlockEditorControl
 	}
 	Popup(
 		popupPositionProvider =
-			CursorPosition(cursor.left, cursor.top, cursor.bottom, covered, margin),
+			CursorPosition(cursor.left, cursor.top, cursor.bottom, bottomLimit, margin),
 		properties =
 			PopupProperties(
 				focusable = false,

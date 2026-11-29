@@ -433,6 +433,52 @@ class EditNoteViewModelTest {
 	}
 
 	@Test
+	fun anOldDraftWithoutPendingChangesNeverOverridesStorage() = runTest(dispatcher) {
+		repository.notes[7] = Note(7, "Más reciente", "Contenido nuevo", 0)
+		val editor =
+			editor(
+				SavedStateHandle(
+					mapOf(
+						"savedNoteId" to 7,
+						"draftTitle" to "Antiguo",
+						"draftContent" to "Contenido viejo",
+						"hasChanges" to false,
+					)
+				)
+			)
+		advanceUntilIdle()
+		assertEquals("Más reciente", editor.uiState.value.title)
+		assertEquals("Contenido nuevo", editor.uiState.value.content)
+		editor.flush()
+		advanceUntilIdle()
+		assertEquals(0, repository.writes)
+	}
+
+	@Test
+	fun aNewNoteEmptiedAgainHasNothingPending() = runTest(dispatcher) {
+		val editor = editor()
+		editor.onEvent(EditNoteEvent.EnteredDocument(blocks("a")))
+		assertTrue(editor.uiState.value.hasChanges)
+		editor.onEvent(EditNoteEvent.EnteredDocument(blocks("")))
+		assertFalse(editor.uiState.value.hasChanges)
+		advanceUntilIdle()
+		assertEquals(0, repository.writes)
+	}
+
+	@Test
+	fun comparingWithTheStoredBodyNeverEncodesTheEditedDocument() {
+		val edited = blocks("Uno", "Dos")
+		val stored = com.example.cleannotes.presentation.ui.edit_note.NoteBody.of(edited.encode())
+		val typed = com.example.cleannotes.presentation.ui.edit_note.NoteBody.of(edited)
+		assertEquals(stored, typed)
+		assertEquals(stored.hashCode(), typed.hashCode())
+		assertNotEquals(
+			stored,
+			com.example.cleannotes.presentation.ui.edit_note.NoteBody.of(blocks("Uno", "dos")),
+		)
+	}
+
+	@Test
 	fun theChosenFolderAppliesToNewAndSavedNotes() = runTest(dispatcher) {
 		val editor = editor()
 		editor.moveToFolder(4)

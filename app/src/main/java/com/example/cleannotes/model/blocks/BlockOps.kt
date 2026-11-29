@@ -52,7 +52,7 @@ object BlockOps {
 	/** The number shown by each numbered block. Runs continue across nested content. */
 	fun numbers(blocks: List<Block>): Map<String, Int> {
 		val result = mutableMapOf<String, Int>()
-		val next = IntArray(MAX_DEPTH + 1) { 0 }
+		val next = IntArray(MAX_DEPTH + 1)
 		blocks.forEach { block ->
 			val depth = block.depth.coerceIn(0, MAX_DEPTH)
 			for (deeper in depth + 1..MAX_DEPTH) next[deeper] = 0

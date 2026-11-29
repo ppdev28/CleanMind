@@ -7,6 +7,7 @@ import android.content.Context
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.os.Build
 import android.text.Editable
 import android.text.InputType
 import android.text.SpannableString
@@ -15,6 +16,7 @@ import android.view.GestureDetector
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
@@ -32,6 +34,8 @@ data class BlockTextStyle(
 	val hintColor: Int,
 	val spans: SpanColors,
 	val hint: String = "",
+	/** The kind of block, announced for an empty field that shows no hint. */
+	val name: String = "",
 	/** 0 start, 1 end, 2 center. */
 	val align: Int = 0,
 	val struck: Boolean = false,
@@ -311,6 +315,11 @@ class BlockEditText(context: Context) : EditText(context), BlockHandle {
 			return true
 		}
 		return super.onTouchEvent(event)
+	}
+
+	override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+		super.onInitializeAccessibilityNodeInfo(info)
+		if (Build.VERSION.SDK_INT >= 26 && hint.isNullOrEmpty()) info.hintText = style?.name
 	}
 
 	override fun onSelectionChanged(selStart: Int, selEnd: Int) {

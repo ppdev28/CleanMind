@@ -15,7 +15,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -28,6 +27,20 @@ data class BlockSpan(val id: String, val top: Float, val bottom: Float)
 
 /** Where a drop would place the dragged blocks, and where to draw the line that shows it. */
 data class DropTarget(val beforeId: String?, val line: Float)
+
+/**
+ * How far the list should scroll in one frame: only when the pointer has been taken towards an edge
+ * and is within [edge] of it, faster the closer it gets.
+ */
+fun edgeScroll(pointer: Float, origin: Float, height: Float, edge: Float, slop: Float): Float {
+	val beyond =
+		when {
+			pointer < edge && pointer < origin - slop -> pointer - edge
+			pointer > height - edge && pointer > origin + slop -> pointer - (height - edge)
+			else -> 0f
+		}
+	return (beyond / 4).coerceIn(-48f, 48f)
+}
 
 /**
  * [spans] are the blocks on screen from top to bottom and [order] every block that can be seen by
@@ -49,18 +62,24 @@ class BlockDragState {
 	var pointer by mutableFloatStateOf(0f)
 		private set
 
+	/** Where the drag began, so that holding near an edge does not scroll by itself. */
+	var origin = 0f
+		private set
+
 	var target by mutableStateOf<DropTarget?>(null)
 
 	internal var list: LayoutCoordinates? = null
 
 	fun start(id: String, y: Float) {
 		dragged = id
+		origin = y
 		pointer = y
 		target = null
 	}
 
-	fun move(delta: Float) {
-		pointer += delta
+	/** The position is given anew each time, because the list moves while it scrolls. */
+	fun move(y: Float) {
+		pointer = y
 	}
 
 	fun end(): Pair<String, DropTarget>? {
@@ -129,7 +148,7 @@ internal fun DragHandle(
 					try {
 						val completed =
 							drag(start.id) { change ->
-								drag.move(change.positionChange().y)
+								drag.move(inList(change.position))
 								change.consume()
 							}
 						if (completed) finish()
