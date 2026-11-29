@@ -194,6 +194,31 @@ class GeminiProviderTest {
 	}
 
 	@Test
+	fun `the first words arrive while the answer is still being sent`() = runBlocking {
+		val first = "data: ${textChunk("Primero ")}\r\n\r\n"
+		val rest = "data: ${textChunk("después", "STOP")}\r\n\r\n"
+		// One piece per period: the second half is held back for two seconds.
+		server.enqueue(
+			MockResponse()
+				.setBody(first + rest)
+				.throttleBody(first.toByteArray().size.toLong(), 2, TimeUnit.SECONDS)
+		)
+		val started = System.nanoTime()
+		val times = mutableListOf<Long>()
+		provider.stream(request(), key).collect {
+			times += TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+		}
+		assertTrue("primer texto a ${times.first()} ms", times.first() < 1_500)
+		assertTrue("final a ${times.last()} ms", times.last() >= 1_800)
+	}
+
+	@Test
+	fun `an oversized stream is cut off`() {
+		val error = failureOf(MockResponse().setBody("data: " + "x".repeat(2_100_000)))
+		assertEquals(AIErrorKind.TRUNCATED, error.kind)
+	}
+
+	@Test
 	fun `thought text is not shown`() {
 		server.enqueue(
 			sse(

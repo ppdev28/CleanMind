@@ -23,6 +23,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okio.BufferedSource
 
 /**
  * Gemini over REST. Google publishes no supported Kotlin/Android SDK for a user-supplied key, so the
@@ -57,6 +58,8 @@ class GeminiProvider(
 		val call =
 			client.newCall(
 				authorized(url.addQueryParameter("alt", "sse").build(), apiKey)
+					// Compression could hold back chunks until a buffer fills.
+					.header("Accept-Encoding", "identity")
 					.post(
 						GeminiProtocol.body(request)
 							.toString()
@@ -79,11 +82,8 @@ class GeminiProvider(
 						val delta = accumulator.accept(chunk)
 						if (delta.isNotEmpty()) trySendBlocking(AIEvent.TextDelta(delta))
 					}
-					while (true) {
-						// A bound on unread bytes keeps a single endless line from filling memory.
-						if (source.request(MAX_STREAM_BYTES - received + 1))
-							throw AIException(AIErrorKind.TRUNCATED)
-						val line = source.readUtf8Line() ?: break
+					while (!source.exhausted()) {
+						val line = readLine(source, MAX_STREAM_BYTES - received)
 						received += line.length + 1
 						if (line.isEmpty()) dispatch()
 						else if (line.startsWith("data:")) data.append(line.substring(5).trimStart())
@@ -97,6 +97,17 @@ class GeminiProvider(
 			}
 		}
 		awaitClose { call.cancel() }
+	}
+
+	/**
+	 * Returns as soon as one line has arrived, so the answer is shown while it streams, and never
+	 * buffers more than [limit] bytes looking for the end of a line.
+	 */
+	private fun readLine(source: BufferedSource, limit: Long): String {
+		val end = source.indexOf('\n'.code.toByte(), 0, limit)
+		if (end >= 0) return source.readUtf8LineStrict()
+		if (source.buffer.size >= limit) throw AIException(AIErrorKind.TRUNCATED)
+		return source.readUtf8()
 	}
 
 	override suspend fun testConnection(model: String, apiKey: String) {
