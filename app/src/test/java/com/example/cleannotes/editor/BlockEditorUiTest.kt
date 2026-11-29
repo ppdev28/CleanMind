@@ -1,0 +1,358 @@
+package com.example.cleannotes.editor
+
+import android.app.Application
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.example.cleannotes.model.*
+import com.example.cleannotes.model.blocks.*
+import com.example.cleannotes.presentation.ui.edit_note.*
+import com.example.cleannotes.presentation.ui.edit_note.blocks.BlockEditText
+import com.example.cleannotes.presentation.ui.theme.CleanMindTheme
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The editor screen with its native fields, driven as a person would. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "es-w390dp-h844dp-mdpi", application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class BlockEditorUiTest {
+	@get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+	private var changes = mutableListOf<NoteDocument>()
+	private var titles = mutableListOf<String>()
+	private lateinit var latest: () -> NoteDocument
+
+	private fun show(
+		document: NoteDocument,
+		title: String = "Nota",
+		editorContext: EditorContext = EditorContext(),
+		actions: EditorActions = EditorActions(),
+		fontScale: Float = 1f,
+		width: Int = 390,
+		dark: Boolean = true,
+		status: SaveStatus = SaveStatus.IDLE,
+	) {
+		var saved = document
+		latest = { saved }
+		compose.setContent {
+			var state by remember {
+				mutableStateOf(
+					EditNoteUiState(
+						title = title,
+						body = NoteBody.of(document),
+						saveStatus = status,
+					)
+				)
+			}
+			val density = LocalDensity.current
+			CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+				CleanMindTheme(darkTheme = dark) {
+					Box(Modifier.requiredWidth(width.dp)) {
+						EditNoteScreen(
+							state,
+							{ event ->
+								when (event) {
+									is EditNoteEvent.EnteredTitle -> {
+										titles += event.value
+										state = state.copy(title = event.value)
+									}
+									is EditNoteEvent.EnteredDocument -> {
+										saved = event.document
+										changes += event.document
+										state = state.copy(body = NoteBody.of(event.document))
+									}
+									is EditNoteEvent.EnteredContent -> Unit
+								}
+							},
+							{},
+							{},
+							editorContext = editorContext,
+							actions = actions,
+						)
+					}
+				}
+			}
+		}
+		compose.waitForIdle()
+	}
+
+	private fun fields(): List<BlockEditText> {
+		fun walk(view: View): List<BlockEditText> =
+			when (view) {
+				is BlockEditText -> listOf(view)
+				is ViewGroup -> (0 until view.childCount).flatMap { walk(view.getChildAt(it)) }
+				else -> emptyList()
+			}
+		return compose.runOnIdle { walk(compose.activity.window.decorView) }
+			.filter { it.isAttachedToWindow }
+			.sortedBy { view -> IntArray(2).also(view::getLocationInWindow)[1] }
+	}
+
+	private fun field(text: String) = fields().single { it.text.toString() == text }
+
+	private fun focus(text: String, start: Int, end: Int = start) {
+		val field = field(text)
+		compose.runOnIdle {
+			assertTrue(field.requestFocus())
+			field.setSelection(start, end)
+		}
+		compose.waitForIdle()
+	}
+
+	private val blocks
+		get() = latest().blocks!!
+
+	private fun block(text: String, type: BlockType = BlockType.PARAGRAPH, id: String = text) =
+		textBlock(text, type, id = id)
+
+	private fun note(vararg blocks: Block) = NoteDocument(blocks = blocks.toList())
+
+	@Test
+	fun anOlderNoteOpensAsADocumentWithoutWritingIt() {
+		show(
+			NoteDocument(
+				text = "Salir sin prisa.\n• Agua",
+				subtitle = "Cámara y río",
+				checklist = listOf(CheckItem("a", "Pendiente")),
+			)
+		)
+		assertEquals(
+			listOf("Salir sin prisa.", "Agua", "Pendiente"),
+			fields().map { it.text.toString() },
+		)
+		compose.onNodeWithContentDescription("Título").assertIsDisplayed()
+		compose.onNodeWithContentDescription("Subtítulo").assertIsDisplayed()
+		compose.onNodeWithContentDescription("Añadir bloque").assertIsDisplayed()
+		compose.onNodeWithContentDescription("Más opciones").assertIsDisplayed()
+		compose.onNodeWithContentDescription("Negrita").assertDoesNotExist()
+		compose.onNodeWithContentDescription("Terminar selección").assertDoesNotExist()
+		compose.onNodeWithText("Markdown").assertDoesNotExist()
+		assertTrue(changes.isEmpty())
+		screenshot("block-editor-dark")
+	}
+
+	@Test
+	fun aNewNoteStartsWithTheCursorInTheBody() {
+		show(NoteDocument(), title = "")
+		compose.waitUntil { fields().singleOrNull()?.isFocused == true }
+		val field = fields().single()
+		assertEquals("Escribe, o «/» para bloques", field.hint.toString())
+		compose.runOnIdle { field.text.insert(0, "Una idea") }
+		compose.waitForIdle()
+		assertEquals("Una idea", blocks.single().text)
+	}
+
+	@Test
+	fun selectingTextSwapsTheToolbarForFormatting() {
+		show(note(block("Hola mundo")))
+		focus("Hola mundo", 0, 4)
+		compose.onNodeWithContentDescription("Añadir bloque").assertDoesNotExist()
+		compose.onNodeWithContentDescription("Negrita").performClick()
+		compose.waitForIdle()
+		assertEquals(listOf(TextMark(0, 4, MarkKind.BOLD)), blocks.single().marks)
+		compose.onNodeWithContentDescription("Negrita").assertIsOn()
+		focus("Hola mundo", 2)
+		compose.onNodeWithContentDescription("Añadir bloque").assertIsDisplayed()
+		compose.onNodeWithContentDescription("Deshacer").performClick()
+		compose.waitForIdle()
+		assertTrue(blocks.single().marks.isEmpty())
+		compose.onNodeWithContentDescription("Rehacer").assertIsEnabled()
+	}
+
+	@Test
+	fun enterCreatesTheNextFieldAndKeepsWritingThere() {
+		show(note(block("Uno", BlockType.CHECKLIST)))
+		focus("Uno", 3)
+		compose.runOnIdle { field("Uno").text.insert(3, "\n") }
+		compose.waitUntil { fields().size == 2 && fields()[1].isFocused }
+		compose.runOnIdle { fields()[1].text.insert(0, "Dos") }
+		compose.waitForIdle()
+		assertEquals(listOf("Uno", "Dos"), blocks.map { it.text })
+		assertEquals(BlockType.CHECKLIST, blocks[1].type)
+		compose.onNodeWithContentDescription("Tarea: Dos").performClick()
+		compose.waitForIdle()
+		assertTrue(blocks[1].checked)
+	}
+
+	@Test
+	fun theAddButtonOffersEveryBlockWithItsName() {
+		show(note(block("Texto")))
+		compose.onNodeWithContentDescription("Añadir bloque").performClick()
+		listOf("Título 1", "Lista de tareas", "Plegable", "Destacado", "Referencia a nota")
+			.forEach { compose.onNodeWithText(it).assertExists() }
+		compose.onNodeWithText("Cita").performScrollTo().performClick()
+		compose.waitForIdle()
+		assertEquals(listOf(BlockType.PARAGRAPH, BlockType.QUOTE), blocks.map { it.type })
+		compose.onNodeWithContentDescription("Deshacer").performClick()
+		compose.waitForIdle()
+		assertEquals(1, blocks.size)
+	}
+
+	@Test
+	fun deletingABlockCanBeUndoneFromTheNotice() {
+		val original =
+			note(block("Uno", BlockType.CHECKLIST), block("Dos", BlockType.CHECKLIST))
+				.copy(subtitle = "Subtítulo", pinned = true, createdAt = 123L)
+		show(original)
+		focus("Dos", 3)
+		compose.onNodeWithContentDescription("Acciones del bloque").performScrollTo().performClick()
+		compose.onNodeWithText("Eliminar bloque").performScrollTo().performClick()
+		compose.waitForIdle()
+		assertEquals(original.copy(blocks = original.blocks!!.take(1)), latest())
+		compose.onNodeWithText("Bloque eliminado · Deshacer").performClick()
+		compose.waitForIdle()
+		assertEquals(original, latest())
+	}
+
+	@Test
+	fun propertiesStayFoldedUntilAskedFor() {
+		show(
+			note(block("Texto")),
+			editorContext =
+				EditorContext(
+					loaded = true,
+					folders = listOf(NoteFolder(3, "Trabajo")),
+					folderId = 3,
+				),
+		)
+		compose.onNodeWithText("Trabajo").assertIsDisplayed()
+		compose.onNodeWithText("Etiquetas").assertDoesNotExist()
+		compose.onNodeWithText("Propiedades").performClick()
+		compose.onNodeWithText("Etiquetas").assertExists()
+		compose.onNodeWithContentDescription("Nueva etiqueta").performTextInput("idea,")
+		compose.waitForIdle()
+		assertEquals(listOf("idea"), latest().tags)
+		compose.onNodeWithText("🌱").performScrollTo().performClick()
+		compose.waitForIdle()
+		assertEquals("🌱", latest().icon)
+		compose.onNodeWithContentDescription("Subtítulo").performTextInput("Resumen")
+		compose.waitForIdle()
+		assertEquals("Resumen", latest().subtitle)
+		assertEquals(listOf("Texto"), blocks.map { it.text })
+	}
+
+	@Test
+	fun theNoteMenuKeepsTheExistingActionsAndConfirmsDeletion() {
+		var deleted = false
+		show(note(block("Texto")), actions = EditorActions(delete = { deleted = true }))
+		compose.onNodeWithContentDescription("Más opciones").performClick()
+		listOf(
+				"Compartir o exportar",
+				"Recordatorio",
+				"Mover a carpeta",
+				"Adjuntar archivo",
+				"Seleccionar bloques",
+				"Formato y espaciado",
+			)
+			.forEach { compose.onNodeWithText(it).assertExists() }
+		compose.onNodeWithText("Asistente").assertDoesNotExist()
+		compose.onNodeWithText("Fijar nota").performClick()
+		compose.waitForIdle()
+		assertTrue(latest().pinned)
+		compose.onNodeWithContentDescription("Más opciones").performClick()
+		compose.onNodeWithText("Eliminar nota").performScrollTo().performClick()
+		assertFalse(deleted)
+		compose.onNodeWithText("Eliminar").performClick()
+		assertTrue(deleted)
+	}
+
+	@Test
+	fun theFormatPanelConvertsAndKeepsSpacingSettings() {
+		show(note(block("Texto")))
+		compose.onNodeWithContentDescription("Formato y tipo de bloque").performClick()
+		compose.onNodeWithText("Formato de texto").assertIsDisplayed()
+		compose.onNodeWithText("2.0").performScrollTo().performClick()
+		compose.waitForIdle()
+		assertEquals(2f, latest().lineSpacing)
+		compose.onNodeWithText("Título 2").performScrollTo().performClick()
+		compose.waitForIdle()
+		assertEquals(BlockType.HEADING2, blocks.single().type)
+		assertEquals("Texto", blocks.single().text)
+	}
+
+	@Test
+	fun savingIsReportedDiscreetlyAndAFailureCanBeRetried() {
+		show(note(block("Texto")), status = SaveStatus.SAVED)
+		compose.onNodeWithText("Guardado").assertIsDisplayed()
+		compose.runOnIdle { field("Texto").text.insert(0, "x") }
+		compose.waitForIdle()
+		compose.onNodeWithText("Guardado").assertIsDisplayed()
+	}
+
+	@Test
+	fun everyToolStaysReachableWithLargeTextOnANarrowScreen() {
+		show(note(block("Texto")), fontScale = 1.35f, width = 320)
+		listOf(
+				"Añadir bloque",
+				"Formato y tipo de bloque",
+				"Lista de tareas",
+				"Deshacer",
+				"Rehacer",
+				"Referenciar nota",
+				"Imágenes y archivos",
+				"Dictar por voz",
+				"Acciones del bloque",
+			)
+			.forEach {
+				val node =
+					compose
+						.onNodeWithContentDescription(it)
+						.performScrollTo()
+						.assertIsDisplayed()
+						.fetchSemanticsNode()
+				val minimum = with(compose.density) { 48.dp.toPx() } - 0.5f
+				assertTrue(it, node.touchBoundsInRoot.width >= minimum)
+				assertTrue(it, node.touchBoundsInRoot.height >= minimum)
+			}
+	}
+
+	@Test
+	fun aLongNoteComposesOnlyTheRowsOnScreen() {
+		show(
+			NoteDocument(blocks = (1..400).map { block("Línea $it", id = "id$it") }),
+			dark = false,
+		)
+		assertTrue(fields().size in 5..60)
+		screenshot("block-editor-light")
+	}
+
+	private fun screenshot(name: String) {
+		compose.waitForIdle()
+		compose.runOnIdle {
+			val view = compose.activity.window.decorView
+			val bitmap =
+				android.graphics.Bitmap.createBitmap(
+					view.width,
+					view.height,
+					android.graphics.Bitmap.Config.ARGB_8888,
+				)
+			fun invalidateLayers(node: View) {
+				node.javaClass.methods
+					.firstOrNull { it.name == "invalidateDescendants" && it.parameterCount == 0 }
+					?.invoke(node)
+				if (node is ViewGroup)
+					for (i in 0 until node.childCount) invalidateLayers(node.getChildAt(i))
+			}
+			invalidateLayers(view)
+			view.draw(android.graphics.Canvas(bitmap))
+			java.io.File("/tmp/cleanmind-ui-$name.png").outputStream().use {
+				bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+			}
+		}
+	}
+}

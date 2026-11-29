@@ -4,6 +4,7 @@ import com.example.cleannotes.model.blocks.Block
 import com.example.cleannotes.model.blocks.BlockContent
 import com.example.cleannotes.model.blocks.BlockText
 import com.example.cleannotes.model.blocks.BlockType
+import com.example.cleannotes.model.blocks.MarkKind
 import com.example.cleannotes.model.blocks.textBlock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -71,6 +72,14 @@ data class NoteDocument(
 			checklist.map { it.text } +
 				blocks.orEmpty().filter { it.type == BlockType.CHECKLIST }.map { it.text }
 
+	/** The notes this one points to, for navigation and future backlinks. */
+	val referencedNoteIds: Set<Int>
+		get() =
+			blocks.orEmpty().flatMapTo(mutableSetOf()) { block ->
+				listOfNotNull((block.content as? BlockContent.NoteReference)?.noteId) +
+					block.marks.filter { it.kind == MarkKind.REFERENCE }.map { it.value }
+			}
+
 	/** True when saving a new note would keep nothing the user wrote or attached. */
 	val isEmpty: Boolean
 		get() =
@@ -82,6 +91,31 @@ data class NoteDocument(
 				icon.isEmpty() &&
 				tags.isEmpty() &&
 				blocks.orEmpty().all { it.isBlank }
+
+	/** The name given to a note saved without a title. */
+	fun fallbackTitle(): String {
+		val firstBlock =
+			blocks.orEmpty().firstNotNullOfOrNull { block ->
+				when (val content = block.content) {
+					is BlockContent.Text -> content.text
+					is BlockContent.Link -> content.title.ifBlank { content.url }
+					is BlockContent.NoteReference -> content.title
+					else -> null
+				}?.lineSequence()?.firstOrNull { it.isNotBlank() }
+			}
+		return listOf(
+				subtitle,
+				(if (markdown) MarkdownText.plain(text) else text)
+					.lineSequence()
+					.firstOrNull { it.isNotBlank() }
+					.orEmpty(),
+				firstBlock.orEmpty(),
+				checklist.firstOrNull()?.text.orEmpty(),
+				files.firstOrNull()?.displayName.orEmpty(),
+			)
+			.firstOrNull { it.isNotBlank() }
+			?.take(80) ?: "Sin título"
+	}
 
 	/** Adds [addition] after the existing body without touching anything already written. */
 	fun appendText(addition: String): NoteDocument {

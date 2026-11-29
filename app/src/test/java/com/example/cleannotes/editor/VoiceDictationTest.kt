@@ -6,7 +6,7 @@ import android.content.Intent
 import android.speech.RecognizerIntent
 import com.example.cleannotes.model.*
 import com.example.cleannotes.presentation.ui.edit_note.VoiceDictation
-import com.example.cleannotes.presentation.ui.edit_note.richtext.RichNoteEditor
+import com.example.cleannotes.presentation.ui.edit_note.blocks.BlockEditorController
 import java.util.Locale
 import org.junit.Assert.*
 import org.junit.Test
@@ -36,11 +36,16 @@ class VoiceDictationTest {
 			marks = listOf(TextMark(0, 4, "bold")),
 			images = listOf("test.jpg")
 		)
-		val editor = RichNoteEditor(RuntimeEnvironment.getApplication());
 		var saved = original
-		editor.bind(original); editor.onDocumentChanged = { saved = it }; editor.setSelection(5, 10)
-		editor.insertDictation("ciencia")
-		assertEquals("Hola ciencia", saved.text); assertEquals(original.images, saved.images)
-		editor.undoEdit(); assertEquals(original, saved)
+		val editor = BlockEditorController(original)
+		editor.onChange = { saved = it }
+		val id = editor.blocks.first().id
+		editor.focusChanged(id, true)
+		editor.selectionChanged(id, 5, 10)
+		editor.insertText("ciencia")
+		assertEquals("Hola ciencia", saved.blocks!!.first().text)
+		assertEquals(original.images, saved.imageNames)
+		editor.undo()
+		assertEquals(original, saved)
 	}
 }

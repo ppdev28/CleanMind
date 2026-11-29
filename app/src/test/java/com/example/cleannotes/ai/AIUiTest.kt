@@ -270,7 +270,8 @@ class AIUiTest {
 				)
 			}
 		}
-		compose.onNodeWithContentDescription("Asistente").performClick()
+		compose.onNodeWithContentDescription("Más opciones").performClick()
+		compose.onNodeWithText("Asistente").performClick()
 		assertTrue(opened)
 	}
 }

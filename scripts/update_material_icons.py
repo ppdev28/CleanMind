@@ -62,6 +62,31 @@ CLASSIC = {
     "Tune": "tune",
     "Undo": "undo",
     "ViewList": "view_list",
+    "AlternateEmail": "alternate_email",
+    "ArrowDownward": "arrow_downward",
+    "ArrowUpward": "arrow_upward",
+    "Callout": "lightbulb",
+    "Checklist": "checklist",
+    "Code": "code",
+    "DragIndicator": "drag_indicator",
+    "ExpandLess": "expand_less",
+    "ExpandMore": "expand_more",
+    "FormatClear": "format_clear",
+    "FormatH1": "format_h1",
+    "FormatH2": "format_h2",
+    "FormatH3": "format_h3",
+    "FormatQuote": "format_quote",
+    "Highlight": "ink_highlighter",
+    "HorizontalRule": "horizontal_rule",
+    "KeyboardHide": "keyboard_hide",
+    "Label": "sell",
+    "Mood": "mood",
+    "OpenInNew": "open_in_new",
+    "SelectAll": "select_all",
+    "SwapHoriz": "swap_horiz",
+    "TextFields": "text_fields",
+    "TextFormat": "text_format",
+    "Toggle": "arrow_drop_down_circle",
 }
 font = instantiateVariableFont(
     TTFont(sys.argv[1]), {"FILL": 0, "GRAD": 0, "opsz": 24, "wght": 500}
@@ -107,13 +132,23 @@ for name, path in paths.items():
         "Notes",
         "StickyNote2",
         "InsertDriveFile",
+        "Checklist",
+        "OpenInNew",
     )
-    output += f'    val {name}: ImageVector by lazy {{ symbol("{name}", {json.dumps(path)}, {str(mirror).lower()}) }}\n'
+    output += (
+        f"\tval {name}: ImageVector by lazy {{\n"
+        "\t\tsymbol(\n"
+        f'\t\t\t"{name}",\n'
+        f"\t\t\t{json.dumps(path)},\n"
+        f"\t\t\t{str(mirror).lower()}\n"
+        "\t\t)\n"
+        "\t}\n"
+    )
 output += """
-    private fun symbol(name: String, path: String, mirror: Boolean): ImageVector =
-        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = mirror)
-            .addPath(PathParser().parsePathString(path).toNodes(), fill = SolidColor(Color.Black))
-            .build()
+\tprivate fun symbol(name: String, path: String, mirror: Boolean): ImageVector =
+\t\tImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = mirror)
+\t\t\t.addPath(PathParser().parsePathString(path).toNodes(), fill = SolidColor(Color.Black))
+\t\t\t.build()
 }
 """
 (

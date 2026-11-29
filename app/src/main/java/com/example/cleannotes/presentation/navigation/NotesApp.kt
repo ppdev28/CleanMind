@@ -30,6 +30,7 @@ import com.example.cleannotes.presentation.ui.ai.AISettingsScreen
 import com.example.cleannotes.presentation.ui.ai.AISettingsViewModel
 import com.example.cleannotes.presentation.ui.ai.placeholderFor
 import com.example.cleannotes.presentation.ui.edit_note.EditNoteScreen
+import com.example.cleannotes.presentation.ui.edit_note.EditorActions
 import com.example.cleannotes.presentation.ui.edit_note.viewmodel.EditNoteViewModel
 import com.example.cleannotes.presentation.ui.motion.AppMotion
 import com.example.cleannotes.presentation.ui.settings.SettingsScreen
@@ -77,6 +78,13 @@ fun NotesApp(
 					if (backStack.lastOrNull() != destination) backStack.add(destination)
 				}
 				val goBack: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
+				// References can lead back to a note that is already open further down.
+				val openNote: (Int) -> Unit = { id ->
+					val existing =
+						backStack.indexOfLast { it is Destination.Editor && it.noteId == id }
+					if (existing < 0) open(Destination.Editor(noteId = id))
+					else while (backStack.size > existing + 1) backStack.removeLastOrNull()
+				}
 				NavDisplay(
 					backStack = backStack,
 					transitionSpec = { AppMotion.navigation(direction = direction) },
@@ -207,10 +215,12 @@ fun NotesApp(
 											goBack,
 											active = backStack.lastOrNull() == destination,
 										)
-								else
+								else {
+									val editorContext by
+										viewModel.context.collectAsStateWithLifecycle()
 									AIAssistantHost(
 										AIScreenContext(AIScreen.EDITOR, destination.noteId),
-										onOpenNote = { open(Destination.Editor(noteId = it)) },
+										onOpenNote = openNote,
 										onOpenSettings = { open(Destination.AISettings) },
 										prepare = viewModel::saveForAssistant,
 										onNotesChanged = viewModel::reloadAfterExternalChange,
@@ -223,8 +233,19 @@ fun NotesApp(
 											destination.quickCapture,
 											active = backStack.lastOrNull() == destination,
 											onAssistant = openAssistant,
+											editorContext = editorContext,
+											actions =
+												EditorActions(
+													openNote = openNote,
+													moveToFolder = viewModel::moveToFolder,
+													delete = viewModel::delete,
+													flush = viewModel::flush,
+													discard = viewModel::discard,
+													errorShown = viewModel::clearActionError,
+												),
 										)
 									}
+								}
 							}
 						},
 				)
