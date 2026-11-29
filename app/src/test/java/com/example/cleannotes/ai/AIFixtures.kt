@@ -162,6 +162,7 @@ class AIWorld(
 			conversation,
 			usage,
 			ProposalFactory(applied),
+			SmartFeatures(),
 			clock,
 		)
 
@@ -196,8 +197,12 @@ class AIWorld(
 		return note
 	}
 
-	suspend fun run(prompt: String, screen: AIScreenContext = AIScreenContext()) =
-		service.run(AICommand(prompt, screen)).toList()
+	suspend fun run(
+		prompt: String,
+		screen: AIScreenContext = AIScreenContext(),
+		mode: AIMode = AIMode.ASK,
+		stepMinutes: Int = 15,
+	) = service.run(AICommand(prompt, screen, mode, stepMinutes)).toList()
 }
 
 val List<AIUpdate>.outcome

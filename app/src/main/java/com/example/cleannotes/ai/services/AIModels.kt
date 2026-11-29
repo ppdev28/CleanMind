@@ -4,11 +4,24 @@ import com.example.cleannotes.ai.domain.AIErrorKind
 import com.example.cleannotes.ai.domain.AIUsage
 import com.example.cleannotes.ai.domain.ActionProposal
 
+/** [ASK] converses with tools; the others are one focused request. */
+enum class AIMode {
+	ASK,
+	BRAIN_DUMP,
+	BREAKDOWN,
+	PLAN_DAY,
+	PRIORITIZE,
+	SUMMARIZE,
+}
+
 data class AICommand(
 	val prompt: String,
 	val screen: AIScreenContext = AIScreenContext(),
+	val mode: AIMode = AIMode.ASK,
+	/** Longest step the user wants when breaking something down. */
+	val stepMinutes: Int = 15,
 ) {
-	override fun toString() = "AICommand(screen=${screen.screen}, prompt=[REDACTED])"
+	override fun toString() = "AICommand(mode=$mode, prompt=[REDACTED])"
 }
 
 /** An existing item found while answering, which the user can open. */

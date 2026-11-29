@@ -18,7 +18,7 @@ internal object GeminiProtocol {
 							addJsonObject {
 								put("name", tool.name)
 								put("description", tool.description)
-								put("parametersJsonSchema", tool.parameters)
+								put("parametersJsonSchema", supported(tool.parameters))
 							}
 						}
 					}
@@ -33,7 +33,7 @@ internal object GeminiProtocol {
 			put("maxOutputTokens", request.maxOutputTokens)
 			request.responseSchema?.let {
 				put("responseMimeType", "application/json")
-				put("responseJsonSchema", it)
+				put("responseJsonSchema", supported(it))
 			}
 			// Flash-Lite already defaults to minimal. Larger Gemini 3 Flash models spend fewer
 			// quota tokens on thinking with LOW; older families reject the field.
@@ -41,6 +41,22 @@ internal object GeminiProtocol {
 				putJsonObject("thinkingConfig") { put("thinkingLevel", "LOW") }
 		}
 	}
+
+	/**
+	 * Gemini documents a subset of JSON Schema without string lengths. They are still enforced
+	 * locally on whatever comes back.
+	 */
+	private fun supported(schema: JsonElement): JsonElement =
+		when (schema) {
+			is JsonObject ->
+				JsonObject(
+					schema
+						.filterNot { (key, value) -> key == "maxLength" && value is JsonPrimitive }
+						.mapValues { supported(it.value) }
+				)
+			is JsonArray -> JsonArray(schema.map(::supported))
+			else -> schema
+		}
 
 	private fun content(message: AIMessage): JsonObject =
 		when (message) {

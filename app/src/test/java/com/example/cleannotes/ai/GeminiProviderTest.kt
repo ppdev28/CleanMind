@@ -86,6 +86,16 @@ class GeminiProviderTest {
 	fun `sends the key only in a header and the documented request shape`() {
 		server.enqueue(sse(textChunk("ok", "STOP")))
 		val schema = buildJsonObject { put("type", "object") }
+		val bounded = buildJsonObject {
+			put("type", "object")
+			putJsonObject("properties") {
+				putJsonObject("maxLength") {
+					put("type", "string")
+					put("maxLength", 5)
+				}
+			}
+		}
+		server.enqueue(sse(textChunk("ok", "STOP")))
 		events(request(schema = schema))
 		val sent = server.takeRequest()
 		assertEquals(
@@ -108,6 +118,16 @@ class GeminiProviderTest {
 		assertNull(config["thinkingConfig"])
 		assertNull(config["temperature"])
 		assertNull(body["tools"])
+		// String lengths are removed from the wire schema, but a property may use that name.
+		events(request(schema = bounded))
+		val wire =
+			Json.parseToJsonElement(server.takeRequest().body.readUtf8())
+				.jsonObject["generationConfig"]!!
+				.jsonObject["responseJsonSchema"]!!
+				.jsonObject["properties"]!!
+				.jsonObject["maxLength"]!!
+				.jsonObject
+		assertEquals(setOf("type"), wire.keys)
 	}
 
 	@Test
