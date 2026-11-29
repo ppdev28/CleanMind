@@ -43,6 +43,28 @@ object JsonSchema {
 		put("maxItems", maxItems)
 	}
 
+	/**
+	 * Shortens strings over their limit. For structured answers, where there is no second turn to
+	 * ask for a correction and a long sentence should not discard everything else.
+	 */
+	fun clip(schema: JsonObject, value: JsonElement): JsonElement {
+		val limit = schema["maxLength"]?.jsonPrimitive?.int
+		return when {
+			value is JsonObject ->
+				JsonObject(
+					value.mapValues { (key, child) ->
+						val childSchema = schema["properties"]?.jsonObject?.get(key)?.jsonObject
+						if (childSchema == null) child else clip(childSchema, child)
+					}
+				)
+			value is JsonArray && "items" in schema ->
+				JsonArray(value.map { clip(schema.getValue("items").jsonObject, it) })
+			limit != null && value is JsonPrimitive && value.isString ->
+				JsonPrimitive(value.content.take(limit))
+			else -> value
+		}
+	}
+
 	/** Returns a description of the first violation, or null when [value] is valid. */
 	fun validate(schema: JsonObject, value: JsonElement, path: String = "argumentos"): String? {
 		val primitive = value as? JsonPrimitive

@@ -43,17 +43,25 @@ internal object GeminiProtocol {
 	}
 
 	/**
-	 * Gemini documents a subset of JSON Schema without string lengths. They are still enforced
-	 * locally on whatever comes back.
+	 * Gemini documents a subset of JSON Schema without string lengths, so each limit is told in the
+	 * description and still enforced locally on whatever comes back.
 	 */
 	private fun supported(schema: JsonElement): JsonElement =
 		when (schema) {
-			is JsonObject ->
-				JsonObject(
+			is JsonObject -> {
+				// A property may itself be called maxLength; only the keyword is a number.
+				val limit = (schema["maxLength"] as? JsonPrimitive)?.intOrNull
+				val kept =
 					schema
 						.filterNot { (key, value) -> key == "maxLength" && value is JsonPrimitive }
 						.mapValues { supported(it.value) }
-				)
+				if (limit == null) JsonObject(kept)
+				else {
+					val described = (kept["description"] as? JsonPrimitive)?.content.orEmpty()
+					val note = "$described Máximo $limit caracteres.".trim()
+					JsonObject(kept + ("description" to JsonPrimitive(note)))
+				}
+			}
 			is JsonArray -> JsonArray(schema.map(::supported))
 			else -> schema
 		}

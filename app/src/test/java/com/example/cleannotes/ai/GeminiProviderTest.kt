@@ -127,7 +127,8 @@ class GeminiProviderTest {
 				.jsonObject["properties"]!!
 				.jsonObject["maxLength"]!!
 				.jsonObject
-		assertEquals(setOf("type"), wire.keys)
+		assertEquals(setOf("type", "description"), wire.keys)
+		assertEquals("Máximo 5 caracteres.", wire["description"]!!.jsonPrimitive.content)
 	}
 
 	@Test

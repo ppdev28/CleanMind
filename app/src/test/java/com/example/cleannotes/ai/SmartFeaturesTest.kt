@@ -65,6 +65,14 @@ class SmartFeaturesTest {
 	}
 
 	@Test
+	fun `an overlong text is shortened instead of discarding the answer`() = runTest {
+		answer("""{"items":[{"kind":"note","title":"${"t".repeat(300)}"}]}""")
+		val proposal =
+			world.run("x", mode = AIMode.BRAIN_DUMP).outcome.proposals.single()
+		assertEquals(120, (proposal.action as AIAction.CreateNote).title.length)
+	}
+
+	@Test
 	fun `malformed structured answers are rejected`() = runTest {
 		listOf(
 				"no es json",

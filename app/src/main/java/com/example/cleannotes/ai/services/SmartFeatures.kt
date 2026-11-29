@@ -83,6 +83,7 @@ class SmartFeatures @Inject constructor() {
 			- note: una idea, un pensamiento o información. Una lista (por ejemplo, la compra) es una sola note con checklist.
 			- due solo si el texto indica día u hora; si indica día sin hora, usa las 09:00.
 			- folder solo si encaja claramente una carpeta del contexto.
+			- Si hay más de $MAX_ITEMS elementos, dilo en summary: el resto se podrá volcar después.
 			"""
 				.trimIndent(),
 			"",
@@ -363,9 +364,10 @@ class SmartFeatures @Inject constructor() {
 	}
 
 	private fun parse(answer: String, schema: JsonObject): JsonObject {
-		val json =
+		val raw =
 			runCatching { Json.parseToJsonElement(answer) as? JsonObject }.getOrNull()
 				?: throw AIException(AIErrorKind.INVALID_OUTPUT)
+		val json = JsonSchema.clip(schema, raw).jsonObject
 		if (JsonSchema.validate(schema, json, "respuesta") != null)
 			throw AIException(AIErrorKind.INVALID_OUTPUT)
 		return json
