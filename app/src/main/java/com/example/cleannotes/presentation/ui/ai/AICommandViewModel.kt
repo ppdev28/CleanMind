@@ -105,7 +105,8 @@ constructor(
 		_state.update {
 			AICommandUiState(
 				input = it.input,
-				mode = command.mode,
+				// A one-tap action leaves the field as the user had it.
+				mode = it.mode,
 				stepMinutes = it.stepMinutes,
 				running = true,
 				activity = "Pensando…",
