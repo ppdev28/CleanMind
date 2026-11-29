@@ -220,3 +220,7 @@ La fila inferior incorpora Dictar, Lista, Imagen y Recordar; con IME abierto usa
 Cada instancia inmutable de `Note` decodifica su `document` y obtiene su `searchableText` de forma perezosa. Una copia editada crea sus propias cachés; no se guardan en Room ni forman parte de igualdad o serialización. La búsqueda conserva compatibilidad con documentos Markdown y nombres de adjuntos. Los formateadores de fecha se reutilizan por hilo y se renuevan al cambiar idioma o zona horaria.
 
 El borrado individual y múltiple comparten `deleteNotes`, con transacción del DAO y retirada de metadatos de alarmas en un solo commit por lote, en IO. Los iconos vectoriales generados solo contienen los símbolos utilizados. Los campos antiguos de archivo, Markdown, alineación y color se mantienen para leer instalaciones anteriores.
+
+## Módulo de IA
+
+`ai/` es una tercera zona dentro del mismo módulo Gradle: dominio independiente del proveedor, el adaptador de Gemini, herramientas con permisos y servicios. Lee mediante `NoteRepository` y solo `ActionExecutor` escribe, tras la confirmación. La UI depende de servicios y modelos de dominio, nunca del protocolo del proveedor. Detalle y diagrama de paquetes en [Asistente de IA](ia.md).

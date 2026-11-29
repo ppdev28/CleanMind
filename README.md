@@ -16,11 +16,12 @@ La interfaz está construida con Jetpack Compose y Material 3. La arquitectura u
 - Organizar notas en [carpetas](docs/carpetas.md) en cuadrícula, con creación, renombrado y movimiento.
 - Crear recordatorios con formulario propio de tarea, fecha y hora y guardado explícito.
 - Compartir texto mediante el selector de aplicaciones de Android.
+- Asistente opcional con Gemini: capturar, buscar, resumir, dividir tareas y planificar, con [propuestas que se confirman antes de guardar](docs/ia.md).
 - Elegir modo claro, oscuro o del dispositivo, con azul acero como único acento.
 - Arranque monocromo, [superficies Material 3 de contraste suave](docs/glass-ui.md) y transiciones breves entre pantallas, pestañas y herramientas.
 - Conservar el tema y restaurar determinados estados de navegación y edición.
 
-Los recordatorios permiten notificaciones configurables, repetición y posposición. Se pueden guardar y compartir TXT/PDF y mantener copias TXT en una carpeta elegida. La app no incluye cuentas, sincronización propia, restauración de copias completas ni papelera. Consulta los detalles en la [guía de uso](docs/guia-de-uso.md).
+Los recordatorios permiten notificaciones configurables, repetición y posposición. Se pueden guardar y compartir TXT/PDF y mantener copias TXT en una carpeta elegida. La app no incluye cuentas, sincronización propia, restauración de copias completas ni papelera. El asistente requiere activarlo y usar tu propia clave de API; consulta sus [condiciones y límites](docs/ia.md). Consulta los detalles en la [guía de uso](docs/guia-de-uso.md).
 
 ## Documentación
 
@@ -31,6 +32,7 @@ Los recordatorios permiten notificaciones configurables, repetición y posposici
 | [Desarrollo](docs/desarrollo.md) | Preparación del entorno, compilación, dependencias y artefactos. |
 | [Arquitectura](docs/arquitectura.md) | Decisión MVVM + UDF, responsabilidades, navegación y estado. |
 | [Datos y migraciones](docs/datos-y-migraciones.md) | Modelo, Room, DataStore, compatibilidad y almacenamiento. |
+| [Asistente de IA](docs/ia.md) | Clave de API, funciones, privacidad, límites y arquitectura. |
 | [Pruebas](docs/pruebas.md) | Comandos locales, cobertura real y validación pendiente. |
 | [Mantenimiento](docs/mantenimiento.md) | Cómo ampliar la aplicación y actualizar su documentación. |
 

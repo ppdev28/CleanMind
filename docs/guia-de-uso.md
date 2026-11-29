@@ -159,3 +159,7 @@ El micrófono **Dictar** de la fila inferior abre el reconocimiento del sistema.
 **Imagen → Adjuntar archivo**, o **Más opciones → Imágenes y archivos**, abre el selector de documentos de Android. Se copian los archivos a almacenamiento privado, con un máximo de 25 MB por archivo. La nota muestra el nombre y tamaño; toca la fila para abrirlo con una app compatible o la **×** para quitarlo. Los nombres se incluyen en búsqueda y exportaciones TXT/PDF; esos formatos no empaquetan los archivos binarios. Quitar un adjunto no modifica su original.
 
 Los enlaces HTTP/HTTPS y `www.` generan automáticamente hasta cinco tarjetas con título, descripción y dominio, después de una pausa al escribir. Las tarjetas abren el navegador al tocarlas. Solo se solicitan metadatos de esas direcciones, sin ejecutar el HTML ni descargar sus imágenes. Los resultados se guardan temporalmente en caché; si no hay conexión o falla la página, se muestra el dominio y el enlace sigue disponible. Escribir y guardar notas sigue funcionando sin red.
+
+## Asistente
+
+Se activa en **Ajustes → Inteligencia artificial** con una clave de Gemini. Después aparece la barra «¿Qué tienes en mente?» sobre la navegación y un icono en el editor de notas. Escribe o elige una sugerencia, revisa la propuesta y confirma lo que quieras guardar. Sin conexión o sin cuota, el resto de la app funciona igual. Pasos, privacidad y límites en [Asistente de IA](ia.md).

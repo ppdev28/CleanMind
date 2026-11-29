@@ -24,6 +24,8 @@ Consulta [To Dos · 28 de noviembre](to-dos-28-noviembre.md) para el historial d
 
 Consulta [Barras, Home y editor](barras-y-editor.md) para la revisión actual de navegación y contraste.
 
+Consulta [Asistente de IA](ia.md) para configurar Gemini y entender qué datos se envían, antes de cambiar el módulo `ai/`.
+
 ## Fuentes de verdad
 
 | Información | Fuente |

@@ -172,3 +172,7 @@ El borrado múltiple divide los IDs en bloques de 900 dentro de una sola transac
 La revisión posterior de barras y editor retira el archivo de la interfaz. `archived` sigue leyéndose para conservar los documentos anteriores, pero deja de filtrar las colecciones. No requiere migración ni modificación de filas existentes.
 
 Las propiedades derivadas `Note.document` y `Note.searchableText` son cachés por instancia inmutable para lectura y búsqueda. No son columnas de Room ni campos del documento, y no cambian el esquema 4. Copiar una nota editada inicia nuevas cachés.
+
+## Datos del asistente de IA
+
+No cambian el esquema de Room. Preferences DataStore guarda las claves `ai_*`: activación, modelo, permisos, límites, instrucciones personales y contadores de consumo. La clave de API (`ai_api_key_gemini`) y, solo si se activa, el historial (`ai_history`) son archivos cifrados en `noBackupFilesDir`, excluidos de copias y traspasos. En otro dispositivo hay que introducir la clave de nuevo.
