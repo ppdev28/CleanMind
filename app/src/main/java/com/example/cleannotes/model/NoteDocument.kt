@@ -198,6 +198,17 @@ data class NoteDocument(
 	}
 }
 
+const val MAX_TAGS = 20
+const val MAX_TAG_CHARS = 30
+
+/** Tags as stored: no leading "#", no surrounding space and no repeats. */
+fun normalizedTags(values: List<String>): List<String> =
+	values
+		.map { it.trim().trimStart('#').trim().replace(Regex("\\s+"), " ").take(MAX_TAG_CHARS) }
+		.filter { it.isNotEmpty() }
+		.distinctBy { it.lowercase() }
+		.take(MAX_TAGS)
+
 @Serializable
 data class CheckItem(val id: String, val text: String = "", val done: Boolean = false)
 

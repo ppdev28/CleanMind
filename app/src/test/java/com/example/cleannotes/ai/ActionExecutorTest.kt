@@ -24,7 +24,7 @@ class ActionExecutorTest {
 	private fun proposal(action: AIAction) = ActionProposal("p${counter++}", action)
 
 	private suspend fun apply(action: AIAction) =
-		repository.notes.getValue(executor.execute(proposal(action)))
+		repository.notes.getValue(executor.execute(proposal(action))!!)
 
 	private fun refused(action: AIAction) {
 		val writes = repository.writes
@@ -89,7 +89,7 @@ class ActionExecutorTest {
 		world.note(1, "Nota", "Original")
 		val pending = proposal(AIAction.UpdateNote(1, appendText = "IA"))
 		world.note(1, "Editada después", "Lo nuevo")
-		val result = repository.notes.getValue(executor.execute(pending))
+		val result = repository.notes.getValue(executor.execute(pending)!!)
 		assertEquals("Editada después", result.title)
 		assertEquals("Lo nuevo\n\nIA", result.document.text)
 	}

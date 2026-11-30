@@ -308,15 +308,16 @@ constructor(
 		viewModelScope.launch {
 			saveMutex.withLock {
 				val state = uiState.value
-				if (state.hasChanges || state.isLoading || state.loadFailed) return@withLock
+				if (state.isLoading || state.loadFailed || abandoned) return@withLock
 				val note =
 					try {
 						repository.getNote(id)
+							?: return@withLock leaveDeleted()
 					} catch (e: CancellationException) {
 						throw e
 					} catch (_: Exception) {
-						null
-					} ?: return@withLock
+						return@withLock
+					}
 				// Typing may have resumed while the note was read.
 				if (uiState.value.hasChanges) return@withLock
 				if (NoteDocument.isUnreadable(note.content)) return@withLock
@@ -344,6 +345,15 @@ constructor(
 		}
 	}
 
+	/** The note was deleted elsewhere: writing the draft would bring it back. */
+	private fun leaveDeleted() {
+		abandoned = true
+		debounceJob?.cancel()
+		deadlineJob?.cancel()
+		savedStateHandle["hasChanges"] = false
+		_uiState.update { it.copy(hasChanges = false, exitRequested = true) }
+	}
+
 	private suspend fun persist(): Boolean = saveMutex.withLock {
 		val state = uiState.value
 		if (state.isLoading || state.loadFailed) return@withLock false
@@ -356,6 +366,8 @@ constructor(
 		try {
 			// A started write completes and is recorded even if the screen goes away.
 			withContext(NonCancellable) {
+				val id = currentNoteId
+				if (id != null && repository.getNote(id) == null) return@withContext leaveDeleted()
 				val name = state.title.ifBlank { document.fallbackTitle() }
 				currentNoteId =
 					repository.saveNote(

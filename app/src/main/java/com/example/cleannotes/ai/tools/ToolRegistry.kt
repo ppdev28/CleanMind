@@ -8,7 +8,8 @@ import javax.inject.Inject
 /** The complete list of things a model can ask for. Anything else is refused. */
 class ToolRegistry @Inject constructor() {
 	private val tools =
-		(NoteTools.all + TaskTools.all + OrganizationTools.all).associateBy { it.name }
+		(NoteTools.all + ContentTools.all + TaskTools.all + OrganizationTools.all)
+			.associateBy { it.name }
 
 	fun declarations(settings: AISettings): List<AIToolSpec> =
 		tools.values

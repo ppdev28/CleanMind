@@ -95,7 +95,7 @@ fun AISettingsScreen(state: AISettingsUiState, callbacks: AISettingsCallbacks) {
 						settings.allowTasks,
 						callbacks.onTasks,
 					)
-					Body("Cada cambio necesita tu confirmación. La IA no puede borrar nada.")
+					Body("Cada cambio necesita tu confirmación, y eliminar pide una segunda.")
 				}
 				Section("Historial de conversaciones") {
 					Toggle(

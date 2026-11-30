@@ -30,7 +30,9 @@ internal object TaskTools {
 						),
 					"due_before" to
 						JsonSchema.string("Con aviso hasta este día incluido, YYYY-MM-DD.", 10),
-					"limit" to JsonSchema.integer("Máximo de resultados.", 1, 20),
+					"limit" to JsonSchema.integer("Máximo de resultados.", 1, 50),
+					"offset" to
+						JsonSchema.integer("Resultados que se saltan, para ver los siguientes."),
 				),
 				needsTasks,
 			) { args ->
@@ -48,11 +50,14 @@ internal object TaskTools {
 								(it.document.reminder?.at ?: Long.MAX_VALUE) < before
 						}
 						.sortedBy { it.document.reminder?.at ?: Long.MAX_VALUE }
-				val shown = found.take(args.int("limit") ?: 15)
+				val skipped = args.int("offset") ?: 0
+				val shown = found.drop(skipped).take(args.int("limit") ?: 15)
 				ToolOutcome.Data(
 					buildJsonObject {
 						put("total", found.size)
 						put("tareas", JsonArray(shown.map { summary(it) }))
+						if (skipped + shown.size < found.size)
+							put("siguiente_offset", skipped + shown.size)
 					},
 					shown.mapNotNull { it.id },
 				)
@@ -93,40 +98,66 @@ internal object TaskTools {
 			},
 			AITool(
 				"update_task",
-				"Propone cambiar el título o la fecha de aviso de una tarea.",
+				"Propone cambiar el título, detalle, fecha de aviso o repetición de una tarea. " +
+					"Con due también pone un aviso a una nota.",
 				JsonSchema.obj(
 					id,
 					"title" to JsonSchema.string("Título nuevo.", 120),
+					"details" to
+						JsonSchema.string("Detalle de un recordatorio; vacío lo borra.", 1_000),
 					due,
 					"clear_due" to JsonSchema.boolean("Quita el aviso."),
+					"repeat" to JsonSchema.string("Repetición.", options = repeats),
 					required = listOf("id"),
 				),
 				needsTasks,
 			) { args ->
-				val task = task(args.int("id"))
+				val item = require(args.int("id"))
 				val action =
 					AIAction.UpdateTask(
-						requireNotNull(task.id),
+						requireNotNull(item.id),
 						args.text("title"),
 						args.text("due")?.let { futureDate(it) },
 						args.flag("clear_due") == true,
+						args.raw("details"),
+						args.text("repeat"),
 					)
+				if (!item.isTask && action.dueAt == null)
+					throw ToolFailure("Ese elemento no es una tarea.")
 				if (action.clearDue && action.dueAt != null)
 					throw ToolFailure("No se puede poner y quitar la fecha a la vez.")
-				if (action.title == null && action.dueAt == null && !action.clearDue)
+				if (action.details != null && !item.isReminder)
+					throw ToolFailure(
+						"El detalle es de los recordatorios; en una nota usa edit_note_content."
+					)
+				if (
+					action.repeat != null &&
+						(action.clearDue ||
+							action.dueAt == null && item.document.reminder == null)
+				)
+					throw ToolFailure("La repetición necesita una fecha.")
+				if (action == AIAction.UpdateTask(action.targetId))
 					throw ToolFailure("Indica qué cambiar.")
 				ToolOutcome.Proposal(action)
 			},
 			AITool(
 				"complete_task",
-				"Propone marcar una tarea como completada.",
-				JsonSchema.obj(id, required = listOf("id")),
+				"Propone marcar una tarea como completada, o volver a dejarla pendiente.",
+				JsonSchema.obj(
+					id,
+					"reopen" to JsonSchema.boolean("true para dejarla pendiente otra vez."),
+					required = listOf("id"),
+				),
 				needsTasks,
 			) { args ->
 				val task = task(args.int("id"))
-				if (task.document.reminderCompleted)
-					throw ToolFailure("La tarea ya está completada.")
-				ToolOutcome.Proposal(AIAction.CompleteTask(requireNotNull(task.id)))
+				val reopen = args.flag("reopen") == true
+				if (task.document.reminderCompleted != reopen)
+					throw ToolFailure(
+						if (reopen) "La tarea ya está pendiente."
+						else "La tarea ya está completada."
+					)
+				ToolOutcome.Proposal(AIAction.CompleteTask(requireNotNull(task.id), reopen))
 			},
 			AITool(
 				"add_subtasks",

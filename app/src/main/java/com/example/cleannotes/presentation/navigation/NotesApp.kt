@@ -205,7 +205,11 @@ fun NotesApp(
 								// Runs again when the editor returns to the front.
 								LaunchedEffect(viewModel) { viewModel.refreshFromStorage() }
 								LaunchedEffect(state.exitRequested) {
-									if (state.exitRequested) goBack()
+									// This editor, which may not be the screen on top.
+									if (state.exitRequested) {
+										val index = backStack.lastIndexOf(destination)
+										if (index > 0) backStack.removeAt(index)
+									}
 								}
 								if (state.isReminder)
 									com.example.cleannotes.presentation.ui.edit_note

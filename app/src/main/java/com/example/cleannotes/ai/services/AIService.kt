@@ -270,6 +270,10 @@ constructor(
 		when (this) {
 			is AIAction.CreateNote -> title
 			is AIAction.CreateTask -> title
+			is AIAction.CreateFolder -> name
+			is AIAction.RenameFolder -> folder
+			is AIAction.DeleteFolder -> folder
+			is AIAction.RenameTag -> "#$tag"
 			else -> null
 		}
 
@@ -322,9 +326,9 @@ constructor(
 
 	companion object {
 		const val MAX_PROMPT_CHARS = 6_000
-		const val MAX_ROUNDS = 4
-		const val MAX_TOOL_CALLS = 16
-		const val MAX_PROPOSALS = 15
+		const val MAX_ROUNDS = 6
+		const val MAX_TOOL_CALLS = 32
+		const val MAX_PROPOSALS = 30
 		const val MAX_RETRIES = 2
 		private const val BACKOFF_MILLIS = 1_000L
 		private const val MAX_WAIT = 20_000L

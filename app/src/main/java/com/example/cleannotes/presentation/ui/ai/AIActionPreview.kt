@@ -23,6 +23,12 @@ import com.example.cleannotes.R
 import com.example.cleannotes.ai.domain.AIAction
 import com.example.cleannotes.ai.domain.ActionProposal
 import com.example.cleannotes.ai.domain.ProposalStatus
+import com.example.cleannotes.model.MAX_TAG_CHARS
+import com.example.cleannotes.model.blocks.Block
+import com.example.cleannotes.model.blocks.BlockContent
+import com.example.cleannotes.model.blocks.BlockEdit
+import com.example.cleannotes.model.blocks.BlockType
+import com.example.cleannotes.model.normalizedTags
 import com.example.cleannotes.presentation.ui.design.MindIcons
 import com.example.cleannotes.presentation.ui.design.appSurface
 import java.text.DateFormat
@@ -34,6 +40,71 @@ internal fun formatDue(at: Long): String =
 private val repeatLabels =
 	mapOf("day" to "cada día", "week" to "cada semana", "month" to "cada mes")
 
+private fun excerpt(block: Block): String {
+	val text =
+		when (val content = block.content) {
+			is BlockContent.Text -> content.text
+			is BlockContent.Link -> content.title.ifBlank { content.url }
+			is BlockContent.NoteReference -> content.title
+			is BlockContent.Image -> return "una imagen"
+			BlockContent.Divider -> return "un separador"
+		}.replace('\n', ' ')
+	if (text.isBlank()) return "un bloque vacío"
+	return "«${text.take(EXCERPT_CHARS)}${if (text.length > EXCERPT_CHARS) "…" else ""}»"
+}
+
+private fun describe(edit: BlockEdit): String {
+	val target = edit.target?.let(::excerpt)
+	val place =
+		edit.after?.let { "después de ${excerpt(it)}" }
+			?: if (edit.atStart) "al principio" else "al final"
+	return when (edit.op) {
+		BlockEdit.Op.DELETE -> "Eliminar $target"
+		BlockEdit.Op.MOVE -> "Mover $target $place"
+		BlockEdit.Op.INSERT -> {
+			val what =
+				when {
+					edit.type == BlockType.DIVIDER -> "un separador"
+					edit.type == BlockType.CHECKLIST ->
+						"${if (edit.checked == true) "☑" else "☐"} ${edit.text}"
+					else -> "«${edit.text}»"
+				}
+			"Añadir $place: $what"
+		}
+		BlockEdit.Op.UPDATE ->
+			listOfNotNull(
+					edit.text?.let { "Reescribir $target: «$it»" },
+					edit.type?.let { "Convertir $target en ${blockNames.getValue(it)}" },
+					edit.checked?.let { "${if (it) "Marcar" else "Desmarcar"} $target" },
+					edit.depth?.let { "Cambiar la sangría de $target" },
+				)
+				.joinToString("\n")
+	}
+}
+
+private val blockNames =
+	mapOf(
+		BlockType.PARAGRAPH to "párrafo",
+		BlockType.HEADING1 to "encabezado grande",
+		BlockType.HEADING2 to "encabezado mediano",
+		BlockType.HEADING3 to "encabezado pequeño",
+		BlockType.BULLET to "viñeta",
+		BlockType.NUMBERED to "lista numerada",
+		BlockType.CHECKLIST to "casilla",
+		BlockType.TOGGLE to "desplegable",
+		BlockType.QUOTE to "cita",
+		BlockType.CALLOUT to "destacado",
+		BlockType.CODE to "código",
+		BlockType.DIVIDER to "separador",
+		BlockType.IMAGE to "imagen",
+		BlockType.LINK to "enlace",
+		BlockType.NOTE_REFERENCE to "referencia",
+	)
+
+private fun tagList(tags: List<String>) = tags.joinToString(" ") { "#$it" }
+
+private fun count(notes: Int) = if (notes == 1) "1 nota" else "$notes notas"
+
 /** The headline and the exact effect of a change, so confirming never hides anything. */
 internal fun describe(proposal: ActionProposal): Pair<String, List<String>> {
 	val target = proposal.targetTitle?.let { "«$it»" } ?: "el elemento"
@@ -42,7 +113,10 @@ internal fun describe(proposal: ActionProposal): Pair<String, List<String>> {
 			"Nueva nota: ${action.title}" to
 				listOfNotNull(action.text.takeIf { it.isNotBlank() }) +
 					action.checklist.map { "☐ $it" } +
-					listOfNotNull(action.folder?.let { "Carpeta: $it" })
+					listOfNotNull(
+						action.folder?.let { "Carpeta: $it" },
+						action.tags.takeIf { it.isNotEmpty() }?.let(::tagList),
+					)
 		is AIAction.CreateTask ->
 			"Nueva tarea: ${action.title}" to
 				listOfNotNull(
@@ -58,15 +132,44 @@ internal fun describe(proposal: ActionProposal): Pair<String, List<String>> {
 					action.title?.let { "Título nuevo: $it" },
 					action.subtitle?.let { "Subtítulo nuevo: $it" },
 					action.appendText?.let { "Añadir al final:\n$it" },
+					action.tags?.let {
+						if (it.isEmpty()) "Quitar todas las etiquetas" else "Etiquetas: ${tagList(it)}"
+					},
+					action.icon?.let { if (it.isEmpty()) "Quitar el icono" else "Icono: $it" },
 				)
 		is AIAction.UpdateTask ->
 			"Cambiar $target" to
 				listOfNotNull(
 					action.title?.let { "Título nuevo: $it" },
+					action.details?.let {
+						if (it.isEmpty()) "Borrar el detalle" else "Detalle nuevo: $it"
+					},
 					action.dueAt?.let { "Avisar: ${formatDue(it)}" },
+					action.repeat?.let { "Repetición: ${repeatLabels[it] ?: "ninguna"}" },
 					"Quitar el aviso".takeIf { action.clearDue },
 				)
-		is AIAction.CompleteTask -> "Completar $target" to emptyList()
+		is AIAction.CompleteTask ->
+			(if (action.reopen) "Reabrir $target" else "Completar $target") to emptyList()
+		is AIAction.EditContent -> "Editar el contenido de $target" to action.edits.map(::describe)
+		is AIAction.DeleteItem ->
+			"Eliminar ${if (action.isTask) "la tarea" else "la nota"} $target" to
+				listOf("Se borra para siempre.")
+		is AIAction.CreateFolder -> "Nueva carpeta: ${action.name}" to emptyList()
+		is AIAction.RenameFolder ->
+			"Renombrar la carpeta «${action.folder}»" to listOf("Nombre nuevo: ${action.newName}")
+		is AIAction.DeleteFolder ->
+			"Eliminar la carpeta «${action.folder}»" to
+				listOf(
+					if (action.notes == 0) "Está vacía."
+					else "No se borran notas: ${count(action.notes)} sin carpeta."
+				)
+		is AIAction.RenameTag ->
+			if (action.newName == null)
+				"Eliminar la etiqueta #${action.tag}" to
+					listOf("Se quita de ${count(action.noteIds.size)}.")
+			else
+				"Renombrar la etiqueta #${action.tag}" to
+					listOf("Nueva: #${action.newName}, en ${count(action.noteIds.size)}.")
 		is AIAction.AddSubtasks -> "Añadir pasos a $target" to action.steps.map { "☐ $it" }
 		is AIAction.MoveToFolder ->
 			"Mover $target" to
@@ -77,7 +180,15 @@ internal fun describe(proposal: ActionProposal): Pair<String, List<String>> {
 }
 
 private val AIAction.editable
-	get() = this !is AIAction.CompleteTask && this !is AIAction.SetPinned
+	get() =
+		when (this) {
+			is AIAction.CompleteTask,
+			is AIAction.SetPinned,
+			is AIAction.EditContent,
+			is AIAction.DeleteItem,
+			is AIAction.DeleteFolder -> false
+			else -> true
+		}
 
 @Composable
 fun AIActionPreview(
@@ -123,13 +234,23 @@ fun AIActionPreview(
 						)
 					else -> Checkbox(proposal.selected, null, enabled = enabled)
 				}
-				Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+				Text(
+					title,
+					Modifier.weight(1f),
+					style = MaterialTheme.typography.titleSmall,
+					color =
+						if (proposal.action.destructive) MaterialTheme.colorScheme.error
+						else Color.Unspecified,
+				)
 			}
 			Column(
 				Modifier.padding(start = 36.dp),
 				verticalArrangement = Arrangement.spacedBy(2.dp),
 			) {
-				lines.take(MAX_LINES).forEach {
+				// Nothing that would be lost stays hidden behind a count.
+				val shown =
+					if (proposal.action is AIAction.EditContent) lines else lines.take(MAX_LINES)
+				shown.forEach {
 					Text(
 						it,
 						style = MaterialTheme.typography.bodyMedium,
@@ -137,7 +258,7 @@ fun AIActionPreview(
 						maxLines = 6,
 					)
 				}
-				if (lines.size > MAX_LINES)
+				if (lines.size > shown.size)
 					Text(
 						"y ${lines.size - MAX_LINES} más (pulsa Editar para verlos)",
 						style = MaterialTheme.typography.bodySmall,
@@ -150,13 +271,15 @@ fun AIActionPreview(
 						color = MaterialTheme.colorScheme.error,
 					)
 				}
-				if (done)
+				val result = proposal.resultNoteId
+				if (done && result != null)
 					TextButton(
-						onClick = { proposal.resultNoteId?.let(onOpen) },
+						onClick = { onOpen(result) },
 						contentPadding = PaddingValues(0.dp),
 					) {
 						Text("Hecho · Abrir")
 					}
+				else if (done) Text("Hecho", style = MaterialTheme.typography.labelLarge)
 			}
 			if (proposal.open)
 				Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -181,6 +304,45 @@ fun AIActionPreview(
 }
 
 private const val MAX_LINES = 8
+private const val EXCERPT_CHARS = 60
+
+/** The second confirmation, which names everything that is about to be lost. */
+@Composable
+fun AIDestructiveDialog(
+	proposals: List<ActionProposal>,
+	onConfirm: () -> Unit,
+	onDismiss: () -> Unit,
+) {
+	AlertDialog(
+		onDismissRequest = onDismiss,
+		title = { Text("¿Confirmar la eliminación?") },
+		text = {
+			Column(
+				Modifier.verticalScroll(rememberScrollState()),
+				verticalArrangement = Arrangement.spacedBy(8.dp),
+			) {
+				proposals.forEach { proposal ->
+					val (title, lines) = describe(proposal)
+					Text(title, style = MaterialTheme.typography.titleSmall)
+					// Of an edit, only the blocks that disappear are repeated here.
+					val action = proposal.action
+					val lost =
+						if (action is AIAction.EditContent)
+							action.edits.filter { it.op == BlockEdit.Op.DELETE }.map(::describe)
+						else lines
+					lost.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+				}
+				Text("No se puede deshacer.", style = MaterialTheme.typography.bodyMedium)
+			}
+		},
+		confirmButton = {
+			TextButton(onClick = onConfirm) {
+				Text("Eliminar", color = MaterialTheme.colorScheme.error)
+			}
+		},
+		dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+	)
+}
 
 @Composable
 fun AIProposalActions(
@@ -241,6 +403,7 @@ internal fun AIProposalEditor(
 				when (action) {
 					is AIAction.CreateNote -> action.checklist.joinToString("\n")
 					is AIAction.AddSubtasks -> action.steps.joinToString("\n")
+					is AIAction.UpdateNote -> action.tags.orEmpty().joinToString("\n")
 					else -> ""
 				}
 			)
@@ -255,11 +418,14 @@ internal fun AIProposalEditor(
 			is AIAction.CreateTask -> current.title.isNotBlank()
 			is AIAction.UpdateNote ->
 				current.title?.isBlank() != true &&
-					listOf(current.title, current.subtitle, current.appendText).any { it != null }
+					current != AIAction.UpdateNote(current.targetId)
 			is AIAction.UpdateTask ->
 				current.title?.isBlank() != true &&
-					(current.title != null || current.dueAt != null || current.clearDue)
+					current != AIAction.UpdateTask(current.targetId)
 			is AIAction.AddSubtasks -> items().isNotEmpty()
+			is AIAction.CreateFolder -> current.name.isNotBlank()
+			is AIAction.RenameFolder -> current.newName.isNotBlank()
+			is AIAction.RenameTag -> current.newName?.isBlank() != true
 			else -> true
 		}
 	frame(
@@ -300,10 +466,19 @@ internal fun AIProposalEditor(
 								draft = current.copy(appendText = it)
 							}
 						}
+						current.tags?.let {
+							Field("Etiquetas, una por línea", list, 2) { list = it }
+						}
+						current.icon?.let { value ->
+							Field("Icono", value) { draft = current.copy(icon = it.take(8)) }
+						}
 					}
 					is AIAction.UpdateTask -> {
 						current.title?.let { value ->
 							Field("Título", value) { draft = current.copy(title = it) }
+						}
+						current.details?.let { value ->
+							Field("Detalle", value, 2) { draft = current.copy(details = it) }
 						}
 						DueField(current.dueAt, removable = current.dueAt != null) { due ->
 							draft = current.copy(dueAt = due, clearDue = false)
@@ -314,8 +489,23 @@ internal fun AIProposalEditor(
 						Field("Carpeta (vacío: sin carpeta)", current.folder.orEmpty()) {
 							draft = current.copy(folder = it.take(40).ifBlank { null })
 						}
+					is AIAction.CreateFolder ->
+						Field("Nombre", current.name) { draft = current.copy(name = it.take(40)) }
+					is AIAction.RenameFolder ->
+						Field("Nombre nuevo", current.newName) {
+							draft = current.copy(newName = it.take(40))
+						}
+					is AIAction.RenameTag ->
+						current.newName?.let { value ->
+							Field("Etiqueta nueva", value) {
+								draft = current.copy(newName = it.take(MAX_TAG_CHARS))
+							}
+						} ?: Text("Se eliminará la etiqueta.")
 					is AIAction.CompleteTask,
-					is AIAction.SetPinned -> Unit
+					is AIAction.SetPinned,
+					is AIAction.EditContent,
+					is AIAction.DeleteItem,
+					is AIAction.DeleteFolder -> Unit
 				}
 			}
 		},
@@ -327,6 +517,8 @@ internal fun AIProposalEditor(
 						when (val value = draft) {
 							is AIAction.CreateNote -> value.copy(checklist = items())
 							is AIAction.AddSubtasks -> value.copy(steps = items())
+							is AIAction.UpdateNote ->
+								value.copy(tags = value.tags?.let { normalizedTags(items()) })
 							else -> value
 						}
 					)

@@ -121,7 +121,7 @@ class ToolsTest {
 	fun `unknown tools and invalid arguments are refused`() = runTest {
 		seed()
 		listOf(
-				call("delete_note", "id" to 1),
+				call("drop_database"),
 				call("get_note"),
 				call("get_note", "id" to "1"),
 				call("get_note", "id" to 0),

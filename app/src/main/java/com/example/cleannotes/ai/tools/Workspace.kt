@@ -49,6 +49,8 @@ class Workspace(
 			.takeIf { it.isNotBlank() }
 			?.let { put("extracto", it) }
 		folderName(note)?.let { put("carpeta", it) }
+		if (document.tags.isNotEmpty())
+			put("etiquetas", JsonArray(document.tags.map(::JsonPrimitive)))
 		put("creada", AIDates.day(note.creationTimestamp()))
 		document.reminder?.let { put("fecha_aviso", AIDates.dateTime(it.at)) }
 		if (note.isTask) put("completada", document.reminderCompleted)
@@ -77,6 +79,9 @@ class Workspace(
 			)
 	}
 }
+
+/** Tells whether a note or task is still the one that was shown. */
+fun Note.fingerprint() = 31 * title.hashCode() + content.hashCode()
 
 /** A message that is safe to hand back to the model so it can correct itself. */
 class ToolFailure(message: String) : Exception(message)

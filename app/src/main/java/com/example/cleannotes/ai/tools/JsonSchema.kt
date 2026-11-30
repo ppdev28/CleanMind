@@ -141,6 +141,9 @@ class ToolArgs(private val values: JsonObject) {
 
 	fun has(name: String) = primitive(name) != null
 
+	/** Trimmed text that may be empty, for fields that blank text clears. Null when absent. */
+	fun raw(name: String) = primitive(name)?.content?.trim()
+
 	fun int(name: String) = primitive(name)?.intOrNull
 
 	fun flag(name: String) = primitive(name)?.booleanOrNull
@@ -150,6 +153,9 @@ class ToolArgs(private val values: JsonObject) {
 			.orEmpty()
 			.mapNotNull { (it as? JsonPrimitive)?.content?.trim() }
 			.filter { it.isNotEmpty() }
+
+	/** Like [texts], but null when the list is absent, as an empty one may clear something. */
+	fun textsOrNull(name: String) = if (values[name] is JsonArray) texts(name) else null
 
 	fun objects(name: String) =
 		(values[name] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().map(::ToolArgs)

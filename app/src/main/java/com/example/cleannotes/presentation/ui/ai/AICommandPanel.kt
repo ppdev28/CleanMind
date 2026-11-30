@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,25 @@ fun AICommandPanel(
 				onDismiss = { editing = null },
 			)
 		}
+	// Null while nothing is being asked; otherwise whether "confirm all" was pressed.
+	var deleting by rememberSaveable { mutableStateOf<Boolean?>(null) }
+	fun chosen(all: Boolean) = state.proposals.filter { it.open && (all || it.selected) }
+	fun confirm(all: Boolean) {
+		if (chosen(all).any { it.action.destructive }) deleting = all else callbacks.onConfirm(all)
+	}
+	deleting?.let { all ->
+		val lost = chosen(all).filter { it.action.destructive }
+		if (lost.isNotEmpty())
+			AIDestructiveDialog(
+				lost,
+				onConfirm = {
+					deleting = null
+					callbacks.onConfirm(all)
+				},
+				onDismiss = { deleting = null },
+			)
+	}
+	val focus = LocalFocusManager.current
 	val idle = !state.running && !state.applying
 	val takesText = state.mode == AIMode.ASK || state.mode == AIMode.BRAIN_DUMP
 	Column(
@@ -76,7 +96,11 @@ fun AICommandPanel(
 			state.running,
 			canSend = idle && (state.input.isNotBlank() || !takesText),
 			onChange = callbacks.onInput,
-			onSend = callbacks.onSend,
+			onSend = {
+				// The keyboard would cover what there is to review.
+				focus.clearFocus()
+				callbacks.onSend()
+			},
 			onCancel = callbacks.onCancel,
 			autoFocus = autoFocus,
 		)
@@ -174,8 +198,8 @@ fun AICommandPanel(
 			AIProposalActions(
 				state.proposals,
 				enabled = idle,
-				onConfirmAll = { callbacks.onConfirm(true) },
-				onConfirmSelected = { callbacks.onConfirm(false) },
+				onConfirmAll = { confirm(true) },
+				onConfirmSelected = { confirm(false) },
 				onDiscardAll = callbacks.onDiscardAll,
 			)
 	}

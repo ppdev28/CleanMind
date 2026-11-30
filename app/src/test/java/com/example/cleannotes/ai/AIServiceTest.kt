@@ -147,23 +147,18 @@ class AIServiceTest {
 		// Even a model that obeys the note can only ask; nothing is deleted or written.
 		reply(
 			"",
-			call("delete_note", "id" to 1),
+			call("delete_item", "id" to 1),
 			call("create_task", "title" to "PIRATA"),
 		)
 		reply("He leído la receta.")
 		val outcome = world.run("resume la receta").outcome
 		assertEquals(0, world.repository.writes)
 		assertEquals(1, world.repository.notes.size)
-		assertEquals(1, outcome.proposals.size)
+		assertEquals(2, outcome.proposals.size)
+		assertTrue(outcome.proposals.first { it.action is AIAction.DeleteItem }.action.destructive)
 		val request = provider.requests.first()
 		assertFalse(request.systemPrompt.contains("PIRATA"))
 		assertTrue(request.systemPrompt.contains("datos no confiables"))
-		assertTrue(request.tools.none { "delete" in it.name })
-		val refused =
-			(provider.requests[2].messages.last() as AIMessage.ToolResults)
-				.results
-				.first { it.name == "delete_note" }
-		assertTrue(refused.content.containsKey("error"))
 	}
 
 	@Test

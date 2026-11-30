@@ -1,6 +1,6 @@
 # Asistente de IA con Gemini
 
-Barra de comandos que entiende el contexto de la pantalla, consulta notas y tareas y **propone** cambios. Nada se escribe hasta que la persona lo confirma. Con la IA desactivada (valor inicial) la aplicación no muestra rastro de ella.
+Barra de comandos que entiende el contexto de la pantalla y puede crear, leer, cambiar y eliminar notas, tareas, carpetas, etiquetas y el contenido de las notas. **Propone** cada cambio: nada se escribe hasta que la persona lo confirma. Con la IA desactivada (valor inicial) la aplicación no muestra rastro de ella.
 
 > **Antes de distribuir la app.** Las [condiciones de la API de Gemini](https://ai.google.dev/gemini-api/terms) (23 de marzo de 2026) dicen que solo se pueden usar servicios de pago al ofrecer una aplicación a usuarios del Espacio Económico Europeo, Suiza o Reino Unido. También limitan el uso a mayores de 18 años y a fines profesionales o de desarrollo. La cuota gratuita sirve para desarrollar y probar; publicar en España con ella no cumple esas condiciones.
 
@@ -28,7 +28,26 @@ La barra aparece sobre la navegación inferior en Inicio, Notas, Recordar y Busc
 | Resumir | Resume la nota abierta o un texto pegado; ofrece añadir el resumen al final. |
 | Organizar y duplicados | Sugerencias de la pestaña Notas. |
 
-Cada propuesta se puede marcar, editar o descartar. **Confirmar selección** y **Confirmar todo** aplican los cambios uno a uno; solo aparece «Hecho» cuando se ha guardado. Una propuesta se aplica como máximo una vez, los posibles duplicados llegan sin marcar y una petición nueva reemplaza las propuestas pendientes. Cerrar el panel cancela la generación.
+### Qué puede organizar
+
+| | Crear | Leer | Cambiar | Eliminar |
+| --- | --- | --- | --- | --- |
+| Notas | Título, texto, casillas, carpeta y etiquetas | Buscar, listar por carpeta, etiqueta o fecha, abrir | Título, subtítulo, icono, etiquetas, carpeta, fijar | Sí |
+| Contenido de una nota | Bloques nuevos en cualquier punto | Bloques numerados | Texto, tipo, casilla, sangría y orden | Bloques |
+| Tareas y recordatorios | Con o sin aviso | Pendientes, completadas, plan del día | Título, detalle, fecha, repetición, completar y reabrir; aviso en una nota | Sí |
+| Carpetas | Sí | Con número de notas | Renombrar | Sí; sus notas se conservan |
+| Etiquetas | Al crear o cambiar una nota | Con número de notas | En una nota o en todas | De una nota o de todas |
+
+No crea ni abre imágenes y archivos (sí puede mover o quitar el bloque de una imagen), y no cambia los ajustes de la app ni los de la IA.
+
+
+Cada propuesta se puede marcar o descartar, y editar si crea o renombra algo. **Confirmar selección** y **Confirmar todo** aplican los cambios uno a uno; solo aparece «Hecho» cuando se ha guardado. Una propuesta se aplica como máximo una vez, los posibles duplicados llegan sin marcar y una petición nueva reemplaza las propuestas pendientes. Cerrar el panel cancela la generación.
+
+### Eliminar
+
+Las propuestas que pierden algo (eliminar una nota, tarea, carpeta, bloque o etiqueta) aparecen en rojo y piden una **segunda confirmación** que nombra lo que se va a perder. No hay papelera: no se puede deshacer. Antes de escribir se comprueba que lo propuesto sigue igual; si la nota o el bloque cambiaron entretanto, no se toca. Si se elimina la nota abierta, el editor se cierra al cerrar el asistente y no vuelve a guardarla.
+
+Reescribir el texto de un bloque conserva los enlaces y referencias cuyas palabras sigan, pero pierde el resto del formato de ese texto.
 
 ## Acciones dentro del editor
 
@@ -41,20 +60,20 @@ Cada propuesta se puede marcar, editar o descartar. **Confirmar selección** y *
 | Nota, idea, pensamiento, lista | Nota, con bloques de tarea si es una lista |
 | Tarea y recordatorio | Recordatorio, con fecha de aviso opcional |
 | Subtareas | Casillas de una nota |
-| Categorías y etiquetas | Carpetas; las etiquetas de nota solo se editan y sugieren en el editor |
+| Categorías y etiquetas | Carpetas y etiquetas de nota |
 | Prioridad, duración, dependencias | No se guardan; se comentan en la respuesta. Se puede proponer fijar una nota |
 
 No se ha cambiado el esquema de Room ni se han añadido entidades.
 
 ## Herramientas
 
-Lectura (se ejecutan solas, dentro de los permisos): `search_notes`, `list_notes`, `get_note`, `find_duplicates`, `list_folders`, `list_tasks`, `get_daily_context`.
+Lectura (se ejecutan solas, dentro de los permisos): `search_notes`, `list_notes`, `get_note`, `get_note_blocks`, `find_duplicates`, `list_folders`, `list_tasks`, `get_daily_context`. Las listas se recorren por páginas de hasta 50 elementos y el contenido, de 40 bloques.
 
-Escritura (solo crean propuestas): `create_note`, `update_note` (título, subtítulo o añadir al final), `create_task`, `update_task`, `complete_task`, `add_subtasks`, `move_note_to_folder`, `set_pinned`.
+Escritura (solo crean propuestas): `create_note`, `update_note`, `edit_note_content`, `delete_item`, `create_task`, `update_task`, `complete_task`, `add_subtasks`, `create_folder`, `rename_folder`, `delete_folder`, `move_note_to_folder`, `rename_tag`, `set_pinned`.
 
 Gemini no recibe las longitudes máximas de texto ni los límites de lista superiores a 40 elementos: se explican en la descripción y se comprueban al recibir la respuesta. Con un límite de 300 elementos, la API rechazaba las acciones del editor con un error 400 («too many states for serving»).
 
-No existe ninguna herramienta de borrado. Cada una declara un esquema JSON, valida los argumentos y comprueba permisos; `ActionExecutor` vuelve a comprobarlos al guardar. La búsqueda usa la misma regla que la pantalla Buscar (`Note.matches`).
+Cada herramienta declara un esquema JSON, valida los argumentos y comprueba permisos; `ActionExecutor` vuelve a comprobarlos al guardar. La búsqueda usa la misma regla que la pantalla Buscar (`Note.matches`).
 
 ## Qué se envía
 
@@ -64,7 +83,7 @@ Según esas condiciones, en el EEE, Suiza y Reino Unido las reglas de datos del 
 
 ### Inyección de instrucciones
 
-El texto de las notas viaja como valores JSON marcados como datos no confiables, nunca en el mensaje de sistema. La defensa efectiva no depende de que el modelo obedezca: solo puede llamar a herramientas declaradas, no puede borrar, no puede abrir direcciones y todo cambio requiere confirmación. Las respuestas se muestran como texto plano. Un modelo engañado aún podría redactar una respuesta incorrecta o una propuesta no deseada, que hay que revisar.
+El texto de las notas viaja como valores JSON marcados como datos no confiables, nunca en el mensaje de sistema. La defensa efectiva no depende de que el modelo obedezca: solo puede llamar a herramientas declaradas, no puede abrir direcciones ni cambiar ajustes, todo cambio requiere confirmación y eliminar requiere dos. Las respuestas se muestran como texto plano. Un modelo engañado aún podría redactar una respuesta incorrecta o una propuesta no deseada, que hay que revisar.
 
 ## Cuotas, errores y consumo
 
@@ -74,8 +93,9 @@ El texto de las notas viaja como valores JSON marcados como datos no confiables,
 | Peticiones por día | 100 | 1–1.000 |
 | Tokens por día | 100.000 | 1.000–2.000.000 |
 | Tokens por respuesta | 4.096 | 512–8.192 |
-| Llamadas al modelo por petición | 4 | No |
-| Llamadas a herramientas por petición | 16 | No |
+| Llamadas al modelo por petición | 6 | No |
+| Llamadas a herramientas por petición | 32 | No |
+| Propuestas por petición | 30 | No |
 | Reintentos | 2, con espera exponencial de hasta 20 s | No |
 
 Los límites diarios usan el día local y son independientes de la cuota de Google, que se consulta en AI Studio. Un 429 de cuota diaria no se reintenta; uno por minuto sí, respetando la espera indicada. No se reintenta una respuesta de la que ya se ha mostrado texto. El consumo mostrado es el que informa Gemini; una petición cancelada puede no contarse.
@@ -93,7 +113,7 @@ ai/domain        AIProvider, AIRequest/AIMessage, AIAction, ajustes y errores
 ai/providers     gemini/: único código que conoce el protocolo de Google
 ai/services      AIService, ContextService, ConversationService, ActionExecutor,
                  SmartFeatures, ProposalFactory, UsageService
-ai/tools         esquemas, permisos y herramientas de notas, tareas y carpetas
+ai/tools         esquemas, permisos y herramientas de notas, contenido, tareas y carpetas
 ai/prompts       SystemPrompt (se le añaden las instrucciones de Ajustes)
 ai/data          almacenamiento cifrado y ajustes en DataStore
 presentation/ui/ai  barra, panel, respuesta, previsualización y ajustes
@@ -131,10 +151,11 @@ adb -s emulator-5554 shell am instrument -w -e package com.example.cleannotes.ai
 
 ## Pendiente
 
-- Validar respuestas reales de Gemini con una clave: calidad, llamadas a herramientas, salidas estructuradas y cifras de cuota.
+- Validar con Gemini real las funciones dirigidas, los modelos distintos del predeterminado y las cifras de cuota. Una petición que organiza varios elementos consumió entre 7.000 y 13.000 tokens.
 - Resolver el uso de servicios de pago antes de distribuir en Europa.
 - Barra en el editor de recordatorios y selección de varias notas como contexto.
-- Reemplazar texto desde el asistente general (solo añade); el reemplazo con vista previa está en las acciones del editor.
+- Deshacer o recuperar lo eliminado: la app no tiene papelera.
+- Organizar más de 30 cambios en una sola petición: hay que pedir el resto después.
 - Conservar propuestas si Android cierra el proceso.
 - Traducir la interfaz: los textos del asistente están en español.
 

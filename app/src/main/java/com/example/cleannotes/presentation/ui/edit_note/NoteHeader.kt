@@ -27,24 +27,17 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.model.normalizedTags
 import com.example.cleannotes.presentation.ui.design.MindIcons
 import com.example.cleannotes.presentation.ui.edit_note.blocks.BlockGutter
 import com.example.cleannotes.presentation.ui.motion.AppMotion
 import java.text.DateFormat
 
 private val icons = listOf("🌱", "💡", "✅", "📌", "📚", "🧠", "✨", "🎯", "🛠️", "❤️")
-private const val MAX_TAGS = 20
-private const val MAX_TAG_CHARS = 30
 
-/** A tag as stored: no leading "#", no surrounding space and no repeats. */
-internal fun addTag(tags: List<String>, value: String): List<String> {
-	val added =
-		value
-			.split(',')
-			.map { it.trim().trimStart('#').trim().replace(Regex("\\s+"), " ").take(MAX_TAG_CHARS) }
-			.filter { it.isNotEmpty() }
-	return (tags + added).distinctBy { it.lowercase() }.take(MAX_TAGS)
-}
+/** Adds the comma separated tags in [value]. */
+internal fun addTag(tags: List<String>, value: String): List<String> =
+	normalizedTags(tags + value.split(','))
 
 /**
  * The top of the document: icon, title and the few details already set. Everything else stays folded

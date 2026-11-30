@@ -169,6 +169,18 @@ constructor(
 		_state.update { state -> state.copy(proposals = state.proposals.filterNot { it.open }) }
 	}
 
+	private fun forget(noteId: Int) {
+		_state.update { state ->
+			state.copy(
+				references = state.references.filterNot { it.noteId == noteId },
+				proposals =
+					state.proposals.map {
+						if (it.resultNoteId == noteId) it.copy(resultNoteId = null) else it
+					},
+			)
+		}
+	}
+
 	private fun change(id: String, transform: (ActionProposal) -> ActionProposal) {
 		if (state.value.applying) return
 		replace(id) { if (it.open) transform(it) else it }
@@ -202,7 +214,9 @@ constructor(
 								warning = null,
 							)
 						}
-						changed.trySend(setOf(noteId))
+						val action = proposal.action
+						if (action is AIAction.DeleteItem) forget(action.targetId)
+						changed.trySend(action.affected + setOfNotNull(noteId))
 					} catch (error: ActionException) {
 						replace(proposal.id) {
 							it.copy(status = ProposalStatus.FAILED, error = error.message)

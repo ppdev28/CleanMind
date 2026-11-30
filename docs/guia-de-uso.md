@@ -158,6 +158,6 @@ Los enlaces HTTP/HTTPS y `www.` escritos generan hasta cinco tarjetas al final; 
 
 ## Asistente
 
-Se activa en **Ajustes → Inteligencia artificial** con una clave de Gemini. Aparecen la barra «¿Qué tienes en mente?» sobre la navegación, junto al botón **Nueva**, **Asistente** en el menú del editor y **Acciones de IA** en su barra de herramientas, que siempre muestran una vista previa antes de cambiar nada. Sin conexión o sin cuota, el resto de la app funciona igual. Pasos, privacidad y límites en [Asistente de IA](ia.md).
+Se activa en **Ajustes → Inteligencia artificial** con una clave de Gemini. Aparecen la barra «¿Qué tienes en mente?» sobre la navegación, junto al botón **Nueva**, **Asistente** en el menú del editor y **Acciones de IA** en su barra de herramientas, que siempre muestran una vista previa antes de cambiar nada. Se le puede pedir crear, consultar, cambiar o eliminar notas, tareas, carpetas, etiquetas y el contenido de una nota; propone los cambios y eliminar pide una segunda confirmación, porque no hay papelera. Sin conexión o sin cuota, el resto de la app funciona igual. Pasos, privacidad y límites en [Asistente de IA](ia.md).
 
 [Índice de documentación](README.md).

@@ -40,7 +40,16 @@ fun AIAssistantHost(
 	var open by rememberSaveable { mutableStateOf(false) }
 	var noteId by rememberSaveable { mutableStateOf<Int?>(null) }
 	val currentOnNotesChanged by rememberUpdatedState(onNotesChanged)
-	LaunchedEffect(viewModel) { viewModel.changes.collect { currentOnNotesChanged(it) } }
+	var changed by remember { mutableStateOf(emptySet<Int>()) }
+	LaunchedEffect(viewModel) { viewModel.changes.collect { changed = changed + it } }
+	// Reported once the sheet is closed: a screen whose note was deleted leaves, and doing it
+	// earlier would take the review with it.
+	LaunchedEffect(open, changed) {
+		if (!open && changed.isNotEmpty()) {
+			currentOnNotesChanged(changed)
+			changed = emptySet()
+		}
+	}
 
 	content(
 		if (enabled)
@@ -115,7 +124,9 @@ fun AIAssistantHost(
 			current.screen,
 			callbacks,
 			Modifier.fillMaxHeight(0.94f).navigationBarsPadding().imePadding(),
-			autoFocus = state.response.isEmpty() && state.proposals.isEmpty(),
+			// Not while running: the field would take the focus back and cover the answer.
+			autoFocus =
+				!state.running && state.response.isEmpty() && state.proposals.isEmpty(),
 		)
 	}
 }

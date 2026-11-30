@@ -182,6 +182,60 @@ class AIUiTest {
 	}
 
 	@Test
+	fun `deleting asks a second time and names what is lost`() {
+		val confirmed = mutableListOf<Boolean>()
+		panel(
+			AICommandUiState(
+				proposals =
+					listOf(
+						ActionProposal("1", AIAction.DeleteItem(7, 0, false), targetTitle = "Borrador"),
+						ActionProposal("2", AIAction.CreateFolder("Casa")),
+					)
+			),
+			AICommandCallbacks(onConfirm = { confirmed += it }),
+		)
+		compose.onNodeWithText("Confirmar todo").performClick()
+		compose.onNodeWithText("¿Confirmar la eliminación?").assertIsDisplayed()
+		compose.onNodeWithText("No se puede deshacer.").assertIsDisplayed()
+		compose.onAllNodesWithText("Eliminar la nota «Borrador»").assertCountEquals(2)
+		compose.onNodeWithText("Cancelar").performClick()
+		assertTrue(confirmed.isEmpty())
+		compose.onNodeWithText("Confirmar selección (2)").performClick()
+		compose.onNodeWithText("Eliminar").performClick()
+		assertEquals(listOf(false), confirmed)
+		compose.onNodeWithText("¿Confirmar la eliminación?").assertDoesNotExist()
+	}
+
+	@Test
+	fun `other changes are confirmed at once and done deletions offer nothing to open`() {
+		var confirmed = false
+		panel(
+			AICommandUiState(
+				proposals =
+					listOf(
+						proposals[0],
+						ActionProposal(
+							"3",
+							AIAction.DeleteFolder("Vieja", 2),
+							selected = false,
+						),
+						ActionProposal(
+							"4",
+							AIAction.DeleteItem(9, 0, true),
+							targetTitle = "Cita",
+							status = ProposalStatus.DONE,
+						),
+					)
+			),
+			AICommandCallbacks(onConfirm = { confirmed = true }),
+		)
+		compose.onNodeWithText("Hecho · Abrir").assertDoesNotExist()
+		compose.onNodeWithText("Confirmar selección (1)").performClick()
+		assertTrue(confirmed)
+		compose.onNodeWithText("¿Confirmar la eliminación?").assertDoesNotExist()
+	}
+
+	@Test
 	fun `only a stored change is shown as done`() {
 		var opened = 0
 		panel(

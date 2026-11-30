@@ -11,13 +11,16 @@ internal object NoteTools {
 	private const val DUPLICATE_SCAN = 300
 
 	private val id = "id" to JsonSchema.integer("Id del elemento.", 1)
+	private fun tags(description: String) =
+		"tags" to JsonSchema.array(description, JsonSchema.string("Etiqueta.", MAX_TAG_CHARS), MAX_TAGS)
 	private val filters =
 		arrayOf(
 			"kind" to
 				JsonSchema.string("Tipo de elemento.", options = listOf("note", "task", "any")),
 			"created_after" to JsonSchema.string("Creado desde este día, YYYY-MM-DD.", 10),
 			"created_before" to JsonSchema.string("Creado hasta este día incluido, YYYY-MM-DD.", 10),
-			"limit" to JsonSchema.integer("Máximo de resultados.", 1, 20),
+			"limit" to JsonSchema.integer("Máximo de resultados.", 1, 50),
+			"offset" to JsonSchema.integer("Resultados que se saltan, para ver los siguientes."),
 		)
 
 	val all =
@@ -38,13 +41,22 @@ internal object NoteTools {
 			},
 			AITool(
 				"list_notes",
-				"Lista notas y tareas recientes, opcionalmente por carpeta o por fecha de creación.",
-				JsonSchema.obj("folder" to JsonSchema.string("Nombre de carpeta.", 40), *filters),
+				"Lista notas y tareas recientes, opcionalmente por carpeta, etiqueta o fecha de " +
+					"creación.",
+				JsonSchema.obj(
+					"folder" to JsonSchema.string("Nombre de carpeta.", 40),
+					"tag" to JsonSchema.string("Etiqueta.", MAX_TAG_CHARS),
+					*filters,
+				),
 				needsAny,
 			) { args ->
 				val folder = args.text("folder")?.let { name -> findFolder(name) }
+				val tag = args.text("tag")?.trimStart('#')
 				results(
-					filtered(args).filter { folder == null || it.folderId == folder.id },
+					filtered(args).filter { note ->
+						(folder == null || note.folderId == folder.id) &&
+							(tag == null || note.document.tags.any { it.equals(tag, true) })
+					},
 					args,
 				)
 			},
@@ -81,6 +93,7 @@ internal object NoteTools {
 					"folder" to JsonSchema.string("Carpeta existente o nueva, solo si ayuda.", 40),
 					"checklist" to
 						JsonSchema.array("Casillas.", JsonSchema.string("Elemento.", 200), 30),
+					tags("Etiquetas, solo si ayudan."),
 					required = listOf("title"),
 				),
 				needsNotes,
@@ -91,18 +104,21 @@ internal object NoteTools {
 						args.text("text").orEmpty(),
 						args.text("folder")?.let(::folderName),
 						args.texts("checklist"),
+						normalizedTags(args.texts("tags")),
 					)
 				)
 			},
 			AITool(
 				"update_note",
-				"Propone cambiar el título o subtítulo de una nota, o añadir texto al final. No " +
-					"puede reemplazar ni borrar el contenido.",
+				"Propone cambiar el título, subtítulo, etiquetas o icono de una nota, o añadir " +
+					"texto al final. Para reescribir o borrar contenido usa edit_note_content.",
 				JsonSchema.obj(
 					id,
 					"title" to JsonSchema.string("Título nuevo.", 120),
 					"subtitle" to JsonSchema.string("Subtítulo nuevo.", 200),
 					"append_text" to JsonSchema.string("Texto que se añade al final.", 4_000),
+					tags("Todas las etiquetas que debe tener: sustituyen a las actuales; [] las quita."),
+					"icon" to JsonSchema.string("Un emoji; vacío quita el icono.", 8),
 					required = listOf("id"),
 				),
 				needsNotes,
@@ -112,12 +128,27 @@ internal object NoteTools {
 					AIAction.UpdateNote(
 						requireNotNull(note.id),
 						args.text("title"),
-						args.text("subtitle"),
+						args.raw("subtitle")?.takeIf { it != note.document.subtitle },
 						args.text("append_text"),
+						args.textsOrNull("tags")
+							?.let(::normalizedTags)
+							?.takeIf { it != note.document.tags },
+						args.raw("icon")?.takeIf { it != note.document.icon },
 					)
-				if (listOf(action.title, action.subtitle, action.appendText).all { it == null })
+				if (action == AIAction.UpdateNote(action.targetId))
 					throw ToolFailure("Indica qué cambiar.")
 				ToolOutcome.Proposal(action)
+			},
+			AITool(
+				"delete_item",
+				"Propone eliminar para siempre una nota o tarea entera. Solo si el usuario lo pide.",
+				JsonSchema.obj(id, required = listOf("id")),
+				needsAny,
+			) { args ->
+				val item = require(args.int("id"))
+				ToolOutcome.Proposal(
+					AIAction.DeleteItem(requireNotNull(item.id), item.fingerprint(), item.isReminder)
+				)
 			},
 		)
 
@@ -133,11 +164,14 @@ internal object NoteTools {
 	}
 
 	private fun Workspace.results(found: List<Note>, args: ToolArgs): ToolOutcome {
-		val shown = found.sortedByDescending { it.timestamp }.take(args.int("limit") ?: 10)
+		val skipped = args.int("offset") ?: 0
+		val shown =
+			found.sortedByDescending { it.timestamp }.drop(skipped).take(args.int("limit") ?: 10)
 		return ToolOutcome.Data(
 			buildJsonObject {
 				put("total", found.size)
 				put("resultados", JsonArray(shown.map { summary(it) }))
+				if (skipped + shown.size < found.size) put("siguiente_offset", skipped + shown.size)
 			},
 			shown.mapNotNull { it.id },
 		)
