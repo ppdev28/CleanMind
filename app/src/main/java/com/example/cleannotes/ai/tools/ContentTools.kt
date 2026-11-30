@@ -3,7 +3,6 @@ package com.example.cleannotes.ai.tools
 import com.example.cleannotes.ai.domain.AIAction
 import com.example.cleannotes.ai.services.EditorAssist
 import com.example.cleannotes.model.Note
-import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.model.blocks.*
 import kotlinx.serialization.json.*
 
@@ -92,7 +91,7 @@ internal object ContentTools {
 
 	private fun Workspace.readableNote(id: Int?) =
 		editableNote(id).also {
-			if (NoteDocument.isUnreadable(it.content))
+			if (it.hasUnreadableDocument)
 				throw ToolFailure("Esa nota no se puede leer ni modificar.")
 		}
 

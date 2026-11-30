@@ -12,7 +12,10 @@ import com.example.cleannotes.data.repository.NoteRepositoryImpl
 import com.example.cleannotes.data.source.NoteDatabase
 import com.example.cleannotes.model.*
 import com.example.cleannotes.model.blocks.*
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,6 +77,30 @@ class BlockStorageTest {
 		val id = repository.saveNote(Note(title = "N", content = document.encode(), timestamp = 1))
 		repository.saveNote(repository.getNote(id)!!.copy(timestamp = 2))
 		assertFalse(NoteBackups.file(context, id).exists())
+	}
+
+	@Test
+	fun observingAnEditReusesOnlyUnchangedNotes() = repository { repository, _ ->
+		val firstId = repository.saveNote(Note(title = "Primera", content = "Texto", timestamp = 1))
+		val secondId = repository.saveNote(Note(title = "Segunda", content = "Texto", timestamp = 2))
+		coroutineScope {
+			val updates = repository.observeNotes().produceIn(this)
+			try {
+				val before = withTimeout(5_000) { updates.receive() }.associateBy { it.id }
+				val unchanged = before.getValue(secondId)
+				val document = unchanged.document
+				val original = before.getValue(firstId)
+				repository.saveNote(original.copy(title = "Editada", timestamp = 3))
+				val after = withTimeout(5_000) { updates.receive() }
+				assertEquals(listOf(firstId, secondId), after.map { it.id })
+				assertEquals("Editada", after.first().title)
+				assertNotSame(original, after.first())
+				assertSame(unchanged, after.last())
+				assertSame(document, after.last().document)
+			} finally {
+				updates.cancel()
+			}
+		}
 	}
 
 	@Test

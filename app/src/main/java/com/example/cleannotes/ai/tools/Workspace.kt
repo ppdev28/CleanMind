@@ -43,9 +43,8 @@ class Workspace(
 		put("id", requireNotNull(note.id))
 		put("tipo", if (note.isReminder) "tarea" else "nota")
 		put("titulo", note.title.take(TITLE_CHARS))
-		note.searchableText
+		note.searchableText.take(SNIPPET_CHARS)
 			.replace('\n', ' ')
-			.take(SNIPPET_CHARS)
 			.takeIf { it.isNotBlank() }
 			?.let { put("extracto", it) }
 		folderName(note)?.let { put("carpeta", it) }

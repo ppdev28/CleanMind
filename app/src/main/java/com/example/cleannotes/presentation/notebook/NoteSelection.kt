@@ -17,19 +17,22 @@ import com.example.cleannotes.presentation.ui.design.MindIcons
 /** The contextual action uses exactly the same filtered collection as the visible cards. */
 internal fun visibleNotes(state: NotesUiState, filter: String): List<Note> {
 	val term = state.query.trim()
+	val folder = state.selectedFolderId
+	val folderId = folder?.takeUnless { it == 0 }
 	return state.allNotes.filter { note ->
 		when (state.selectedTab) {
 			NotesTab.HOME -> !note.isReminder
 			NotesTab.REMINDERS -> note.isPendingTask
 			NotesTab.NOTES, NotesTab.SEARCH -> {
+				if (state.selectedTab == NotesTab.NOTES &&
+					(note.isReminder || folder != null && note.folderId != folderId)
+				) return@filter false
 				val matchesFilter = when (filter) {
 					"Fijadas" -> note.document.pinned
-					"Con imágenes" -> note.document.imageNames.isNotEmpty()
+					"Con imágenes" -> note.document.hasImages
 					else -> true
 				}
-				matchesFilter && if (state.selectedTab == NotesTab.NOTES) {
-					!note.isReminder && (state.selectedFolderId == null || if (state.selectedFolderId == 0) note.folderId == null else note.folderId == state.selectedFolderId)
-				} else note.matches(term)
+				matchesFilter && (state.selectedTab != NotesTab.SEARCH || note.matches(term))
 			}
 		}
 	}

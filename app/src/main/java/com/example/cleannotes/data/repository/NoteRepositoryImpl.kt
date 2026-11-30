@@ -1,11 +1,12 @@
 package com.example.cleannotes.data.repository
 
 import com.example.cleannotes.data.source.NoteDao
-import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.data.source.NoteEntity
 import com.example.cleannotes.data.source.toNoteEntity
 import com.example.cleannotes.model.Note
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 class NoteRepositoryImpl
@@ -14,8 +15,20 @@ constructor(
 	private val dao: NoteDao,
 	@param:dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : NoteRepository {
-	override fun observeNotes(): Flow<List<Note>> =
-		dao.observeNotes().map { entities -> entities.map { it.toNote() } }
+	override fun observeNotes(): Flow<List<Note>> = flow {
+		// Room re-emits every row when one note changes. Reuse the decoded documents of unchanged rows.
+		var cached = emptyMap<Int?, Pair<NoteEntity, Note>>()
+		dao.observeNotes().collect { entities ->
+			val next = HashMap<Int?, Pair<NoteEntity, Note>>(entities.size)
+			val notes = entities.map { entity ->
+				val entry = cached[entity.id]?.takeIf { it.first == entity } ?: (entity to entity.toNote())
+				next[entity.id] = entry
+				entry.second
+			}
+			cached = next
+			emit(notes)
+		}
+	}
 
 	override suspend fun getNote(id: Int): Note? = dao.getNoteById(id)?.toNote()
 
@@ -25,7 +38,7 @@ constructor(
 		// A document this version cannot read is only ever stored back exactly as it was.
 		require(
 			previous == null ||
-				!NoteDocument.isUnreadable(previous.content) ||
+				!previous.hasUnreadableDocument ||
 				note.content == previous.content
 		) {
 			"The stored note cannot be read and must not be replaced"
@@ -36,7 +49,7 @@ constructor(
 					createdAt = previous?.document?.createdAt ?: previous?.timestamp ?: note.timestamp
 				)
 		val content =
-			if (NoteDocument.isUnreadable(note.content)) note.content else document.encode()
+			if (note.hasUnreadableDocument) note.content else document.encode()
 		if (previous != null && previous.document.blocks == null && document.blocks != null)
 			kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
 				NoteBackups.keep(context, previous)

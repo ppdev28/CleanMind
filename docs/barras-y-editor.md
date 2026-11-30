@@ -2,8 +2,8 @@
 
 ## Navegación y Home
 
-- La navegación es una píldora flotante de 64 dp de alto, con los iconos de Inicio, Notas, Recordar y Buscar. Un círculo indica el destino seleccionado. La píldora y el botón de creación se centran en una sola fila. Cuando la IA está activada, el botón **✦** de 48 dp se centra justo encima del botón de creación.
-- El botón circular con el icono de un lápiz escribiendo, anunciado como «Nueva nota», mide 64 dp, muestra el icono a 36 dp y tiene fondo azul acero. Está al extremo derecho de la fila y abre la hoja **Crear**, con Nueva nota y Nuevo recordatorio desde cualquier pestaña, incluida Inicio. Se oculta durante la selección múltiple y con el teclado abierto.
+- La navegación es una píldora flotante de 64 dp de alto, con los iconos de Inicio, Notas, Recordar y Buscar. Un círculo indica el destino seleccionado. La píldora y el botón de creación se centran en una sola fila. Cuando la IA está activada, el botón **✦** de 54 dp se centra justo encima del botón de creación.
+- El botón circular con el icono de un lápiz escribiendo, anunciado como «Nueva nota», mide 64 dp, muestra el icono a 42 dp y tiene fondo azul acero. Está al extremo derecho de la fila y abre la hoja **Crear**, con Nueva nota y Nuevo recordatorio desde cualquier pestaña, incluida Inicio. Se oculta durante la selección múltiple y con el teclado abierto.
 - Buscar enfoca el campo al entrar. La barra se oculta con el teclado de búsqueda y reaparece al cerrarlo.
 - Nuevo recordatorio está en la hoja Crear y en el **+** de la cabecera de Recordar, también cuando hay avisos en la colección.
 - Inicio y Notas tienen 24 dp de margen superior en su contenido. Inicio conserva fechas y agrupación por creación, sin barra de búsqueda ni título «Tu agenda». El cambio entre cuadrícula y agenda está junto a Ajustes. En Notas y Buscar, el mismo lugar cambia lista/cuadrícula.

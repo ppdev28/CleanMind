@@ -54,9 +54,11 @@ internal fun BlockList(
 	val palette = rememberEditorPalette()
 	val spacing = EditorSpacing(controller.document)
 	val drag = remember { BlockDragState() }
-	val order = shown.map { it.id }
-	val rows = shown.associate { key(controller.rowKey(it.id)) to it.id }
-	if (drag.dragged != null) DragTracking(drag, state, order, rows)
+	if (drag.dragged != null) {
+		val order = shown.map { it.id }
+		val rows = shown.associate { key(controller.rowKey(it.id)) to it.id }
+		DragTracking(drag, state, order, rows)
+	}
 	// A new cursor position outside the screen is brought into view so its field can exist.
 	val requested = controller.focusRequest?.caret?.blockId
 	LaunchedEffect(requested) {

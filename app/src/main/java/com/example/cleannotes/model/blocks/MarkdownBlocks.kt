@@ -214,7 +214,10 @@ object MarkdownBlocks {
 }
 
 /** The only addresses the editor turns into links or opens. */
-fun isOpenableUrl(url: String) = Regex("(?i)^(https?://[^\\s]+|mailto:[^\\s]+)$").matches(url)
+private val openableUrlPattern = Regex("(?i)^(https?://[^\\s]+|mailto:[^\\s]+)$")
+private val urlSchemePattern = Regex("(?i)^[a-z][a-z0-9+.-]*:")
+
+fun isOpenableUrl(url: String) = openableUrlPattern.matches(url)
 
 /** Completes a typed address, or returns null when it cannot be opened safely. */
 fun normalizedUrl(value: String): String? {
@@ -222,7 +225,7 @@ fun normalizedUrl(value: String): String? {
 	if (url.isEmpty() || url.any { it.isWhitespace() }) return null
 	val complete =
 		when {
-			Regex("(?i)^[a-z][a-z0-9+.-]*:").containsMatchIn(url) -> url
+			urlSchemePattern.containsMatchIn(url) -> url
 			'@' in url && '/' !in url -> "mailto:$url"
 			'.' in url -> "https://$url"
 			else -> return null

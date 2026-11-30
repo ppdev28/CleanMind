@@ -10,7 +10,9 @@ data class Note(
 	val folderId: Int? = null,
 ) {
 	/** Immutable note instances share one decoded document across list, search and editor consumers. */
-	val document: NoteDocument by lazy(LazyThreadSafetyMode.PUBLICATION) { NoteDocument.decode(content) }
+	private val decoded by lazy(LazyThreadSafetyMode.PUBLICATION) { NoteDocument.decodeWithStatus(content) }
+	val document: NoteDocument get() = decoded.document
+	internal val hasUnreadableDocument: Boolean get() = decoded.unreadable
 	val searchableText: String by lazy(LazyThreadSafetyMode.PUBLICATION) { document.plainText() }
 }
 

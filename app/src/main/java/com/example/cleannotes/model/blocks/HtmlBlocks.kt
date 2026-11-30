@@ -11,6 +11,10 @@ object HtmlBlocks {
 	private val ignored = setOf("script", "style", "head", "title", "meta", "noscript", "template")
 	private val containers =
 		setOf("p", "div", "section", "article", "header", "footer", "main", "aside", "table", "tr")
+	private val textWhitespace = Regex("[ \\t\\r\\n\\f]+")
+	private val boldStyle = Regex("font-weight:(bold|[6-9]00)")
+	private val underlineStyle = Regex("text-decoration[a-z-]*:[^;]*underline")
+	private val strikeStyle = Regex("text-decoration[a-z-]*:[^;]*line-through")
 
 	private data class Context(
 		val type: BlockType = BlockType.PARAGRAPH,
@@ -55,7 +59,7 @@ object HtmlBlocks {
 
 		fun visit(node: Node, context: Context) {
 			if (node is TextNode) {
-				var value = node.wholeText.replace(Regex("[ \\t\\r\\n\\f]+"), " ")
+				var value = node.wholeText.replace(textWhitespace, " ")
 				if (text.isEmpty() || text.last().isWhitespace()) value = value.trimStart(' ')
 				// A line that starts here belongs to the surrounding element.
 				if (value.isNotEmpty() && text.isEmpty()) {
@@ -159,15 +163,14 @@ object HtmlBlocks {
 					styled(
 						*listOfNotNull(
 								(MarkKind.BOLD to "").takeIf {
-									Regex("font-weight:(bold|[6-9]00)").containsMatchIn(css)
+									boldStyle.containsMatchIn(css)
 								},
 								(MarkKind.ITALIC to "").takeIf { "font-style:italic" in css },
 								(MarkKind.UNDERLINE to "").takeIf {
-									Regex("text-decoration[a-z-]*:[^;]*underline").containsMatchIn(css)
+									underlineStyle.containsMatchIn(css)
 								},
 								(MarkKind.STRIKE to "").takeIf {
-									Regex("text-decoration[a-z-]*:[^;]*line-through")
-										.containsMatchIn(css)
+									strikeStyle.containsMatchIn(css)
 								},
 							)
 							.toTypedArray()

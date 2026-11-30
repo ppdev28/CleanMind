@@ -67,6 +67,12 @@ data class NoteDocument(
 		get() =
 			images + blocks.orEmpty().mapNotNull { (it.content as? BlockContent.Image)?.file }
 
+	val imageCount: Int
+		get() = images.size + blocks.orEmpty().count { it.content is BlockContent.Image }
+
+	val hasImages: Boolean
+		get() = images.isNotEmpty() || blocks.orEmpty().any { it.content is BlockContent.Image }
+
 	val checklistTexts: List<String>
 		get() =
 			checklist.map { it.text } +
@@ -173,8 +179,12 @@ data class NoteDocument(
 
 		/** Null when [content] claims to be a document that this version cannot read. */
 		private fun structured(content: String): Result<NoteDocument>? {
-			val prefix =
-				listOf(PREFIX, BLOCK_PREFIX, LEGACY_PREFIX).firstOrNull(content::startsWith)
+			val prefix = when {
+				content.startsWith(PREFIX) -> PREFIX
+				content.startsWith(BLOCK_PREFIX) -> BLOCK_PREFIX
+				content.startsWith(LEGACY_PREFIX) -> LEGACY_PREFIX
+				else -> null
+			}
 			if (prefix == null)
 				return if (content.startsWith(MARKER))
 					Result.failure(IllegalArgumentException("Unknown document version"))
@@ -186,10 +196,13 @@ data class NoteDocument(
 			}
 		}
 
-		fun decode(content: String): NoteDocument {
-			val result = structured(content) ?: return NoteDocument(text = content, extraLineSpacing = 0)
-			return result.getOrElse { NoteDocument(text = content) }
+		internal fun decodeWithStatus(content: String): DecodedNoteDocument {
+			val result = structured(content)
+				?: return DecodedNoteDocument(NoteDocument(text = content, extraLineSpacing = 0), false)
+			return DecodedNoteDocument(result.getOrElse { NoteDocument(text = content) }, result.isFailure)
 		}
+
+		fun decode(content: String): NoteDocument = decodeWithStatus(content).document
 
 		/** Damaged or newer documents must never be rewritten, or their content would be lost. */
 		fun isUnreadable(content: String) = structured(content)?.isFailure == true
@@ -198,16 +211,20 @@ data class NoteDocument(
 	}
 }
 
+internal data class DecodedNoteDocument(val document: NoteDocument, val unreadable: Boolean)
+
 const val MAX_TAGS = 20
 const val MAX_TAG_CHARS = 30
+private val tagWhitespace = Regex("\\s+")
 
 /** Tags as stored: no leading "#", no surrounding space and no repeats. */
 fun normalizedTags(values: List<String>): List<String> =
-	values
-		.map { it.trim().trimStart('#').trim().replace(Regex("\\s+"), " ").take(MAX_TAG_CHARS) }
+	values.asSequence()
+		.map { it.trim().trimStart('#').trim().replace(tagWhitespace, " ").take(MAX_TAG_CHARS) }
 		.filter { it.isNotEmpty() }
 		.distinctBy { it.lowercase() }
 		.take(MAX_TAGS)
+		.toList()
 
 @Serializable
 data class CheckItem(val id: String, val text: String = "", val done: Boolean = false)

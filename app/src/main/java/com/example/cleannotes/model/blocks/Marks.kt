@@ -87,10 +87,6 @@ object Marks {
 		}
 	}
 
-	/** True when one range of [kind] covers the whole selection, or contains the cursor. */
-	fun covers(marks: List<TextMark>, start: Int, end: Int, kind: String) =
-		marks.any { it.kind == kind && it.start <= start && it.end >= end && it.start < it.end }
-
 	fun at(marks: List<TextMark>, offset: Int, kind: String) =
 		marks.firstOrNull { it.kind == kind && offset >= it.start && offset < it.end }
 

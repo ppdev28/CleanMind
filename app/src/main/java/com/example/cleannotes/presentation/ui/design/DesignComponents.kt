@@ -103,6 +103,7 @@ fun DesignNoteCard(
 	val scale by animateFloatAsState(if (pressed) 0.985f else 1f, tween(120), label = "notePress")
 	val selectionChecked = selected
 	val doc = note.document
+	val images = doc.imageCount
 	val detail = buildList {
 		if (doc.pinned) add("Fijada")
 		add(
@@ -110,7 +111,7 @@ fun DesignNoteCard(
 			else if (DateUtils.isYesterday(dateTimestamp)) "Ayer"
 			else DateUtils.shortDate(dateTimestamp)
 		)
-		add("${doc.imageNames.size} ${if (doc.imageNames.size == 1) "imagen" else "imágenes"}")
+		add("$images ${if (images == 1) "imagen" else "imágenes"}")
 	}
 		.joinToString(" · ")
 	Surface(

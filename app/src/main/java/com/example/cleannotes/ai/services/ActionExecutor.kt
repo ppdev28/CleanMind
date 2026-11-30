@@ -242,7 +242,7 @@ constructor(
 
 	/** A document this version cannot read is never rewritten. */
 	private fun readable(note: Note) {
-		if (NoteDocument.isUnreadable(note.content)) reject("Esta nota no se puede modificar.")
+		if (note.hasUnreadableDocument) reject("Esta nota no se puede modificar.")
 	}
 
 	private suspend fun folder(name: String): NoteFolder {
