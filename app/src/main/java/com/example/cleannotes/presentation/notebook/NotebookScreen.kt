@@ -291,7 +291,7 @@ fun NotebookScreen(
 						enabled = !selecting && active && !state.deletion.busy,
 					)
 					if (!selecting) Column(
-						horizontalAlignment = Alignment.End,
+						horizontalAlignment = Alignment.CenterHorizontally,
 						verticalArrangement = Arrangement.spacedBy(BottomFabSpacing),
 					) {
 						if (assistant != null) {
@@ -301,7 +301,7 @@ fun NotebookScreen(
 								onClick = assistant,
 								size = AssistantFabSize,
 								containerColor = AccentViolet,
-								modifier = Modifier.padding(end = 8.dp),
+								iconOffsetX = (-0.5).dp,
 								enabled = active && !state.deletion.busy,
 							)
 						}

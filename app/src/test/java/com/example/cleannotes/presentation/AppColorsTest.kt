@@ -30,6 +30,7 @@ class AppColorsTest {
 				colors.onPrimaryContainer to colors.primaryContainer,
 				colors.onSurface to noteCard, colors.onSurfaceVariant to noteCard,
 				Gray0 to AccentBlue, Gray0 to AccentViolet,
+				colors.primary to colors.surfaceContainer,
 			).forEach { (text, background) ->
 				assertTrue(
 					"dark=$dark: text contrast",

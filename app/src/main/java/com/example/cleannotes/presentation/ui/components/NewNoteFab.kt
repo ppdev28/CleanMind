@@ -30,11 +30,13 @@ fun NewNoteFab(
 	folderName: String? = null,
 ) {
 	NotebookActionFab(
-		icon = MindIcons.Add,
+		icon = MindIcons.EditNote,
 		label = "Nueva nota",
 		onClick = onClick,
 		size = 64.dp,
 		containerColor = AccentBlue,
+		iconSize = 36.dp,
+		iconOffsetX = (-1.5).dp,
 		modifier = modifier.semantics {
 			if (folderName != null) stateDescription = "Notas nuevas en $folderName"
 		},
@@ -50,6 +52,8 @@ internal fun NotebookActionFab(
 	containerColor: Color,
 	modifier: Modifier = Modifier,
 	enabled: Boolean = true,
+	iconSize: Dp = 24.dp,
+	iconOffsetX: Dp = 0.dp,
 ) {
 	val colors = MaterialTheme.colorScheme
 	Surface(
@@ -65,7 +69,8 @@ internal fun NotebookActionFab(
 			},
 	) {
 		Box(contentAlignment = Alignment.Center) {
-			Icon(icon, null, Modifier.size(24.dp))
+			// Center the visible strokes of symbols with uneven padding in their viewport.
+			Icon(icon, null, Modifier.size(iconSize).absoluteOffset(x = iconOffsetX))
 		}
 	}
 }
