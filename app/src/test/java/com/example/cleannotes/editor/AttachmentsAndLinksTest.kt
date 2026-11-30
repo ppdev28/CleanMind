@@ -5,7 +5,8 @@ import androidx.core.content.FileProvider
 import com.example.cleannotes.data.attachments.NoteFiles
 import com.example.cleannotes.data.links.LinkPreviews
 import com.example.cleannotes.model.*
-import com.example.cleannotes.presentation.ui.edit_note.richtext.RichNoteEditor
+import com.example.cleannotes.model.blocks.MarkKind
+import com.example.cleannotes.presentation.ui.edit_note.blocks.BlockEditorController
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -24,13 +25,14 @@ class AttachmentsAndLinksTest {
 		var saved = NoteDocument(text = "Ciencia", files = listOf(file))
 		assertEquals(saved, NoteDocument.decode(saved.encode()))
 		assertTrue(NoteDocument.plainText(saved.encode()).contains("Informe.pdf"))
-		val editor =
-			RichNoteEditor(RuntimeEnvironment.getApplication()); editor.bind(saved); editor.onDocumentChanged =
-			{ saved = it }
-		editor.setSelection(0, 7); editor.format("bold"); editor.undoEdit(); assertEquals(
-			listOf(file),
-			saved.files
-		)
+		val editor = BlockEditorController(saved)
+		editor.onChange = { saved = it }
+		val id = editor.blocks.single().id
+		editor.focusChanged(id, true)
+		editor.selectionChanged(id, 0, 7)
+		editor.format(MarkKind.BOLD)
+		editor.undo()
+		assertEquals(listOf(file), saved.files)
 	}
 
 	@Test

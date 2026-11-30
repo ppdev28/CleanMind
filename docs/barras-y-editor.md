@@ -1,22 +1,22 @@
 # Barras, Home y editor
 
-La revisión simplifica el cuaderno y utiliza la [barra de navegación de Material 3](https://developer.android.com/develop/ui/compose/components/navigation-bar), disponible en la versión de Compose del proyecto.
-
 ## Navegación y Home
 
-- Barra inferior de 80 dp acoplada al borde, con Inicio, Notas, Recordar y Buscar, iconos de 24 dp y etiquetas de 12 sp. Los cuatro destinos muestran su selección.
-- **Nueva nota** es un botón flotante extendido, abajo a la derecha, que abre la hoja **Crear**, con Nueva nota y Nuevo recordatorio desde cualquier pestaña, incluida Inicio. Se oculta durante la selección múltiple y con el teclado abierto. Las listas dejan 96 dp finales para que no tape el último elemento.
+- La navegación es una píldora flotante de 64 dp de alto, con los iconos de Inicio, Notas, Recordar y Buscar. Un círculo indica el destino seleccionado. La píldora y el botón de creación se centran en una sola fila. Cuando la IA está activada, el botón **✦** de 48 dp se centra justo encima de **+**.
+- El botón circular **+**, anunciado como «Nueva nota», mide 64 dp y tiene fondo azul acero. Está al extremo derecho de la fila y abre la hoja **Crear**, con Nueva nota y Nuevo recordatorio desde cualquier pestaña, incluida Inicio. Se oculta durante la selección múltiple y con el teclado abierto.
 - Buscar enfoca el campo al entrar. La barra se oculta con el teclado de búsqueda y reaparece al cerrarlo.
 - Nuevo recordatorio está en la hoja Crear y en el **+** de la cabecera de Recordar, también cuando hay avisos en la colección.
-- La Home conserva fechas y agrupación por creación, sin barra de búsqueda ni título «Tu agenda». El cambio entre cuadrícula y agenda está junto a Ajustes. En Notas y Buscar, el mismo lugar cambia lista/cuadrícula.
+- Inicio y Notas tienen 24 dp de margen superior en su contenido. Inicio conserva fechas y agrupación por creación, sin barra de búsqueda ni título «Tu agenda». El cambio entre cuadrícula y agenda está junto a Ajustes. En Notas y Buscar, el mismo lugar cambia lista/cuadrícula.
 - La pluma de `ic_launcher_foreground`, el mismo dibujo del icono de la app, acompaña a Clean Mind. El resto conserva Material Symbols con peso 500.
 - La barra superior sigue la referencia visual: fondo plano, altura de 64 dp, título de peso normal y botones de 48 dp. La pluma ocupa el espacio inicial de la cabecera de Inicio; las pantallas secundarias usan ese espacio para Volver.
 - Bajo la cabecera, el contenido va en un panel (`ContentSheet`) de color `surface` con esquinas superiores de 32 dp, que contrasta con el fondo de la barra. Lo comparten Inicio, Notas, Recordatorios, Buscar, Ajustes y ambos editores; al desplazar, el contenido se recorta con la curva.
-- La cabecera mantiene su comportamiento de ocultarse al descender y reaparecer al llegar al inicio. Scaffold reserva el espacio de ambas barras.
+- La cabecera se oculta al descender y reaparece al llegar al inicio. El contenido se desplaza por detrás de los controles inferiores y las listas dejan espacio al final para que el último elemento se vea por completo.
 
 La pulsación larga selecciona directamente una nota o recordatorio, sin hoja intermedia. Un toque añade o retira otros elementos. Con una sola nota seleccionada, Más acciones de selección permite compartir, mover y fijar; eliminar usa el mismo diálogo y operación transaccional para uno o varios elementos.
 
 ## Editor
+
+> Sustituido por el [editor por bloques](editor.md). Este apartado describe la revisión anterior.
 
 La fila inferior ofrece **Dictar, Lista, Imagen y Recordar**. Con teclado usa iconos compactos y con texto grande puede distribuirse en dos filas para evitar recortes.
 
@@ -28,7 +28,7 @@ Se eliminan concentración y archivo del editor y el menú de las notas. Las not
 
 ## Contraste
 
-La app usa fondos casi negros y blanco roto, texto gris y contornos suaves. El único acento es azul acero: `#3E7194` en claro y `#A1BDD2` en oscuro. El contenido contrasta con las barras. Oscuro utiliza cabecera `#141414`, contenido `#0A0A0A`, barra inferior `#1F1F1F` y texto `#DCDCDC`; claro utiliza cabecera `#F4F4F4`, contenido `#FCFCFC`, barra inferior `#EEEEEE` y texto `#3C3C3C`. Las barras inferiores de los editores usan el mismo color que la de navegación. No hay selector de paletas ni temas propios. Los errores conservan su color semántico.
+La app usa fondos casi negros y blanco roto, texto gris y contornos suaves. El azul acero es el acento principal. Crear usa `#3E7194` y el botón del asistente usa `#76529B`. El contenido contrasta con las barras. Oscuro utiliza cabecera `#141414`, contenido `#0A0A0A`, barras de los editores `#1F1F1F` y texto `#DCDCDC`; claro utiliza cabecera `#EEEEEE`, contenido `#FCFCFC`, tarjetas de notas `#E8EBEF`, barras de los editores `#EEEEEE` y texto `#3C3C3C`. La navegación principal usa el contenedor azul acero (`#293F50` en oscuro y `#E7EEF3` en claro). No hay selector de paletas ni temas propios. Los errores conservan su color semántico.
 
 ## Verificación
 

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
+import com.example.cleannotes.presentation.ui.theme.LocalNoteCardContainer
 import com.example.cleannotes.presentation.util.DateUtils
 
 @Composable
@@ -109,13 +110,17 @@ fun DesignNoteCard(
 			else if (DateUtils.isYesterday(dateTimestamp)) "Ayer"
 			else DateUtils.shortDate(dateTimestamp)
 		)
-		add("${doc.images.size} ${if (doc.images.size == 1) "imagen" else "imágenes"}")
+		add("${doc.imageNames.size} ${if (doc.imageNames.size == 1) "imagen" else "imágenes"}")
 	}
 		.joinToString(" · ")
 	Surface(
 		modifier =
 			modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-				.appSurface(RoundedCornerShape(22.dp), selected = selected),
+				.appSurface(
+					RoundedCornerShape(22.dp),
+					selected = selected,
+					containerColor = LocalNoteCardContainer.current,
+				),
 		shape = RoundedCornerShape(22.dp),
 		color = Color.Transparent,
 	) {

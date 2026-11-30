@@ -107,7 +107,7 @@ El editor mantiene un `MutableStateFlow` privado porque su estado es principalme
 | --- | --- |
 | `Notebook` | Ninguno. |
 | `Settings` | Ninguno. |
-| `Editor` | `noteId: Int?` e `isReminder: Boolean`. |
+| `Editor` | `noteId: Int?`, `isReminder: Boolean`, `quickCapture` y `folderId`. |
 
 Las cuatro pestañas son vistas del mismo cuaderno, no cuatro back stacks independientes. Comparten el ViewModel del destino `Notebook` y conservan por separado su estado visual. Volver desde una pestaña secundaria lleva a Inicio.
 
@@ -124,11 +124,11 @@ sequenceDiagram
     participant VM as EditNoteViewModel
     participant Repo as NoteRepository
     participant DB as Room
-    Persona->>UI: Cambia el título o el contenido
+    Persona->>UI: Cambia el título o los bloques
     UI->>VM: EditNoteEvent
     VM->>VM: Actualiza UiState y SavedStateHandle
     VM-->>UI: Borrador y estado pendientes
-    VM->>VM: Espera 600 ms sin nuevas ediciones
+    VM->>VM: Espera 600 ms sin ediciones, con máximo de 5 s
     VM->>VM: Adquiere Mutex de escritura
     VM->>Repo: saveNote con snapshot del borrador
     Repo->>DB: Inserta o actualiza
@@ -162,10 +162,11 @@ La revisión arquitectónica del 23 de noviembre de 2026 utilizó estas fuentes 
 
 [Índice de documentación](README.md).
 
-## Editor enriquecido
+## Editor por bloques
 
-El cuerpo del editor integra `RichNoteEditor`, un EditText nativo dentro de Compose para mantener selección y menú de copiar/pegar. `NoteDocument` es el formato serializable sin dependencia de Android; los spans nativos se convierten a rangos de formato al editar. `RichEditorContent` integra el campo nativo; `RichEditorController` conserva exclusivamente estado de UI (selección, historial disponible y resultados de galería/cámara). `RichFormatBar` mantiene las herramientas frecuentes visibles y abre un único panel de formato y espaciado; `NoteImageStrip` presenta los adjuntos. El documento sigue siendo propiedad del ViewModel y todas las modificaciones viajan por `EnteredContent`. `NoteImages` encapsula la copia y normalización de los archivos en el almacenamiento privado. La nota resultante continúa pasando por el evento de contenido y el autoguardado del ViewModel.
+El cuerpo de una nota es una lista ordenada de bloques (`NoteDocument.blocks`). Las operaciones son funciones puras en `model/blocks`; `BlockEditorController` mantiene una sesión de edición y `BlockEditText`, un EditText nativo por bloque, aporta IME, selección, portapapeles y accesibilidad. El `ViewModel` sigue siendo el responsable de guardar y conserva el historial de deshacer en memoria. El documento no se serializa en cada pulsación. Detalle, alternativas evaluadas y límites en [Editor por bloques](editor.md).
 
+El editor emite `EnteredDocument`; el formulario de recordatorios mantiene `EnteredContent`. `EditNoteUiState.revision` solo cambia cuando el cuerpo se sustituye desde almacenamiento, y entonces empieza una sesión de edición nueva.
 
 ## Avisos y exportaciones
 
@@ -184,23 +185,19 @@ Las carpetas usan la misma capa de datos, con `FolderEntity` y una clave externa
 `AppSurfaces.kt` centraliza las superficies tonales Material 3 y las hojas inferiores. El fondo se dibuja uniformemente desde el tema; ya no se captura ni se desenfoca mediante Haze. Las carpetas y las notas comparten una cuadrícula perezosa con spans distintos, y lista/cuadrícula usan contenedores separados durante el fundido. La colección científica se inicializa desde una implementación exclusiva de debug; el código release no añade ejemplos.
 
 
-## Compatibilidad con documentos Markdown anteriores
+## Compatibilidad con documentos anteriores
 
-La pantalla vuelve al editor normal con `RichNoteEditor` y `EditorToolbar`. `RichDocumentCompatibility.editable` proyecta los documentos que ya estaban guardados en Markdown a texto normal y rangos de estilo. Mantiene imágenes, casillas y metadatos y conserva las direcciones de enlaces en el texto. Abrirlos no provoca una escritura; la primera edición del contenido guarda el formato normal.
+`BlockMigration` convierte en memoria el texto plano, el texto con formato y las notas Markdown. Abrirlas no escribe; el primer guardado conserva una copia del contenido anterior. `MarkdownText` y `MarkdownRendering` siguen leyendo documentos antiguos para búsqueda y exportación. El esquema Room continúa en versión 4.
 
-`MarkdownText` y `MarkdownRendering` permanecen únicamente como lectores para búsqueda, exportación y compatibilidad. No hay edición de sintaxis, vista previa ni comandos Markdown en la interfaz. Se retiró `MarkdownEditing`. El esquema Room continúa en versión 4.
-
-`NotebookBottomBar` presenta Inicio, Notas, Recordar y Buscar con `NavigationBar` y elementos seleccionables; la creación es un botón aparte, `NewNoteFab`, colocado por el Scaffold. El estado de pestaña sigue perteneciendo a NotesViewModel. Buscar solicita foco con un contador de petición; la creación de recordatorios está en la cabecera de su colección. `HomeAgenda` conserva sus celdas adaptables de 128 dp y estados separados de cuadrícula y agenda. El control de vista se compone en `CustomTopBar`, junto a Ajustes. Se retira NotebookFab.
-
-`EditNoteScreen` permite eliminar casillas por identificador. El aviso de deshacer reinserta la misma casilla en su posición, conservando las modificaciones posteriores de las demás. Un nuevo borrado sustituye el aviso anterior. Las operaciones siguen el evento de contenido y el autoguardado habitual del ViewModel.
+`NotebookBottomBar` presenta Inicio, Notas, Recordar y Buscar como iconos seleccionables en una píldora flotante. `NewNoteFab` se coloca a su derecha en la misma fila. Cuando la IA está activada, el botón del asistente se centra justo encima de `NewNoteFab`. `NotebookScreen` suma el margen inferior del Scaffold al final de cada lista para dejar espacio bajo el último elemento. El estado de pestaña sigue perteneciendo a NotesViewModel. Buscar solicita foco con un contador de petición. La creación de recordatorios está en la cabecera de su colección. `HomeAgenda` conserva sus celdas adaptables de 128 dp y estados separados de cuadrícula y agenda. El control de vista se compone en `CustomTopBar`, junto a Ajustes. Se retira NotebookFab.
 
 ## Extensiones de To Dos · 28 de noviembre de 2026
 
 Se conserva MVVM + UDF. `UserPreferencesRepository` expone únicamente el modo claro/oscuro/sistema, `SettingsViewModel` lo observa y `NotesApp` lo aplica. `Theme.kt` contiene dos esquemas estáticos de Material 3 con acento azul acero. Se retiraron los modelos, flujos, callbacks, pantallas y generación dinámica de paletas. Una migración de limpieza retira las dos claves antiguas sin alterar el modo de apariencia ni otras preferencias.
 
-`VoiceDictation` delega en `RecognizerIntent` mediante Activity Result y entrega texto al campo nativo; no persiste ni graba audio en la app. `NoteFiles` realiza IO de adjuntos privados. `LinkPreviews` encapsula obtención y caché de metadatos HTML mediante jsoup; Compose solicita y presenta resultados en una corrutina cancelable, con una tarjeta de dominio como fallback. El guardado sigue pasando por `EnteredContent` al ViewModel.
+`VoiceDictation` delega en `RecognizerIntent` mediante Activity Result y entrega texto al editor; no persiste ni graba audio en la app. `NoteFiles` realiza IO de adjuntos privados. `LinkPreviews` encapsula obtención y caché de metadatos HTML mediante jsoup; Compose solicita y presenta resultados en una corrutina cancelable, con una tarjeta de dominio como fallback. El guardado sigue pasando por `EnteredContent` al ViewModel.
 
-La barra inferior del editor consume la unión de insets de teclado y navegación. El contenido consume una sola vez el padding de Scaffold. Los cambios exclusivos de metadatos no reemplazan el Editable, evitando reiniciar composición IME o selección.
+La barra inferior del editor consume la unión de insets de teclado y navegación. El contenido consume una sola vez el padding de Scaffold. Un campo solo se redibuja cuando su bloque difiere, evitando reiniciar composición IME o selección.
 
 La selección visual se conserva con `rememberSaveable`; `NoteDeletion` expone ocupado/error/revisión desde el ViewModel. El DAO borra en una transacción y el repositorio cancela los avisos por ID. La revisión solo avanza tras éxito, cerrando la confirmación y vaciando la selección. `visibleNotes` comparte el filtro entre tarjetas y Seleccionar visibles.
 
@@ -209,7 +206,7 @@ El efecto de pulsación de `DesignNoteCard` se dibuja dentro de Surface, que rec
 
 ## Simplificación de editor y archivo
 
-La fila inferior incorpora Dictar, Lista, Imagen y Recordar; con IME abierto usa iconos compactos y con fuente grande permite dos filas. El menú de formato mantiene estilos, viñetas, números y espaciado, sin insertar casillas. El editor ya no conserva un modo de concentración ni expone acciones de archivo.
+El editor no conserva un modo de concentración ni expone acciones de archivo.
 
 `NoteDocument.archived` permanece únicamente por compatibilidad de serialización e historial. Las colecciones no lo utilizan para ocultar notas y no se reescriben documentos al retirar la función. `visibleNotes` sigue siendo la proyección compartida entre tarjetas y selección múltiple.
 
@@ -220,3 +217,7 @@ La fila inferior incorpora Dictar, Lista, Imagen y Recordar; con IME abierto usa
 Cada instancia inmutable de `Note` decodifica su `document` y obtiene su `searchableText` de forma perezosa. Una copia editada crea sus propias cachés; no se guardan en Room ni forman parte de igualdad o serialización. La búsqueda conserva compatibilidad con documentos Markdown y nombres de adjuntos. Los formateadores de fecha se reutilizan por hilo y se renuevan al cambiar idioma o zona horaria.
 
 El borrado individual y múltiple comparten `deleteNotes`, con transacción del DAO y retirada de metadatos de alarmas en un solo commit por lote, en IO. Los iconos vectoriales generados solo contienen los símbolos utilizados. Los campos antiguos de archivo, Markdown, alineación y color se mantienen para leer instalaciones anteriores.
+
+## Módulo de IA
+
+`ai/` es una tercera zona dentro del mismo módulo Gradle: dominio independiente del proveedor, el adaptador de Gemini, herramientas con permisos y servicios. Lee mediante `NoteRepository` y solo `ActionExecutor` escribe, tras la confirmación. La UI depende de servicios y modelos de dominio, nunca del protocolo del proveedor. Detalle y diagrama de paquetes en [Asistente de IA](ia.md).

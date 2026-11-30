@@ -17,10 +17,19 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.example.cleannotes.ai.services.AIScreen
+import com.example.cleannotes.ai.services.AIScreenContext
 import com.example.cleannotes.model.ThemeMode
+import com.example.cleannotes.presentation.notebook.NotesTab
 import com.example.cleannotes.presentation.notebook.NotebookScreen
 import com.example.cleannotes.presentation.notebook.NotesViewModel
+import com.example.cleannotes.presentation.ui.ai.AIAssistantHost
+import com.example.cleannotes.presentation.ui.ai.AISettingsCallbacks
+import com.example.cleannotes.presentation.ui.ai.AISettingsScreen
+import com.example.cleannotes.presentation.ui.ai.AISettingsViewModel
 import com.example.cleannotes.presentation.ui.edit_note.EditNoteScreen
+import com.example.cleannotes.presentation.ui.edit_note.EditorAIViewModel
+import com.example.cleannotes.presentation.ui.edit_note.EditorActions
 import com.example.cleannotes.presentation.ui.edit_note.viewmodel.EditNoteViewModel
 import com.example.cleannotes.presentation.ui.motion.AppMotion
 import com.example.cleannotes.presentation.ui.settings.SettingsScreen
@@ -68,6 +77,13 @@ fun NotesApp(
 					if (backStack.lastOrNull() != destination) backStack.add(destination)
 				}
 				val goBack: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
+				// References can lead back to a note that is already open further down.
+				val openNote: (Int) -> Unit = { id ->
+					val existing =
+						backStack.indexOfLast { it is Destination.Editor && it.noteId == id }
+					if (existing < 0) open(Destination.Editor(noteId = id))
+					else while (backStack.size > existing + 1) backStack.removeLastOrNull()
+				}
 				NavDisplay(
 					backStack = backStack,
 					transitionSpec = { AppMotion.navigation(direction = direction) },
@@ -88,6 +104,12 @@ fun NotesApp(
 							entry<Destination.Notebook> {
 								val viewModel = hiltViewModel<NotesViewModel>()
 								val state by viewModel.uiState.collectAsStateWithLifecycle()
+								val screen = AIScreenContext(state.selectedTab.assistantScreen())
+								AIAssistantHost(
+									screen,
+									onOpenNote = { open(Destination.Editor(noteId = it)) },
+									onOpenSettings = { open(Destination.AISettings) },
+								) { openAssistant ->
 								NotebookScreen(
 									state,
 									viewModel::onTabSelected,
@@ -126,7 +148,9 @@ fun NotesApp(
 									onQuickCreate = {
 										open(Destination.Editor(quickCapture = true))
 									},
+									onAssistant = openAssistant,
 								)
+								}
 							}
 							entry<Destination.Settings> {
 								SettingsScreen(
@@ -134,6 +158,30 @@ fun NotesApp(
 									settingsViewModel::setThemeMode,
 									goBack,
 									settingsViewModel::retry,
+									onOpenAI = { open(Destination.AISettings) },
+								)
+							}
+							entry<Destination.AISettings> {
+								val viewModel = hiltViewModel<AISettingsViewModel>()
+								val state by viewModel.state.collectAsStateWithLifecycle()
+								LaunchedEffect(viewModel) { viewModel.refreshHistory() }
+								AISettingsScreen(
+									state,
+									AISettingsCallbacks(
+										onBack = goBack,
+										onEnabled = viewModel::setEnabled,
+										onModel = viewModel::setModel,
+										onKeyInput = viewModel::onKeyInput,
+										onSaveKey = viewModel::saveKey,
+										onDeleteKey = viewModel::deleteKey,
+										onTest = viewModel::testConnection,
+										onNotes = viewModel::setAllowNotes,
+										onTasks = viewModel::setAllowTasks,
+										onSaveHistory = viewModel::setSaveHistory,
+										onClearHistory = viewModel::clearHistory,
+										onSaveLimits = viewModel::saveLimits,
+										onSaveInstructions = viewModel::saveInstructions,
+									),
 								)
 							}
 							entry<Destination.Editor> { destination ->
@@ -147,8 +195,14 @@ fun NotesApp(
 								LaunchedEffect(viewModel, destination.folderId) {
 									viewModel.setInitialFolder(destination.folderId)
 								}
+								// Runs again when the editor returns to the front.
+								LaunchedEffect(viewModel) { viewModel.refreshFromStorage() }
 								LaunchedEffect(state.exitRequested) {
-									if (state.exitRequested) goBack()
+									// This editor, which may not be the screen on top.
+									if (state.exitRequested) {
+										val index = backStack.lastIndexOf(destination)
+										if (index > 0) backStack.removeAt(index)
+									}
 								}
 								if (state.isReminder)
 									com.example.cleannotes.presentation.ui.edit_note
@@ -159,15 +213,45 @@ fun NotesApp(
 											goBack,
 											active = backStack.lastOrNull() == destination,
 										)
-								else
-									EditNoteScreen(
-										state,
-										viewModel::onEvent,
-										viewModel::saveAndClose,
-										goBack,
-										destination.quickCapture,
-										active = backStack.lastOrNull() == destination,
-									)
+								else {
+									val editorContext by
+										viewModel.context.collectAsStateWithLifecycle()
+									AIAssistantHost(
+										AIScreenContext(AIScreen.EDITOR, destination.noteId),
+										onOpenNote = openNote,
+										onOpenSettings = { open(Destination.AISettings) },
+										prepare = viewModel::saveForAssistant,
+										onNotesChanged = viewModel::reloadAfterExternalChange,
+									) { openAssistant ->
+										EditNoteScreen(
+											state,
+											viewModel::onEvent,
+											viewModel::saveAndClose,
+											goBack,
+											destination.quickCapture,
+											active = backStack.lastOrNull() == destination,
+											onAssistant = openAssistant,
+											editorContext = editorContext,
+											actions =
+												EditorActions(
+													openNote = openNote,
+													moveToFolder = viewModel::moveToFolder,
+													delete = viewModel::delete,
+													flush = viewModel::flush,
+													discard = viewModel::discard,
+													errorShown = viewModel::clearActionError,
+													openAISettings = {
+														open(Destination.AISettings)
+													},
+												),
+											ai =
+												openAssistant?.let {
+													hiltViewModel<EditorAIViewModel>()
+												},
+											history = viewModel.history,
+										)
+									}
+								}
 							}
 						},
 				)
@@ -175,3 +259,11 @@ fun NotesApp(
 		}
 	}
 }
+
+private fun NotesTab.assistantScreen() =
+	when (this) {
+		NotesTab.HOME -> AIScreen.HOME
+		NotesTab.NOTES -> AIScreen.NOTES
+		NotesTab.REMINDERS -> AIScreen.REMINDERS
+		NotesTab.SEARCH -> AIScreen.SEARCH
+	}

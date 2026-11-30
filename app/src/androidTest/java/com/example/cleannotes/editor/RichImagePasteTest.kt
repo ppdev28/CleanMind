@@ -9,7 +9,11 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.cleannotes.MainActivity
 import com.example.cleannotes.data.attachments.NoteImages
-import com.example.cleannotes.presentation.ui.edit_note.richtext.RichNoteEditor
+import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.presentation.ui.edit_note.EditorMedia
+import com.example.cleannotes.presentation.ui.edit_note.blocks.BlockEditText
+import com.example.cleannotes.presentation.ui.edit_note.blocks.BlockEditorController
+import com.example.cleannotes.presentation.ui.edit_note.blocks.EditorViewListener
 import java.util.UUID
 import org.junit.Assert.*
 import org.junit.Test
@@ -44,7 +48,13 @@ class RichImagePasteTest {
 						ClipData.newUri(activity.contentResolver, "QA image", uri)
 					)
 					var pasted: Uri? = null
-					val editor = RichNoteEditor(activity).apply { onPasteImage = { pasted = it } }
+					val controller = BlockEditorController(NoteDocument())
+					val media = EditorMedia().apply { importImage = { pasted = it } }
+					val editor =
+						BlockEditText(activity).apply {
+							listener =
+								EditorViewListener(controller, media, activity, {}, { _, _ -> })
+						}
 					assertTrue(editor.onTextContextMenuItem(android.R.id.paste))
 					assertEquals(uri, pasted)
 				} finally {

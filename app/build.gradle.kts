@@ -48,6 +48,8 @@ android {
 
 dependencies {
 	implementation(libs.jsoup)
+	implementation(libs.okhttp)
+	testImplementation(libs.okhttp.mockwebserver)
 	implementation(libs.commonmark)
 	implementation(libs.commonmark.tables)
 	implementation(libs.commonmark.strike)

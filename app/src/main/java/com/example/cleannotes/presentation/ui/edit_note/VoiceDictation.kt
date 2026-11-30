@@ -7,7 +7,6 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
-import com.example.cleannotes.presentation.ui.edit_note.richtext.RichEditorController
 import java.util.Locale
 
 object VoiceDictation {
@@ -24,20 +23,19 @@ object VoiceDictation {
 }
 
 @Composable
-fun rememberVoiceDictation(controller: RichEditorController): () -> Unit {
+fun rememberVoiceDictation(onText: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
+	val text by rememberUpdatedState(onText)
 	val launcher =
 		rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-			VoiceDictation.result(result.resultCode, result.data)
-				?.let { controller.editor?.insertDictation(it) }
+			VoiceDictation.result(result.resultCode, result.data)?.let { text(it) }
 		}
 	return {
 		try {
 			launcher.launch(VoiceDictation.intent())
 		} catch (_: ActivityNotFoundException) {
-			controller.error = "Instala o activa un servicio de reconocimiento de voz en Android."
+			onError("Instala o activa un servicio de reconocimiento de voz en Android.")
 		} catch (_: SecurityException) {
-			controller.error =
-				"El servicio de dictado no está disponible. Revisa sus permisos en Android."
+			onError("El servicio de dictado no está disponible. Revisa sus permisos en Android.")
 		}
 	}
 }

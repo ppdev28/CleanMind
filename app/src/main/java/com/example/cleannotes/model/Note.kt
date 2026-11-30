@@ -16,3 +16,12 @@ data class Note(
 
 /** Older notes use their last known timestamp until their first update pins that reference. */
 fun Note.creationTimestamp(): Long = document.createdAt ?: timestamp
+
+/** Reminders and notes with a notification are what the app lists as tasks. */
+val Note.isTask: Boolean get() = isReminder || document.reminder != null
+
+val Note.isPendingTask: Boolean get() = isTask && !document.reminderCompleted
+
+/** The one search rule of the app, shared by the search screen and the assistant. */
+fun Note.matches(term: String): Boolean =
+	term.isBlank() || title.contains(term, true) || searchableText.contains(term, true)

@@ -2,33 +2,40 @@ package com.example.cleannotes.presentation.ui.edit_note
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.cleannotes.model.CheckItem
-import com.example.cleannotes.model.NoteDocument
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.example.cleannotes.data.links.LinkPreviews
+import com.example.cleannotes.model.blocks.*
+import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.components.ContentSheet
 import com.example.cleannotes.presentation.ui.design.*
-import com.example.cleannotes.presentation.ui.edit_note.richtext.*
+import com.example.cleannotes.presentation.ui.edit_note.blocks.*
 import kotlinx.coroutines.launch
+
+/** What the editor asks of the rest of the app. */
+class EditorActions(
+	val openNote: (Int) -> Unit = {},
+	val moveToFolder: (Int?) -> Unit = {},
+	val delete: () -> Unit = {},
+	/** Store pending changes now: the editor may not be seen again. */
+	val flush: () -> Unit = {},
+	val discard: () -> Unit = {},
+	val errorShown: () -> Unit = {},
+	val openAISettings: () -> Unit = {},
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,98 +46,226 @@ fun EditNoteScreen(
 	onBack: () -> Unit,
 	quickCapture: Boolean = false,
 	active: Boolean = true,
+	onAssistant: (() -> Unit)? = null,
+	editorContext: EditorContext = EditorContext(),
+	actions: EditorActions = EditorActions(),
+	/** Null while the AI is disabled, so the editor shows no trace of it. */
+	ai: EditorAssistant? = null,
+	history: EditorHistoryStore = remember { EditorHistoryStore() },
 ) {
-	val document = remember(state.content) {
-		com.example.cleannotes.text.RichDocumentCompatibility.editable(NoteDocument.decode(state.content))
-	}
-	val latestDocument by rememberUpdatedState(document)
-	val change: (NoteDocument) -> Unit = { onEvent(EditNoteEvent.EnteredContent(it.encode())) }
-	val controller =
-		rememberRichEditorController(document) { onEvent(EditNoteEvent.EnteredContent(it)) }
-	val dictate = rememberVoiceDictation(controller)
-	val attachFiles =
-		rememberFileAttachments(document, controller) { onEvent(EditNoteEvent.EnteredContent(it)) }
-	val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+	val event by rememberUpdatedState(onEvent)
+	val callbacks by rememberUpdatedState(actions)
+	val others by rememberUpdatedState(editorContext)
 	val enabled = !state.isLoading && !state.loadFailed && !state.isClosing
-	var reminder by rememberSaveable { mutableStateOf(state.isReminder && state.content.isEmpty()) }
-	var imageMenu by rememberSaveable { mutableStateOf(false) }
-	var share by rememberSaveable { mutableStateOf(false) }
-	var discard by remember { mutableStateOf(false) }
-	val snackbar = remember { SnackbarHostState() }
-	val scope = rememberCoroutineScope()
-	val context = androidx.compose.ui.platform.LocalContext.current
-	val notifications =
-		androidx.activity.compose.rememberLauncherForActivityResult(
-			androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-		) { allowed ->
-			if (!allowed)
-				scope.launch {
-					snackbar.showSnackbar(
-						"Activa las notificaciones en Ajustes para recibir el aviso."
-					)
-				}
-		}
-	val close: () -> Unit = {
-		if (state.loadFailed) onBack()
-		else if (state.saveStatus == SaveStatus.ERROR && state.hasChanges) discard = true
-		else onSaveAndClose()
-	}
-	BackHandler(enabled = active) { close() }
-	val status =
-		when {
-			state.loadFailed -> "No se pudo abrir"
-			state.saveStatus == SaveStatus.ERROR -> "No se pudo guardar"
-			state.saveStatus == SaveStatus.SAVING -> "Guardando…"
-			state.saveStatus == SaveStatus.SAVED -> "Guardado"
-			else -> "Borrador"
-		}
-	LaunchedEffect(controller.error) {
-		controller.error?.let {
-			snackbar.showSnackbar(it)
-			controller.error = null
-		}
-	}
-	LaunchedEffect(quickCapture, controller.editor) {
-		if (quickCapture)
-			controller.editor?.let { view ->
-				view.requestFocus()
-				view.post {
-					(view.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
-							as android.view.inputmethod.InputMethodManager)
-						.showSoftInput(
-							view,
-							android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT,
-						)
-				}
+	// A new controller only when the body is replaced from storage: edits never rebuild it.
+	val controller =
+		remember(state.revision) {
+			BlockEditorController(state.body.document, history.forRevision(state.revision)).also {
+				it.onChange = { document -> event(EditNoteEvent.EnteredDocument(document)) }
 			}
+		}
+	SideEffect { controller.updateContext(editorContext) }
+	val context = LocalContext.current
+	val focusManager = LocalFocusManager.current
+	val keyboard = LocalSoftwareKeyboardController.current
+	val uriHandler = LocalUriHandler.current
+	val scope = rememberCoroutineScope()
+	val snackbar = remember { SnackbarHostState() }
+	val list = rememberLazyListState()
+	fun blur() {
+		keyboard?.hide()
+		focusManager.clearFocus()
 	}
-	var removalJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-	fun removeItem(item: CheckItem, index: Int) {
-		change(latestDocument.copy(checklist = latestDocument.checklist.filterNot { it.id == item.id }))
-		removalJob?.cancel()
-		removalJob = scope.launch {
-			if (snackbar.showSnackbar(
-					"Casilla eliminada",
-					"Deshacer"
-				) == SnackbarResult.ActionPerformed
-			) {
-				val current = latestDocument
-				if (current.checklist.none { it.id == item.id }) {
-					val items =
-						current.checklist.toMutableList().apply { add(index.coerceAtMost(size), item) }
-					change(current.copy(checklist = items))
+	fun message(text: String) {
+		scope.launch {
+			snackbar.currentSnackbarData?.dismiss()
+			snackbar.showSnackbar(text)
+		}
+	}
+	var imageAnchor by rememberSaveable { mutableStateOf<String?>(null) }
+	val media =
+		rememberEditorMedia { file ->
+			controller.insert(imageBlock(file), imageAnchor ?: controller.anchorId)
+			imageAnchor = null
+		}
+	val attach = rememberFileAttachments(media) { added ->
+		controller.update { it.copy(files = it.files + added) }
+	}
+	val dictate = rememberVoiceDictation(controller::insertText) { media.error = it }
+
+	var reminder by rememberSaveable { mutableStateOf(false) }
+	var share by rememberSaveable { mutableStateOf(false) }
+	var addMenu by rememberSaveable { mutableStateOf(false) }
+	var convertMenu by rememberSaveable { mutableStateOf(false) }
+	var blockMenu by rememberSaveable { mutableStateOf(false) }
+	var formatMenu by rememberSaveable { mutableStateOf(false) }
+	var imageMenu by rememberSaveable { mutableStateOf(false) }
+	var notePicker by rememberSaveable { mutableStateOf(false) }
+	var linkDialog by rememberSaveable { mutableStateOf(false) }
+	var folderMenu by rememberSaveable { mutableStateOf(false) }
+	var confirmDelete by rememberSaveable { mutableStateOf(false) }
+	var discard by remember { mutableStateOf(false) }
+	/** What the assistant may receive, captured before its sheet takes the focus. */
+	var aiTargets by remember(controller) { mutableStateOf<Map<AIScope, AITarget>?>(null) }
+	val openAI: (() -> Unit)? =
+		if (ai == null) null
+		else
+			({
+				aiTargets = controller.aiTargets()
+				keyboard?.hide()
+			})
+
+	fun openLink(url: String) {
+		try {
+			require(isOpenableUrl(url))
+			uriHandler.openUri(url)
+		} catch (_: Exception) {
+			message("No hay una aplicación disponible para abrir el enlace.")
+		}
+	}
+	fun follow(noteId: Int, createdAt: Long) {
+		val target = others.target(noteId, createdAt)
+		if (target == null) {
+			if (others.loaded) message("La nota referenciada ya no existe.")
+		} else {
+			blur()
+			callbacks.flush()
+			callbacks.openNote(target.id)
+		}
+	}
+	/** Removes the chosen blocks and offers to bring them back. */
+	fun delete() {
+		controller.delete()
+		scope.launch {
+			snackbar.currentSnackbarData?.dismiss()
+			if (
+				snackbar.showSnackbar("Bloque eliminado", "Deshacer", duration = SnackbarDuration.Short) ==
+					SnackbarResult.ActionPerformed
+			)
+				controller.undo()
+		}
+	}
+	fun copy() {
+		ClipboardBlocks.write(context, controller.selectedBlocks())
+		message("Bloques copiados")
+	}
+	val listener =
+		remember(controller, media) {
+			EditorViewListener(controller, media, context, { imageAnchor = it }, ::follow)
+		}
+	val blockActions =
+		remember(controller) {
+			object : BlockActions {
+				override fun openReference(noteId: Int, createdAt: Long) = follow(noteId, createdAt)
+
+				override fun showBlockMenu(id: String) {
+					if (controller.selecting) controller.toggleSelected(id)
+					else {
+						if (controller.activeId != id || !controller.focused)
+							controller.highlight(id)
+						keyboard?.hide()
+						blockMenu = true
+					}
 				}
+
+				override fun showError(message: String) = message(text = message)
+			}
+		}
+	SideEffect {
+		controller.onBlur = ::blur
+		controller.onRequest = { request ->
+			keyboard?.hide()
+			when (request) {
+				BlockRequest.IMAGE -> {
+					imageAnchor = controller.anchorId
+					imageMenu = true
+				}
+				BlockRequest.LINK -> linkDialog = true
+				BlockRequest.NOTE -> notePicker = true
 			}
 		}
 	}
 
-	fun addItem() {
-		change(
-			latestDocument.copy(
-				checklist = latestDocument.checklist + CheckItem(java.util.UUID.randomUUID().toString())
-			)
-		)
+	val close: () -> Unit = {
+		when {
+			state.loadFailed -> onBack()
+			state.saveStatus == SaveStatus.ERROR && state.hasChanges -> discard = true
+			else -> {
+				blur()
+				onSaveAndClose()
+			}
+		}
 	}
+	BackHandler(enabled = active) {
+		when {
+			controller.trigger != null -> controller.closeMenu()
+			controller.selecting -> controller.endSelection()
+			else -> close()
+		}
+	}
+	LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { callbacks.flush() }
+	// Writing can start at once: a new note opens with the cursor in its first line.
+	LaunchedEffect(controller) {
+		val fresh =
+			state.revision == 0 && state.title.isBlank() && state.body.document.isEmpty
+		if (!state.isLoading && !state.loadFailed && (fresh || quickCapture)) {
+			withFrameNanos {}
+			controller.blocks
+				.lastOrNull { it.type.textual }
+				?.let { controller.focus(Caret(it.id, it.text.length)) }
+		}
+	}
+	LaunchedEffect(media.error) {
+		media.error?.let {
+			media.error = null
+			message(it)
+		}
+	}
+	LaunchedEffect(state.actionError) {
+		state.actionError?.let {
+			message(it)
+			callbacks.errorShown()
+		}
+	}
+	val notifications =
+		androidx.activity.compose.rememberLauncherForActivityResult(
+			androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+		) { allowed ->
+			if (!allowed) message("Activa las notificaciones en Ajustes para recibir el aviso.")
+		}
+
+	// In landscape the keyboard leaves room for little more than the line being written, so the
+	// top bar steps aside until the keyboard closes.
+	val cramped =
+		LocalConfiguration.current.screenHeightDp < 480 &&
+			WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+	val document = controller.document
+	val noteActions =
+		buildList {
+			add(
+				NoteAction(
+					if (document.pinned) "Desfijar nota" else "Fijar nota",
+					MindIcons.PushPin,
+				) {
+					controller.update { it.copy(pinned = !it.pinned) }
+				}
+			)
+			add(NoteAction("Compartir o exportar", MindIcons.Share) { blur(); share = true })
+			add(NoteAction("Recordatorio", MindIcons.Notifications) { blur(); reminder = true })
+			add(NoteAction("Mover a carpeta", MindIcons.FolderOpen) { blur(); folderMenu = true })
+			add(NoteAction("Adjuntar archivo", MindIcons.AttachFile) { attach() })
+			add(NoteAction("Seleccionar bloques", MindIcons.SelectAll) { controller.startSelection() })
+			add(NoteAction("Formato y espaciado", MindIcons.Tune) { blur(); formatMenu = true })
+			onAssistant?.let { add(NoteAction("Asistente", AIIcons.Spark, onClick = it)) }
+			add(
+				NoteAction("Eliminar nota", MindIcons.Delete, destructive = true) {
+					blur()
+					confirmDelete = true
+				}
+			)
+		}
+
 	if (discard)
 		AlertDialog(
 			onDismissRequest = { discard = false },
@@ -140,6 +275,7 @@ fun EditNoteScreen(
 				TextButton(
 					onClick = {
 						discard = false
+						actions.discard()
 						onBack()
 					}
 				) {
@@ -150,366 +286,283 @@ fun EditNoteScreen(
 				TextButton(onClick = { discard = false }) { Text("Seguir editando") }
 			},
 		)
+	if (confirmDelete)
+		AlertDialog(
+			onDismissRequest = { confirmDelete = false },
+			title = { Text("¿Eliminar esta nota?") },
+			text = { Text("Se borrará la nota y su aviso. No se puede deshacer.") },
+			confirmButton = {
+				TextButton(
+					onClick = {
+						confirmDelete = false
+						actions.delete()
+					}
+				) {
+					Text("Eliminar", color = MaterialTheme.colorScheme.error)
+				}
+			},
+			dismissButton = {
+				TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") }
+			},
+		)
 	if (share) ExportMenu(state.title, document) { share = false }
 	if (reminder)
 		ReminderSheet(
 			state.title,
 			document,
-			onConfirm = {
-				change(it)
+			onConfirm = { draft ->
+				controller.update {
+					it.copy(reminder = draft.reminder, reminderCompleted = draft.reminderCompleted)
+				}
 				reminder = false
 				if (
-					it.reminder != null &&
-					android.os.Build.VERSION.SDK_INT >= 33 &&
-					context.checkSelfPermission(
-						android.Manifest.permission.POST_NOTIFICATIONS
-					) != android.content.pm.PackageManager.PERMISSION_GRANTED
+					draft.reminder != null &&
+						android.os.Build.VERSION.SDK_INT >= 33 &&
+						context.checkSelfPermission(
+							android.Manifest.permission.POST_NOTIFICATIONS
+						) != android.content.pm.PackageManager.PERMISSION_GRANTED
 				)
 					notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
 			},
 			onDismiss = { reminder = false },
 		)
+	if (addMenu)
+		BlockGridSheet(
+			"Añadir bloque",
+			onChoose = {
+				addMenu = false
+				imageAnchor = controller.anchorId
+				controller.add(it)
+			},
+			onDismiss = { addMenu = false },
+		)
+	if (convertMenu)
+		BlockGridSheet(
+			"Convertir en",
+			SlashCommands.all.filter { it.type.textual || it.type == BlockType.DIVIDER },
+			onChoose = {
+				convertMenu = false
+				controller.convert(it)
+			},
+			onDismiss = { convertMenu = false },
+		)
+	if (blockMenu)
+		BlockActionsSheet(
+			controller,
+			onConvert = { convertMenu = true },
+			onCopy = ::copy,
+			onDelete = ::delete,
+			onOpenLink = ::openLink,
+			onOpenNote = ::follow,
+			onAssistant = openAI,
+			onDismiss = { blockMenu = false },
+		)
+	if (formatMenu) FormatSheet(controller, enabled) { formatMenu = false }
 	if (imageMenu)
-		AppBottomSheet(
-			onDismissRequest = { imageMenu = false },
-		) {
-			Column(
-				Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp),
-				verticalArrangement = Arrangement.spacedBy(12.dp),
-			) {
-				Text("Imágenes y archivos", style = MaterialTheme.typography.titleLarge)
-				DesignRow("Adjuntar archivo", MindIcons.AttachFile) { imageMenu = false; attachFiles() }
-				DesignRow("Elegir imagen", MindIcons.Image) {
-					imageMenu = false
-					controller.chooseImage()
-				}
-				TextButton(
-					onClick = {
-						imageMenu = false
-						controller.takePhoto()
-					}
-				) {
-					Text("Hacer foto")
-				}
-				TextButton(
-					onClick = {
-						imageMenu = false
-						if (controller.editor?.pasteImage() != true)
-							controller.error = "Copia una imagen para pegarla aquí."
-					}
-				) {
-					Text("Pegar imagen")
-				}
-			}
-		}
+		ImageSheet(
+			media,
+			onAttach = attach,
+			onPaste = {
+				if (!media.pasteImages(context)) media.error = "Copia una imagen para pegarla aquí."
+			},
+			onDismiss = { imageMenu = false },
+		)
+	if (notePicker)
+		NotePickerSheet(
+			controller,
+			onPick = {
+				notePicker = false
+				controller.reference(it)
+			},
+			onDismiss = { notePicker = false },
+		)
+	if (linkDialog) {
+		// Either a link block chosen from its menu, or the link in the text being written.
+		val card = controller.chosenLink
+		val content = card?.content as? BlockContent.Link
+		val link = controller.activeLink.takeIf { card == null }
+		LinkSheet(
+			url = content?.url ?: link?.url.orEmpty(),
+			label =
+				content?.title
+					?: link?.let { controller.activeBlock?.text?.substring(it.start, it.end) }
+					?: controller.selectedText,
+			existing = card != null || link != null,
+			onSave = { url, label ->
+				linkDialog = false
+				controller.link(url, label)
+			},
+			onOpen = ::openLink,
+			onRemove = {
+				linkDialog = false
+				if (card != null) controller.delete(card.id) else controller.removeLink()
+			},
+			onDismiss = { linkDialog = false },
+		)
+	}
+	if (folderMenu)
+		FolderSheet(editorContext, actions.moveToFolder) { folderMenu = false }
+	aiTargets?.let { targets ->
+		if (ai != null)
+			EditorAISheet(
+				ai,
+				targets,
+				editorContext.noteId,
+				onApply = { target, lines, mode ->
+					if (!controller.applyDraft(target, lines, mode))
+						message("El contenido ha cambiado. Vuelve a pedir la propuesta.")
+				},
+				onTitle = { event(EditNoteEvent.EnteredTitle(it)) },
+				onTags = { added ->
+					controller.update { it.copy(tags = addTag(it.tags, added.joinToString(","))) }
+				},
+				onSettings = actions.openAISettings,
+				onDismiss = { aiTargets = null },
+			)
+	}
+
 	Scaffold(
 		containerColor = androidx.compose.ui.graphics.Color.Transparent,
-		contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+		contentWindowInsets =
+			WindowInsets.safeDrawing.only(
+				WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+			),
 		snackbarHost = { DesignSnackbarHost(snackbar) },
 		topBar = {
-			Row(
-				Modifier.fillMaxWidth()
-					.background(MaterialTheme.colorScheme.background)
-					.statusBarsPadding()
-					.padding(horizontal = 16.dp)
-					.padding(top = 8.dp),
-				verticalAlignment = Alignment.CenterVertically,
-			) {
-				DesignIconButton(
-					MindIcons.ArrowBack,
-					"Volver",
-				) {
-					close()
-				}
-				Text(
-					status,
-					Modifier.weight(1f).padding(start = 8.dp),
-					style = MaterialTheme.typography.bodyMedium,
-					color =
-						if (state.saveStatus == SaveStatus.ERROR) MaterialTheme.colorScheme.error
-						else MaterialTheme.colorScheme.onSurfaceVariant,
-				)
-				DesignIconButton(MindIcons.Share, "Compartir nota", enabled) { share = true }
-				IconToggleButton(
-					checked = document.pinned,
-					enabled = enabled,
-					onCheckedChange = { change(document.copy(pinned = it)) },
-					modifier = Modifier.size(48.dp),
-				) {
-					Icon(
-						MindIcons.PushPin,
-						if (document.pinned) "Desfijar nota" else "Fijar nota",
-						tint =
-							if (document.pinned) MaterialTheme.colorScheme.primary
-							else MaterialTheme.colorScheme.onSurfaceVariant,
-					)
-				}
-			}
+			if (cramped) Spacer(Modifier.statusBarsPadding())
+			else EditorTopBar(state, noteActions, enabled, close, onSaveAndClose)
 		},
 		bottomBar = {
-
-			Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-				Column(Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) {
-					FlowRow(
-						Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-						horizontalArrangement = Arrangement.spacedBy(8.dp),
-						verticalArrangement = Arrangement.spacedBy(8.dp),
-						maxItemsInEachRow = if (!keyboardVisible && LocalDensity.current.fontScale > 1.15f) 2 else 4,
-					) {
-						CaptureTool(
-							"Dictar",
-							MindIcons.Mic,
-							enabled,
-							Modifier.weight(1f),
-							compact = keyboardVisible,
-							onClick = dictate
-						)
-						CaptureTool(
-							"Lista",
-							MindIcons.List,
-							enabled,
-							Modifier.weight(1f),
-							compact = keyboardVisible,
-							onClick = ::addItem,
-						)
-						CaptureTool(
-							"Imagen",
-							MindIcons.Image,
-							enabled && !controller.importing,
-							Modifier.weight(1f),
-							compact = keyboardVisible,
-						) {
-							imageMenu = true
-						}
-						CaptureTool(
-							"Recordar",
-							MindIcons.Notifications,
-							enabled,
-							Modifier.weight(1f),
-							compact = keyboardVisible,
-						) {
-							reminder = true
-						}
-					}
-
-					Row(
-						Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-						verticalAlignment = Alignment.CenterVertically,
-					) {
-						RichFormatBar(document, controller, enabled, Modifier.weight(1f))
-
-					}
-				}
-			}
-
+			BlockToolbar(
+				controller,
+				enabled,
+				media.importing,
+				ToolbarActions(
+					add = {
+						keyboard?.hide()
+						addMenu = true
+					},
+					format = {
+						keyboard?.hide()
+						formatMenu = true
+					},
+					reference = {
+						keyboard?.hide()
+						notePicker = true
+					},
+					image = {
+						keyboard?.hide()
+						imageAnchor = controller.anchorId
+						imageMenu = true
+					},
+					dictate = dictate,
+					blockMenu = {
+						keyboard?.hide()
+						blockMenu = true
+					},
+					convert = { convertMenu = true },
+					delete = ::delete,
+					copy = ::copy,
+					hideKeyboard = ::blur,
+					assistant = openAI,
+				),
+			)
 		},
 	) { padding ->
 		ContentSheet(padding) {
 			if (state.isLoading)
-				Box(
-					Modifier.fillMaxSize(),
-					contentAlignment = Alignment.Center,
-				) {
+				Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 					CircularProgressIndicator()
 				}
-			else
+			else if (state.loadFailed)
 				Column(
-					Modifier.fillMaxSize()
-						.verticalScroll(rememberScrollState())
-						.padding(horizontal = 24.dp)
-						.padding(top = 16.dp, bottom = 24.dp),
-					verticalArrangement = Arrangement.spacedBy(16.dp),
+					Modifier.fillMaxSize().padding(32.dp),
+					verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+					horizontalAlignment = Alignment.CenterHorizontally,
 				) {
-
+					Text("No se pudo abrir la nota", style = MaterialTheme.typography.titleMedium)
 					Text(
-						"Título opcional",
-						style = MaterialTheme.typography.bodySmall,
+						"Su contenido no se ha modificado.",
+						style = MaterialTheme.typography.bodyMedium,
 						color = MaterialTheme.colorScheme.onSurfaceVariant,
 					)
-					BasicTextField(
-						state.title,
-						{ onEvent(EditNoteEvent.EnteredTitle(it)) },
-						enabled = enabled,
-						modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Título" },
-						textStyle =
-							MaterialTheme.typography.headlineLarge.copy(
-								color = MaterialTheme.colorScheme.onSurface,
-								fontSize = 28.sp,
-								lineHeight = 36.sp,
-							),
-						cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-						decorationBox = { field ->
-							Box {
-								if (state.title.isBlank())
-									Text(
-										"Sin título",
-										style = MaterialTheme.typography.headlineLarge,
-										color = MaterialTheme.colorScheme.onSurfaceVariant,
-									)
-								field()
-							}
-						},
-					)
-					BasicTextField(
-						document.subtitle,
-						{ change(document.copy(subtitle = it)) },
-						enabled = enabled,
-						modifier =
-							Modifier.fillMaxWidth().semantics { contentDescription = "Subtítulo" },
-						textStyle =
-							MaterialTheme.typography.bodyMedium.copy(
-								color = MaterialTheme.colorScheme.onSurfaceVariant
-							),
-						cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-						decorationBox = { field ->
-							Box {
-								if (document.subtitle.isBlank())
-									Text(
-										"Subtítulo (opcional)",
-										style = MaterialTheme.typography.bodyMedium,
-										color = MaterialTheme.colorScheme.onSurfaceVariant,
-									)
-								field()
-							}
-						},
-					)
-					RichEditorContent(
-						document,
-						enabled,
-						controller,
-						{ onEvent(EditNoteEvent.EnteredContent(it)) },
-					)
-					document.checklist.forEachIndexed { index, item ->
-						key(item.id) {
-							Row(
-								Modifier.heightIn(min = 48.dp),
-								verticalAlignment = Alignment.CenterVertically,
-								horizontalArrangement = Arrangement.spacedBy(8.dp),
-							) {
-								Checkbox(
-									item.done,
-									{ checked ->
-										change(
-											document.copy(
-												checklist =
-													document.checklist.map {
-														if (it.id == item.id) it.copy(done = checked)
-														else it
-													}
-											)
-										)
-									},
-									enabled = enabled,
-								)
-								BasicTextField(
-									item.text,
-									{ text ->
-										change(
-											document.copy(
-												checklist =
-													document.checklist.map {
-														if (it.id == item.id) it.copy(text = text)
-														else it
-													}
-											)
-										)
-									},
-									enabled = enabled,
-									modifier =
-										Modifier.weight(1f).semantics {
-											contentDescription = "Elemento de lista"
-										},
-									singleLine = true,
-									keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-									keyboardActions = KeyboardActions(onNext = { addItem() }),
-									textStyle =
-										MaterialTheme.typography.bodyMedium.copy(
-											color = MaterialTheme.colorScheme.onSurface,
-											textDecoration =
-												if (item.done) TextDecoration.LineThrough else null,
-										),
-									decorationBox = { field ->
-										Box {
-											if (item.text.isEmpty())
-												Text(
-													"Elemento de lista",
-													style = MaterialTheme.typography.bodyMedium,
-													color = MaterialTheme.colorScheme.onSurfaceVariant,
-												)
-											field()
-										}
-									},
-								)
-								IconButton(onClick = { removeItem(item, index) }, enabled = enabled) {
-									Icon(MindIcons.Close, "Eliminar casilla ${index + 1}")
+				}
+			else {
+				// Addresses written anywhere in the note, each shown with a preview below it.
+				val addresses =
+					remember(state.title, controller.blocks, document.subtitle) {
+						val source = buildList {
+							add(state.title)
+							add(document.subtitle)
+							controller.blocks.forEach { block ->
+								if (block.type != BlockType.CODE) {
+									add(block.text)
+									block.marks
+										.filter { it.kind == MarkKind.LINK }
+										.forEach { add(it.url) }
 								}
 							}
 						}
+						source.joinToString("\n")
 					}
-					NoteImageStrip(document, enabled) { onEvent(EditNoteEvent.EnteredContent(it)) }
-					NoteFileList(document, enabled, controller) { onEvent(EditNoteEvent.EnteredContent(it)) }
-					NoteLinkPreviews(state.title, document, controller)
-					if (document.images.isNotEmpty())
-						Text(
-							"${document.images.size} ${if (document.images.size == 1) "imagen" else "imágenes"}",
-							style = MaterialTheme.typography.bodySmall,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
+				val attached =
+					remember(addresses, document.files) {
+						document.files.isNotEmpty() || LinkPreviews.urls(addresses).isNotEmpty()
+					}
+				BlockList(
+					controller,
+					listener,
+					blockActions,
+					editorContext,
+					list,
+					enabled,
+					Modifier.fillMaxSize(),
+					endSpace = if (attached) 48.dp else 160.dp,
+					header = {
+						NoteHeader(
+							state.title,
+							document,
+							editorContext,
+							enabled,
+							onTitle = { event(EditNoteEvent.EnteredTitle(it)) },
+							onNext = {
+								controller.blocks
+									.firstOrNull { it.type.textual }
+									?.let { controller.focus(Caret(it.id, 0)) }
+									?: controller.writeAtEnd()
+							},
+							onDocument = controller::update,
+							onFolder = actions.moveToFolder,
+							onReminder = {
+								blur()
+								reminder = true
+							},
 						)
-					if (document.reminder != null && !document.reminderCompleted)
-						DesignRow(
-							"Recordatorio",
-							MindIcons.Notifications,
-							java.text.DateFormat.getDateTimeInstance(
-								java.text.DateFormat.SHORT,
-								java.text.DateFormat.SHORT,
-							)
-								.format(document.reminder.at),
+					},
+					footer = {
+						Column(
+							Modifier.fillMaxWidth().padding(horizontal = BlockGutter),
+							verticalArrangement = Arrangement.spacedBy(12.dp),
 						) {
-							reminder = true
+							NoteFileList(document.files, enabled, { media.error = it }) { removed ->
+								controller.update {
+									it.copy(
+										files = it.files.filterNot { file -> file.name == removed.name }
+									)
+								}
+							}
+							NoteLinkPreviews(addresses) { media.error = it }
+							if (quickCapture)
+								Text(
+									"Puedes organizarlo después.",
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onSurfaceVariant,
+								)
+							if (media.importing) LinearProgressIndicator(Modifier.fillMaxWidth())
 						}
-					if (quickCapture)
-						Text(
-							"Puedes organizarlo después.",
-							style = MaterialTheme.typography.bodySmall,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
-						)
-					if (controller.importing) LinearProgressIndicator(Modifier.fillMaxWidth())
-				}
-		}
-	}
-}
-
-@Composable
-private fun CaptureTool(
-	label: String,
-	icon: androidx.compose.ui.graphics.vector.ImageVector,
-	enabled: Boolean,
-	modifier: Modifier,
-	compact: Boolean,
-	onClick: () -> Unit,
-) {
-	Surface(
-		onClick = onClick,
-		enabled = enabled,
-		modifier = modifier.semantics {
-			contentDescription = if (label == "Dictar") "Dictar por voz" else label
-		},
-		shape = RoundedCornerShape(12.dp),
-		color = MaterialTheme.colorScheme.surfaceContainerHighest,
-	) {
-		Column(
-			Modifier.heightIn(min = if (compact) 48.dp else 68.dp)
-				.padding(horizontal = 4.dp, vertical = 8.dp),
-			horizontalAlignment = Alignment.CenterHorizontally,
-			verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-		) {
-			DesignIcon(icon)
-			if (!compact) Text(
-				label,
-				style = MaterialTheme.typography.labelMedium,
-				maxLines = 1,
-				overflow = TextOverflow.Ellipsis
-			)
+					},
+				)
+			}
 		}
 	}
 }

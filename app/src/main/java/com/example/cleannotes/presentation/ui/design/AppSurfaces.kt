@@ -21,12 +21,13 @@ fun Modifier.appSurface(
 	shape: Shape = RoundedCornerShape(24.dp),
 	prominent: Boolean = false,
 	selected: Boolean = false,
+	containerColor: Color? = null,
 ): Modifier {
 	val colors = MaterialTheme.colorScheme
 	val container = when {
 		selected -> colors.tertiaryContainer
 		prominent -> colors.surfaceContainer
-		else -> colors.surfaceContainerLow
+		else -> containerColor ?: colors.surfaceContainerLow
 	}
 	return background(container, shape).border(
 		1.dp,
