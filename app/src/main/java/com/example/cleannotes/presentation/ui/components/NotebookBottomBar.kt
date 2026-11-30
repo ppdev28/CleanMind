@@ -33,9 +33,9 @@ fun NotebookBottomBar(
 	Surface(
 		modifier = modifier,
 		shape = CircleShape,
-		color = colors.tertiaryContainer,
-		contentColor = colors.onTertiaryContainer,
-		shadowElevation = 6.dp,
+		color = colors.surfaceContainer,
+		contentColor = colors.primary,
+		shadowElevation = 4.dp,
 	) {
 		Row(
 			Modifier.widthIn(max = 268.dp).fillMaxWidth().padding(4.dp).selectableGroup(),
@@ -74,14 +74,14 @@ fun NotebookBottomBar(
 					if (selected) {
 						Box(
 							Modifier.fillMaxWidth().aspectRatio(1f)
-								.background(colors.onTertiaryContainer.copy(alpha = 0.14f), CircleShape),
+								.background(colors.primaryContainer, CircleShape),
 						)
 					}
 					Icon(
 						icon,
 						null,
-						tint =
-							LocalContentColor.current.copy(alpha = if (enabled) 1f else 0.38f),
+						tint = (if (selected) colors.onPrimaryContainer else LocalContentColor.current)
+							.copy(alpha = if (enabled) 1f else 0.38f),
 					)
 				}
 			}

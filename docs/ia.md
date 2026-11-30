@@ -15,7 +15,7 @@ La clave se cifra con AES-256-GCM y una clave de Android Keystore, en `noBackupF
 
 ## Uso
 
-El botón **✦** abre el panel del asistente desde Inicio, Notas, Recordar y Buscar. Está justo encima de **+**. En el editor de notas aparece en **Más opciones → Asistente**.
+El botón **✦** abre el panel del asistente desde Inicio, Notas, Recordar y Buscar. Está justo encima de **Nueva nota**. En el editor de notas aparece en **Más opciones → Asistente**.
 
 | Función | Cómo |
 | --- | --- |
