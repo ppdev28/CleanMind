@@ -35,7 +35,7 @@ fun NotebookBottomBar(
 		shape = CircleShape,
 		color = colors.surfaceContainer,
 		contentColor = colors.primary,
-		shadowElevation = 6.dp,
+		shadowElevation = 4.dp,
 	) {
 		Row(
 			Modifier.widthIn(max = 268.dp).fillMaxWidth().padding(4.dp).selectableGroup(),

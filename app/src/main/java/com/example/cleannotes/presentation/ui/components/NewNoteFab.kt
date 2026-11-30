@@ -35,7 +35,7 @@ fun NewNoteFab(
 		onClick = onClick,
 		size = 64.dp,
 		containerColor = AccentBlue,
-		iconSize = 36.dp,
+		iconSize = 42.dp,
 		iconOffsetX = (-1.5).dp,
 		modifier = modifier.semantics {
 			if (folderName != null) stateDescription = "Notas nuevas en $folderName"
@@ -62,6 +62,7 @@ internal fun NotebookActionFab(
 		color = if (enabled) containerColor else colors.onSurface.copy(alpha = 0.12f),
 		contentColor = if (enabled) Gray0 else colors.onSurface.copy(alpha = 0.38f),
 		shape = CircleShape,
+		shadowElevation = 12.dp,
 		modifier =
 			modifier.size(size).semantics {
 				contentDescription = label

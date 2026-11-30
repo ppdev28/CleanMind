@@ -65,7 +65,7 @@ typealias NoteChange = (Note, (NoteDocument) -> NoteDocument) -> Unit
 
 /** The strip above the navigation row where scrolled content fades away. */
 private val BottomFade = 4.dp
-private val AssistantFabSize = 48.dp
+private val AssistantFabSize = 54.dp
 private val BottomFabSpacing = 8.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -262,7 +262,7 @@ fun NotebookScreen(
 						val fadeStart = if (assistant != null) (AssistantFabSize + BottomFabSpacing).toPx() else 0f
 						drawRect(
 							Brush.verticalGradient(
-								listOf(surface.copy(alpha = 0f), surface.copy(alpha = 0.9f)),
+								listOf(surface.copy(alpha = 0f), surface.copy(alpha = 0.4f)),
 								startY = fadeStart,
 								endY = fadeStart + BottomFade.toPx(),
 							)
