@@ -1,55 +1,71 @@
 package com.example.cleannotes.presentation.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.presentation.ui.theme.AccentBlue
+import com.example.cleannotes.presentation.ui.theme.Gray0
 
 /** Space a list leaves, besides the bottom bar, after its last item. */
 val ListEndSpace = 16.dp
 
-/**
- * Creation action, outlined over whatever is behind it. It sits above the navigation bar, beside
- * the assistant bar when there is one.
- */
+/** Creation action in the notebook's bottom row. */
 @Composable
 fun NewNoteFab(
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
 	folderName: String? = null,
 ) {
-	// A plain surface: the floating button of the theme cannot be lower than 56 dp.
+	NotebookActionFab(
+		icon = MindIcons.Add,
+		label = "Nueva nota",
+		onClick = onClick,
+		size = 64.dp,
+		containerColor = AccentBlue,
+		modifier = modifier.semantics {
+			if (folderName != null) stateDescription = "Notas nuevas en $folderName"
+		},
+	)
+}
+
+@Composable
+internal fun NotebookActionFab(
+	icon: ImageVector,
+	label: String,
+	onClick: () -> Unit,
+	size: Dp,
+	containerColor: Color,
+	modifier: Modifier = Modifier,
+	enabled: Boolean = true,
+) {
+	val colors = MaterialTheme.colorScheme
 	Surface(
 		onClick = onClick,
-		color = Color.Transparent,
-		contentColor = MaterialTheme.colorScheme.primary,
-		shape = RoundedCornerShape(18.dp),
-		border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+		enabled = enabled,
+		color = if (enabled) containerColor else colors.onSurface.copy(alpha = 0.12f),
+		contentColor = if (enabled) Gray0 else colors.onSurface.copy(alpha = 0.38f),
+		shape = CircleShape,
 		modifier =
-			modifier.semantics {
-				contentDescription = "Nueva nota"
+			modifier.size(size).semantics {
+				contentDescription = label
 				role = Role.Button
-				if (folderName != null) stateDescription = "Notas nuevas en $folderName"
 			},
 	) {
-		Row(
-			Modifier.heightIn(min = 48.dp).padding(start = 14.dp, end = 16.dp),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(8.dp),
-		) {
-			Icon(MindIcons.Add, null, Modifier.size(20.dp))
-			Text("Nueva", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+		Box(contentAlignment = Alignment.Center) {
+			Icon(icon, null, Modifier.size(24.dp))
 		}
 	}
 }

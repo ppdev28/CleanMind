@@ -2,7 +2,7 @@ package com.example.cleannotes.presentation.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Neutral surfaces keep blue reserved for actions, focus and selected states.
+// Neutral colors for surfaces and text.
 val Gray0 = Color(0xFFFFFFFF)
 val Gray50 = Color(0xFFFAFAFA)
 val Gray100 = Color(0xFFF5F5F5)
@@ -21,6 +21,8 @@ val Gray950 = Color(0xFF121212)
 
 val AccentBlue = Color(0xFF3E7194)
 val AccentBlueLight = Color(0xFFA1BDD2)
+val AccentBlueLightDimmed = Color(0xFFE8EBEF)
+val AccentViolet = Color(0xFF76529B)
 val BlueContainer = Color(0xFFE7EEF3)
 val BlueContainerDark = Color(0xFF293F50)
 val BlueInk = Color(0xFF24465E)

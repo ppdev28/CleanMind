@@ -75,7 +75,7 @@ fun AISettingsScreen(state: AISettingsUiState, callbacks: AISettingsCallbacks) {
 				Section {
 					Toggle(
 						"Activar la IA",
-						"Añade la barra del asistente. Solo se envían datos cuando pides algo.",
+						"Muestra el botón del asistente. Solo se envían datos cuando pides algo.",
 						settings.enabled,
 						callbacks.onEnabled,
 					)

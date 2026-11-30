@@ -15,7 +15,7 @@ La clave se cifra con AES-256-GCM y una clave de Android Keystore, en `noBackupF
 
 ## Uso
 
-La barra aparece sobre la navegación inferior en Inicio, Notas, Recordar y Buscar. En el editor de notas está en **Más opciones → Asistente**. El editor de recordatorios no la incluye.
+El botón **✦** abre el panel del asistente desde Inicio, Notas, Recordar y Buscar. Está justo encima de **+**. En el editor de notas aparece en **Más opciones → Asistente**.
 
 | Función | Cómo |
 | --- | --- |
@@ -116,7 +116,7 @@ ai/services      AIService, ContextService, ConversationService, ActionExecutor,
 ai/tools         esquemas, permisos y herramientas de notas, contenido, tareas y carpetas
 ai/prompts       SystemPrompt (se le añaden las instrucciones de Ajustes)
 ai/data          almacenamiento cifrado y ajustes en DataStore
-presentation/ui/ai  barra, panel, respuesta, previsualización y ajustes
+presentation/ui/ai  panel, campo de petición, respuesta, previsualización y ajustes
 di/AiModule      enlaces de Hilt
 ```
 

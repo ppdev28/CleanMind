@@ -24,11 +24,9 @@ import com.example.cleannotes.presentation.notebook.NotesTab
 import com.example.cleannotes.presentation.notebook.NotebookScreen
 import com.example.cleannotes.presentation.notebook.NotesViewModel
 import com.example.cleannotes.presentation.ui.ai.AIAssistantHost
-import com.example.cleannotes.presentation.ui.ai.AICommandBar
 import com.example.cleannotes.presentation.ui.ai.AISettingsCallbacks
 import com.example.cleannotes.presentation.ui.ai.AISettingsScreen
 import com.example.cleannotes.presentation.ui.ai.AISettingsViewModel
-import com.example.cleannotes.presentation.ui.ai.placeholderFor
 import com.example.cleannotes.presentation.ui.edit_note.EditNoteScreen
 import com.example.cleannotes.presentation.ui.edit_note.EditorAIViewModel
 import com.example.cleannotes.presentation.ui.edit_note.EditorActions
@@ -150,12 +148,7 @@ fun NotesApp(
 									onQuickCreate = {
 										open(Destination.Editor(quickCapture = true))
 									},
-									assistantBar =
-										openAssistant?.let { openIt ->
-											{
-												AICommandBar(placeholderFor(screen.screen), openIt)
-											}
-										},
+									onAssistant = openAssistant,
 								)
 								}
 							}

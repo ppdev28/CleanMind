@@ -43,9 +43,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.components.ListEndSpace
 import com.example.cleannotes.presentation.ui.components.HomeAgenda
 import com.example.cleannotes.presentation.ui.components.NewNoteFab
+import com.example.cleannotes.presentation.ui.components.NotebookActionFab
 import com.example.cleannotes.presentation.ui.components.NotebookBottomBar
 import com.example.cleannotes.presentation.ui.components.ContentSheet
 import com.example.cleannotes.presentation.ui.components.CustomTopBar
@@ -54,6 +56,7 @@ import com.example.cleannotes.presentation.ui.design.*
 import com.example.cleannotes.presentation.ui.edit_note.ExportMenu
 import com.example.cleannotes.presentation.ui.folders.*
 import com.example.cleannotes.presentation.ui.motion.AppMotion
+import com.example.cleannotes.presentation.ui.theme.AccentViolet
 import com.example.cleannotes.presentation.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -85,7 +88,7 @@ fun NotebookScreen(
 	onDeleteSelection: (Set<Int>) -> Unit = {},
 	onClearDeletionError: () -> Unit = {},
 	/** Entry point to the assistant, absent while the AI is disabled. */
-	assistantBar: (@Composable () -> Unit)? = null,
+	onAssistant: (() -> Unit)? = null,
 ) {
 	var searchFocusRequest by rememberSaveable { mutableIntStateOf(0) }
 	val topBarScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
@@ -249,10 +252,9 @@ fun NotebookScreen(
 			}
 		},
 		bottomBar = {
-			if (!keyboardVisible) Column(
+			if (!keyboardVisible) Box(
 				Modifier.fillMaxWidth()
-					// Nothing here has a solid background: what scrolls behind fades out instead,
-					// so the words in front stay readable.
+					// Fade scrolled content behind the floating controls.
 					.drawBehind {
 						drawRect(
 							Brush.verticalGradient(
@@ -267,33 +269,40 @@ fun NotebookScreen(
 							WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
 						)
 					),
-				horizontalAlignment = Alignment.CenterHorizontally,
+				contentAlignment = Alignment.TopCenter,
 			) {
-				if (!selecting)
-					Row(
-						Modifier.fillMaxWidth()
-							.padding(horizontal = 16.dp, vertical = 8.dp)
-							.height(IntrinsicSize.Min),
-						horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+				Row(
+					Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+					horizontalArrangement = Arrangement.spacedBy(8.dp),
+					verticalAlignment = Alignment.Bottom,
+				) {
+					NotebookBottomBar(
+						selectedTab = state.selectedTab,
+						onTabSelected = { tab ->
+							onQueryChange(""); onTabSelected(tab)
+							if (tab == NotesTab.SEARCH) searchFocusRequest++
+						},
+						modifier = Modifier.weight(1f, fill = false),
+						enabled = !selecting && active && !state.deletion.busy,
+					)
+					if (!selecting) Column(
+						horizontalAlignment = Alignment.End,
+						verticalArrangement = Arrangement.spacedBy(8.dp),
 					) {
-						if (assistantBar != null)
-							Box(
-								Modifier.weight(1f).fillMaxHeight(),
-								propagateMinConstraints = true,
-							) {
-								assistantBar()
-							}
-						NewNoteFab(create, Modifier.fillMaxHeight(), folderName)
+						if (onAssistant != null) {
+							NotebookActionFab(
+								icon = AIIcons.Spark,
+								label = "Abrir asistente",
+								onClick = onAssistant,
+								size = 48.dp,
+								containerColor = AccentViolet,
+								modifier = Modifier.padding(end = 8.dp),
+								enabled = active && !state.deletion.busy,
+							)
+						}
+						NewNoteFab(create, folderName = folderName)
 					}
-				NotebookBottomBar(
-					selectedTab = state.selectedTab,
-					onTabSelected = { tab ->
-						onQueryChange(""); onTabSelected(tab)
-						if (tab == NotesTab.SEARCH) searchFocusRequest++
-					},
-					modifier = Modifier.padding(vertical = 8.dp),
-					enabled = !selecting && active && !state.deletion.busy,
-				)
+				}
 			}
 		},
 	) { padding ->
@@ -453,7 +462,7 @@ fun NotebookScreen(
 												PaddingValues(
 													start = 24.dp,
 													end = 24.dp,
-													top = 8.dp,
+													top = if (selectedTab == NotesTab.NOTES) 24.dp else 8.dp,
 													bottom = listEnd,
 												),
 											verticalArrangement = Arrangement.spacedBy(16.dp),

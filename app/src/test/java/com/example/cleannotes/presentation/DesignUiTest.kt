@@ -3,18 +3,15 @@ package com.example.cleannotes.presentation
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
@@ -484,14 +481,14 @@ class DesignUiTest {
 			val density = LocalDensity.current
 			CompositionLocalProvider(LocalDensity provides Density(density.density, 1.35f)) {
 				CleanMindTheme(darkTheme = true) {
-					Column {
-						com.example.cleannotes.presentation.ui.components.NewNoteFab({})
-						com.example.cleannotes.presentation.ui.components.NotebookBottomBar(NotesTab.HOME, {})
-					}
+					NotebookScreen(
+						NotesUiState(isLoading = false),
+						{}, {}, {}, {}, {}, {}, {},
+					)
 				}
 			}
 		}
-		val labels = listOf("Inicio", "Notas", "Nueva nota", "Recordar", "Buscar")
+		val labels = listOf("Inicio", "Notas", "Recordar", "Buscar", "Nueva nota")
 		val bounds = labels.map {
 			compose.onNodeWithContentDescription(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 		}
@@ -500,29 +497,21 @@ class DesignUiTest {
 			bounds.drop(index + 1)
 				.forEach { assertFalse("Navigation hit targets must not overlap", rect.overlaps(it)) }
 		}
-		// The creation button shows a shorter word than the one it is announced with.
-		val layouts = mutableListOf<TextLayoutResult>()
-		compose.onNodeWithText("Nueva", useUnmergedTree = true)
-			.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-		assertEquals(
-			"Nueva".length,
-			layouts.single().getLineEnd(layouts.single().lineCount - 1, visibleEnd = true)
-		)
-		// Destinations are icons only, in a pill that is only as wide as they need.
+		bounds.zipWithNext().forEach { (left, right) ->
+			assertEquals(left.center.y, right.center.y, 1f)
+			assertTrue(left.right <= right.left)
+		}
+		// The five icons retain accessible names.
 		listOf("Inicio", "Notas", "Recordar", "Buscar").forEach {
 			compose.onNodeWithText(it, useUnmergedTree = true).assertDoesNotExist()
 		}
 		compose.onNodeWithContentDescription("Inicio").assertIsSelected()
-		val destination =
-			compose.onNodeWithContentDescription("Inicio").fetchSemanticsNode().boundsInRoot
-		assertEquals(56f, destination.height, 1f)
-		assertEquals(56f, destination.width, 1f)
 		compose.onAllNodes(isDialog()).assertCountEquals(0)
 		screenshot("bottom-bar-compact-dark")
 	}
 
 	@Test
-	fun bottomBarIsCenteredAndTheLastNoteScrollsClearOfIt() {
+	fun bottomControlsAreCenteredAndTheLastNoteScrollsClearOfThem() {
 		compose.setContent {
 			CleanMindTheme(darkTheme = true) {
 				NotebookScreen(
@@ -541,11 +530,11 @@ class DesignUiTest {
 		fun bounds(name: String) =
 			compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
 		assertEquals(
-			bounds("Inicio").left - root.left,
-			root.right - bounds("Buscar").right,
+			bounds("Inicio").left - 4f - root.left,
+			root.right - bounds("Nueva nota").right,
 			1f,
 		)
-		assertTrue(bounds("Inicio").left > 40f)
+		assertTrue(bounds("Inicio").left > 16f)
 		assertTrue(root.bottom - bounds("Inicio").bottom >= 8f)
 		val list =
 			compose.onNode(

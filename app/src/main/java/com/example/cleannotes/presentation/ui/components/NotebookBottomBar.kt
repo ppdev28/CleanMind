@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -21,8 +20,7 @@ import com.example.cleannotes.presentation.notebook.NotesTab
 import com.example.cleannotes.presentation.ui.design.MindIcons
 
 /**
- * The four destinations as icons in a floating pill, only as wide as they need. The selected one
- * sits in a circle; names are announced but not drawn.
+ * Four icon destinations in a floating pill that can narrow alongside the creation button.
  */
 @Composable
 fun NotebookBottomBar(
@@ -40,8 +38,8 @@ fun NotebookBottomBar(
 		shadowElevation = 6.dp,
 	) {
 		Row(
-			Modifier.padding(4.dp).selectableGroup(),
-			horizontalArrangement = Arrangement.spacedBy(12.dp),
+			Modifier.widthIn(max = 268.dp).fillMaxWidth().padding(4.dp).selectableGroup(),
+			horizontalArrangement = Arrangement.SpaceBetween,
 		) {
 			NotesTab.entries.forEach { tab ->
 				val label =
@@ -62,12 +60,8 @@ fun NotebookBottomBar(
 					}
 				val selected = selectedTab == tab
 				Box(
-					Modifier.size(56.dp)
+					Modifier.weight(1f, fill = false).size(56.dp)
 						.clip(CircleShape)
-						.background(
-							if (selected) colors.onTertiaryContainer.copy(alpha = 0.14f)
-							else Color.Transparent
-						)
 						.selectable(
 							selected,
 							enabled = enabled,
@@ -77,6 +71,12 @@ fun NotebookBottomBar(
 						.semantics { contentDescription = label },
 					contentAlignment = Alignment.Center,
 				) {
+					if (selected) {
+						Box(
+							Modifier.fillMaxWidth().aspectRatio(1f)
+								.background(colors.onTertiaryContainer.copy(alpha = 0.14f), CircleShape),
+						)
+					}
 					Icon(
 						icon,
 						null,

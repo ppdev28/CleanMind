@@ -271,7 +271,7 @@ class AIUiTest {
 		compose.onNodeWithContentDescription("Petición al asistente").assertIsDisplayed()
 	}
 
-	private fun notebook(bar: Boolean, onOpen: () -> Unit = {}) {
+	private fun notebook(onAssistant: (() -> Unit)? = null) {
 		compose.setContent {
 			CleanMindTheme(darkTheme = false) {
 				NotebookScreen(
@@ -283,48 +283,45 @@ class AIUiTest {
 					{},
 					{},
 					{},
-					assistantBar =
-						if (bar) ({ AICommandBar("¿Qué tienes en mente?", onOpen) }) else null,
+					onAssistant = onAssistant,
 				)
 			}
 		}
 	}
 
 	@Test
-	fun `the main screen shows the command bar above navigation`() {
+	fun `the assistant button opens the assistant`() {
 		var opened = false
-		notebook(true) { opened = true }
-		compose.onNodeWithText("¿Qué tienes en mente?").assertIsDisplayed()
-		compose.onNodeWithContentDescription("Nueva nota").assertIsDisplayed()
-		compose.onNodeWithContentDescription("Inicio").assertIsDisplayed()
-		compose
-			.onNodeWithContentDescription("Abrir asistente: ¿Qué tienes en mente?")
-			.performClick()
+		notebook { opened = true }
+		compose.onNodeWithContentDescription("Abrir asistente").assertIsDisplayed().performClick()
 		assertTrue(opened)
 	}
 
 	@Test
 	@Config(qualifiers = "es-w320dp-h740dp-mdpi")
-	fun `the command bar and the creation button share one row`() {
-		notebook(true)
+	fun `the smaller assistant sits above creation at 320 dp`() {
+		notebook {}
 		fun bounds(label: String) =
-			compose.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode()
-				.boundsInRoot
-		val bar = bounds("Abrir asistente: ¿Qué tienes en mente?")
-		val create = bounds("Nueva nota")
-		val navigation = bounds("Inicio")
-		assertEquals(bar.top, create.top, 1f)
-		assertEquals(bar.bottom, create.bottom, 1f)
-		assertTrue(bar.right < create.left)
-		assertEquals(48f, bar.height, 1f)
-		assertTrue(create.width >= 48f && create.width < bar.width)
-		assertTrue(create.bottom < navigation.top)
+			compose.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+		val bottomRow = listOf("Inicio", "Notas", "Recordar", "Buscar", "Nueva nota").map(::bounds)
+		bottomRow.forEach { assertTrue(it.width >= 48f && it.height >= 48f) }
+		bottomRow.zipWithNext().forEach { (left, right) ->
+			assertEquals(left.center.y, right.center.y, 1f)
+			assertTrue(left.right <= right.left)
+		}
+		val assistant = bounds("Abrir asistente")
+		val create = bottomRow.last()
+		assertEquals(48f, assistant.width, 1f)
+		assertEquals(48f, assistant.height, 1f)
+		assertTrue(assistant.width < create.width)
+		assertEquals(create.center.x, assistant.center.x, 1f)
+		assertTrue(assistant.bottom < create.top)
 	}
 
 	@Test
 	fun `without ai the main screen has no trace of it`() {
-		notebook(false)
-		compose.onNodeWithText("¿Qué tienes en mente?").assertDoesNotExist()
+		notebook()
+		compose.onNodeWithContentDescription("Abrir asistente").assertDoesNotExist()
 		compose.onNodeWithContentDescription("Nueva nota").assertIsDisplayed()
 	}
 

@@ -9,6 +9,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -34,7 +35,7 @@ private val LightColors =
 		onTertiary = Gray0,
 		tertiaryContainer = BlueContainer,
 		onTertiaryContainer = BlueInk,
-		background = Color(0xFFF4F4F4),
+		background = Gray150,
 		onBackground = Color(0xFF3C3C3C),
 		surface = Color(0xFFFCFCFC),
 		onSurface = Color(0xFF3C3C3C),
@@ -124,6 +125,7 @@ private val DarkColors =
 	)
 
 internal fun appColors(dark: Boolean): ColorScheme = if (dark) DarkColors else LightColors
+internal val LocalNoteCardContainer = staticCompositionLocalOf { AccentBlueLightDimmed }
 
 @Composable
 fun CleanMindTheme(
@@ -146,7 +148,9 @@ fun CleanMindTheme(
 		typography = Typography,
 		content = {
 			CompositionLocalProvider(
-				LocalContentColor provides MaterialTheme.colorScheme.onBackground
+				LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+				LocalNoteCardContainer provides
+					if (darkTheme) MaterialTheme.colorScheme.surfaceContainerLow else AccentBlueLightDimmed,
 			) {
 				Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() }
 			}
