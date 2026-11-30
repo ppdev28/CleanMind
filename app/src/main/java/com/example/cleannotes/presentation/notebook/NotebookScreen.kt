@@ -63,8 +63,10 @@ import java.util.Date
 
 typealias NoteChange = (Note, (NoteDocument) -> NoteDocument) -> Unit
 
-/** The strip above the bottom controls where scrolled content fades away. */
-private val BottomFade = 16.dp
+/** The strip above the navigation row where scrolled content fades away. */
+private val BottomFade = 4.dp
+private val AssistantFabSize = 48.dp
+private val BottomFabSpacing = 8.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -252,14 +254,17 @@ fun NotebookScreen(
 			}
 		},
 		bottomBar = {
+			val assistant = onAssistant.takeUnless { selecting }
 			if (!keyboardVisible) Box(
 				Modifier.fillMaxWidth()
-					// Fade scrolled content behind the floating controls.
 					.drawBehind {
+						// Keep the content behind the higher assistant button visible.
+						val fadeStart = if (assistant != null) (AssistantFabSize + BottomFabSpacing).toPx() else 0f
 						drawRect(
 							Brush.verticalGradient(
 								listOf(surface.copy(alpha = 0f), surface.copy(alpha = 0.9f)),
-								endY = BottomFade.toPx(),
+								startY = fadeStart,
+								endY = fadeStart + BottomFade.toPx(),
 							)
 						)
 					}
@@ -287,14 +292,14 @@ fun NotebookScreen(
 					)
 					if (!selecting) Column(
 						horizontalAlignment = Alignment.End,
-						verticalArrangement = Arrangement.spacedBy(8.dp),
+						verticalArrangement = Arrangement.spacedBy(BottomFabSpacing),
 					) {
-						if (onAssistant != null) {
+						if (assistant != null) {
 							NotebookActionFab(
 								icon = AIIcons.Spark,
 								label = "Abrir asistente",
-								onClick = onAssistant,
-								size = 48.dp,
+								onClick = assistant,
+								size = AssistantFabSize,
 								containerColor = AccentViolet,
 								modifier = Modifier.padding(end = 8.dp),
 								enabled = active && !state.deletion.busy,
