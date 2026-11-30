@@ -59,7 +59,7 @@ Los filtros mostrados corresponden a las clases presentes en el repositorio.
 | `ReminderExportTest` | 5 | Repetición y serialización, programación/recuperación/cancelación de alarmas, TXT UTF-8 y paginación visual de exportación. |
 | `DesignUiTest` | 18 | Capturas locales, privacidad de previews, compartir con pulsación larga, búsqueda y cuadrícula, completado, ajustes, selección de fecha y hora, formulario de recordatorio con confirmación al descartar, carpetas, cabecera que se oculta y reaparece, borrado múltiple, navegación inferior y botón flotante. |
 
-Total actual: **362 pruebas locales** (359 superadas y 3 omitidas, las de `GeminiLiveTest`, que necesitan una clave); una es el ejemplo aritmético original. La tabla no detalla las clases del asistente, descritas en [Asistente de IA](ia.md). Esta cifra describe la suite actual; no es un porcentaje de cobertura de código.
+Total actual: **363 pruebas locales** (360 superadas y 3 omitidas, las de `GeminiLiveTest`, que necesitan una clave); una es el ejemplo aritmético original. La tabla no detalla las clases del asistente, descritas en [Asistente de IA](ia.md). Esta cifra describe la suite actual; no es un porcentaje de cobertura de código.
 
 Las pruebas de ViewModel usan `kotlinx-coroutines-test` para controlar la ejecución y el tiempo virtual. `FakeNoteRepository` permite simular lentitud, errores y cambios observables.
 
@@ -310,3 +310,8 @@ La versión con los cambios no se probó con una clave real: la instalación de 
 - **Gemini real** (`GeminiLiveTest`, 3.5 Flash-Lite, datos inventados): conexión, esquemas de las acciones del editor y una petición que crea, mueve, etiqueta, edita bloques y elimina nota, tarea y carpeta; las propuestas aplicadas dejaron el estado esperado.
 - **Redmi Note 8 Pro**, instalación de prueba aparte y desinstalada al terminar: crear carpeta y nota; marcar, borrar y añadir casillas y cambiar la etiqueta de la nota abierta; eliminarla junto a la carpeta, con segunda confirmación y cierre del editor; crear y eliminar una tarea; rechazo sin el permiso de tareas. La app instalada no se abrió ni se modificó.
 - La prueba en el móvil mostró que el teclado seguía tapando las propuestas tras enviar; se corrigió y se repitió.
+
+## Barra inferior flotante · 30 de noviembre de 2026
+
+- `DesignUiTest` comprueba que la barra está centrada, que solo muestra iconos con destinos de 56 dp y que la última nota se puede desplazar por encima de los controles.
+- Redmi Note 8 Pro, instalación de prueba aparte y desinstalada al terminar: Inicio y Notas en claro y oscuro, desplazamiento y barra oculta con el teclado de Buscar. Con los controles totalmente transparentes, el texto de las tarjetas se cruzaba con el de la barra del asistente; se añadió el fundido.

@@ -56,7 +56,7 @@ fun HomeAgenda(
 	onSelect: (Note) -> Unit,
 	onCreate: () -> Unit,
 	selectedIds: Set<Int> = emptySet(),
-	bottomSpace: Dp = FabClearance,
+	bottomSpace: Dp = ListEndSpace,
 ) {
 	val gridState = rememberLazyGridState()
 	val agendaState = rememberLazyGridState()

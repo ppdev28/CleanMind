@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,7 +30,7 @@ fun AICommandBar(placeholder: String, onClick: () -> Unit, modifier: Modifier = 
 				.border(1.dp, MaterialTheme.colorScheme.outlineVariant, BarShape)
 				.semantics { contentDescription = "Abrir asistente: $placeholder" },
 		shape = BarShape,
-		color = MaterialTheme.colorScheme.surfaceContainerLow,
+		color = Color.Transparent,
 	) {
 		Row(
 			Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp),

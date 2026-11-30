@@ -29,6 +29,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -41,8 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
-import com.example.cleannotes.presentation.ui.components.DockedClearance
-import com.example.cleannotes.presentation.ui.components.FabClearance
+import com.example.cleannotes.presentation.ui.components.ListEndSpace
 import com.example.cleannotes.presentation.ui.components.HomeAgenda
 import com.example.cleannotes.presentation.ui.components.NewNoteFab
 import com.example.cleannotes.presentation.ui.components.NotebookBottomBar
@@ -58,6 +59,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 
 typealias NoteChange = (Note, (NoteDocument) -> NoteDocument) -> Unit
+
+/** The strip above the bottom controls where scrolled content fades away. */
+private val BottomFade = 16.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -197,8 +201,7 @@ fun NotebookScreen(
 			state.folders.firstOrNull { it.id == state.selectedFolderId }?.name
 		else null
 	val create = { if (active && !state.deletion.busy) creating = true }
-	// With an assistant, its bar and the creation button share one row and nothing floats.
-	val listEnd = if (assistantBar != null) DockedClearance else FabClearance
+	val surface = MaterialTheme.colorScheme.surface
 	Scaffold(
 		modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
 		containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -246,21 +249,41 @@ fun NotebookScreen(
 			}
 		},
 		bottomBar = {
-			if (!keyboardVisible) Column {
-				if (!selecting && assistantBar != null)
+			if (!keyboardVisible) Column(
+				Modifier.fillMaxWidth()
+					// Nothing here has a solid background: what scrolls behind fades out instead,
+					// so the words in front stay readable.
+					.drawBehind {
+						drawRect(
+							Brush.verticalGradient(
+								listOf(surface.copy(alpha = 0f), surface.copy(alpha = 0.9f)),
+								endY = BottomFade.toPx(),
+							)
+						)
+					}
+					.padding(top = BottomFade)
+					.windowInsetsPadding(
+						WindowInsets.safeDrawing.only(
+							WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+						)
+					),
+				horizontalAlignment = Alignment.CenterHorizontally,
+			) {
+				if (!selecting)
 					Row(
 						Modifier.fillMaxWidth()
 							.padding(horizontal = 16.dp, vertical = 8.dp)
 							.height(IntrinsicSize.Min),
-						horizontalArrangement = Arrangement.spacedBy(12.dp),
+						horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
 					) {
-						Box(
-							Modifier.weight(1f).fillMaxHeight(),
-							propagateMinConstraints = true,
-						) {
-							assistantBar()
-						}
-						NewNoteFab(create, Modifier.fillMaxHeight(), folderName, docked = true)
+						if (assistantBar != null)
+							Box(
+								Modifier.weight(1f).fillMaxHeight(),
+								propagateMinConstraints = true,
+							) {
+								assistantBar()
+							}
+						NewNoteFab(create, Modifier.fillMaxHeight(), folderName)
 					}
 				NotebookBottomBar(
 					selectedTab = state.selectedTab,
@@ -268,16 +291,25 @@ fun NotebookScreen(
 						onQueryChange(""); onTabSelected(tab)
 						if (tab == NotesTab.SEARCH) searchFocusRequest++
 					},
+					modifier = Modifier.padding(vertical = 8.dp),
 					enabled = !selecting && active && !state.deletion.busy,
 				)
 			}
 		},
-		floatingActionButton = {
-			if (!keyboardVisible && !selecting && assistantBar == null)
-				NewNoteFab(create, folderName = folderName)
-		},
 	) { padding ->
-		ContentSheet(padding) {
+		val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+		// The bottom bar floats: content runs behind it, and lists end far enough above it.
+		val behindBar =
+			PaddingValues(
+				start = padding.calculateStartPadding(direction),
+				top = padding.calculateTopPadding(),
+				end = padding.calculateEndPadding(direction),
+			)
+		// With the keyboard open there is no bar, and imePadding already keeps clear of it.
+		val listEnd =
+			if (keyboardVisible) ListEndSpace
+			else padding.calculateBottomPadding() + ListEndSpace
+		ContentSheet(behindBar) {
 			Column(Modifier.fillMaxSize().imePadding()) {
 				if (state.error != null)
 					Row(

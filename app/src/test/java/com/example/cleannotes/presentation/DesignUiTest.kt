@@ -301,7 +301,7 @@ class DesignUiTest {
 			assertTrue("The list must start below the header", viewport.top >= header.bottom)
 			val bottomBar =
 				compose.onNodeWithContentDescription("Inicio").fetchSemanticsNode().boundsInRoot
-			assertTrue("The list must end above navigation", viewport.bottom <= bottomBar.top)
+			assertTrue("The list must run behind navigation", viewport.bottom >= bottomBar.bottom)
 
 		}
 		assertViewportBetweenBars()
@@ -500,22 +500,67 @@ class DesignUiTest {
 			bounds.drop(index + 1)
 				.forEach { assertFalse("Navigation hit targets must not overlap", rect.overlaps(it)) }
 		}
-		labels.forEach { name ->
-			// The creation button shows a shorter word than the one it is announced with.
-			val label = if (name == "Nueva nota") "Nueva" else name
-			val layouts = mutableListOf<TextLayoutResult>()
-			compose.onNodeWithText(label, useUnmergedTree = true)
-				.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-			assertEquals(
-				label.length,
-				layouts.single().getLineEnd(layouts.single().lineCount - 1, visibleEnd = true)
-			)
+		// The creation button shows a shorter word than the one it is announced with.
+		val layouts = mutableListOf<TextLayoutResult>()
+		compose.onNodeWithText("Nueva", useUnmergedTree = true)
+			.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+		assertEquals(
+			"Nueva".length,
+			layouts.single().getLineEnd(layouts.single().lineCount - 1, visibleEnd = true)
+		)
+		// Destinations are icons only, in a pill that is only as wide as they need.
+		listOf("Inicio", "Notas", "Recordar", "Buscar").forEach {
+			compose.onNodeWithText(it, useUnmergedTree = true).assertDoesNotExist()
 		}
+		compose.onNodeWithContentDescription("Inicio").assertIsSelected()
 		val destination =
 			compose.onNodeWithContentDescription("Inicio").fetchSemanticsNode().boundsInRoot
-		assertEquals(80f, destination.height, 1f)
+		assertEquals(56f, destination.height, 1f)
+		assertEquals(56f, destination.width, 1f)
 		compose.onAllNodes(isDialog()).assertCountEquals(0)
 		screenshot("bottom-bar-compact-dark")
+	}
+
+	@Test
+	fun bottomBarIsCenteredAndTheLastNoteScrollsClearOfIt() {
+		compose.setContent {
+			CleanMindTheme(darkTheme = true) {
+				NotebookScreen(
+					NotesUiState(
+						allNotes =
+							List(18) { index ->
+								sample.first().copy(id = index + 1, title = "Idea $index")
+							},
+						isLoading = false,
+					),
+					{}, {}, {}, {}, {}, {}, {},
+				)
+			}
+		}
+		val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+		fun bounds(name: String) =
+			compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+		assertEquals(
+			bounds("Inicio").left - root.left,
+			root.right - bounds("Buscar").right,
+			1f,
+		)
+		assertTrue(bounds("Inicio").left > 40f)
+		assertTrue(root.bottom - bounds("Inicio").bottom >= 8f)
+		val list =
+			compose.onNode(
+				hasScrollAction() and
+					SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+			)
+		repeat(8) {
+			list.performTouchInput {
+				swipe(Offset(centerX, height * 0.7f), Offset(centerX, height * 0.2f), 300)
+			}
+		}
+		// The oldest note has the lowest id, so it closes the agenda.
+		val last = compose.onNodeWithText("Idea 0").fetchSemanticsNode().boundsInRoot
+		assertTrue("$last", last.bottom <= bounds("Nueva nota").top)
+		screenshot("bottom-bar-floating-dark")
 	}
 
 	@Test
