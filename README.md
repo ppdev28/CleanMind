@@ -1,92 +1,57 @@
 # Clean Mind
 
-Aplicación Android para escribir, consultar y organizar notas y recordatorios personales. Guarda las notas en una base de datos local y permite escribir y consultarlas sin conexión. Las vistas previas automáticas de enlaces utilizan Internet.
+**Notas y recordatorios para Android, disponibles sin conexión.** Escribe en un editor por bloques, organiza tus ideas y consulta o edita tus notas desde el navegador con [Clean Mind Web](https://github.com/ppdev28/cleanmindweb).
 
-La interfaz está construida con Jetpack Compose y Material 3. La arquitectura utiliza MVVM con flujo unidireccional de datos, dos capas y un único módulo Gradle.
+[Guía de uso](docs/guia-de-uso.md) · [Sincronización web](#sincronización-con-clean-mind-web) · [Compilar el proyecto](#compilar-el-proyecto)
 
-## Funciones
+## Capturas
 
-- Escribir notas como documentos de [bloques](docs/editor.md): títulos, listas, tareas, plegables, citas, destacados, código, imágenes, enlaces y referencias entre notas, con menús `/` y `@`, arrastre y deshacer/rehacer.
-- Dictar texto mediante el reconocimiento de voz de Android y abrir fotografías a pantalla completa.
-- Obtener vistas previas automáticas de enlaces y eliminar selecciones de notas o recordatorios.
-- Guardar automáticamente mientras escribes, mostrar el estado de guardado y conservar las notas anteriores.
-- Con Gemini activado, transformar texto desde el editor con vista previa y confirmación.
-- Añadir icono y etiquetas opcionales a las notas.
-- Consultar la actividad por fecha o cambiar a una cuadrícula adaptable.
-- Navegar con la barra inferior Inicio, Notas, Recordar y Buscar y crear con el botón flotante Nueva nota; búsqueda con foco directo, cambio de vista junto a Ajustes y hoja de creación de notas y recordatorios accesible desde Inicio.
-- Organizar notas en [carpetas](docs/carpetas.md) en cuadrícula, con creación, renombrado y movimiento.
-- Crear recordatorios con formulario propio de tarea, fecha y hora y guardado explícito.
-- Compartir texto mediante el selector de aplicaciones de Android.
-- Sincronizar notas y recordatorios en ambos sentidos con Clean Mind Web por Wi-Fi local o Tailscale. [Vincular un dispositivo](docs/guia-de-uso.md#sincronizar-con-clean-mind-web).
-- Asistente opcional con Gemini: capturar, buscar, resumir, dividir tareas y planificar, con [propuestas que se confirman antes de guardar](docs/ia.md).
-- Elegir modo claro, oscuro o del dispositivo, con azul acero como único acento.
-- Arranque monocromo, [superficies Material 3 de contraste suave](docs/glass-ui.md) y transiciones breves entre pantallas, pestañas y herramientas.
-- Conservar el tema y restaurar determinados estados de navegación y edición.
+| Inicio | Editor por bloques | Recordatorios | Sincronización web |
+| :---: | :---: | :---: | :---: |
+| [<img src="screenshots/web-sync/inicio.png" width="200" alt="Inicio de Clean Mind con notas de ejemplo agrupadas por fecha">](screenshots/web-sync/inicio.png) | [<img src="screenshots/web-sync/editor.png" width="200" alt="Editor por bloques con encabezados, texto y lista de tareas">](screenshots/web-sync/editor.png) | [<img src="screenshots/web-sync/recordatorios.png" width="200" alt="Recordatorios pendientes agrupados por fecha">](screenshots/web-sync/recordatorios.png) | [<img src="screenshots/web-sync/sincronizacion.png" width="200" alt="Ajustes de sincronización con campos de servidor y código de vinculación">](screenshots/web-sync/sincronizacion.png) |
 
-Los recordatorios permiten notificaciones configurables, repetición y posposición. Se pueden guardar y compartir TXT/PDF y mantener copias TXT en una carpeta elegida. La sincronización es opcional y utiliza tu servidor Clean Mind Web. El asistente se activa con tu propia clave de API. Consulta la [guía de uso](docs/guia-de-uso.md) y los [límites de la IA](docs/ia.md).
+*Capturas de la app en un emulador Android con datos de ejemplo. Pulsa una imagen para verla a tamaño completo.*
 
-## Documentación
+## Qué puedes hacer
+
+- **Escribir y editar.** El editor guarda automáticamente y admite encabezados, listas, casillas, imágenes, código y referencias entre notas. Usa `/` para insertar bloques y `@` para enlazar notas. [Editor por bloques](docs/editor.md).
+- **Organizar y encontrar notas.** Alterna entre cuadrícula y agenda, agrupa notas en carpetas, usa etiquetas y busca por título o contenido. [Carpetas](docs/carpetas.md).
+- **Programar recordatorios.** Añade fecha y hora, repetición y posposición. También puedes marcar una tarea como completada. [Recordatorios](docs/guia-de-uso.md#crear-un-recordatorio).
+- **Compartir y exportar.** Exporta notas en TXT o PDF y guarda copias TXT automáticas en una carpeta elegida. [Compartir](docs/guia-de-uso.md#compartir).
+- **Usar Gemini de forma opcional.** Consulta tus notas, planifica tareas o revisa un texto con tu propia clave. La app muestra las propuestas antes de aplicarlas. [Asistente de IA](docs/ia.md).
+
+## Sincronización con Clean Mind Web
+
+Android conserva una copia local en Room. Al vincular un servidor, los cambios de notas y recordatorios viajan en ambos sentidos por Wi‑Fi local o Tailscale.
+
+1. En Clean Mind Web, abre **Ajustes → Dispositivos y sincronización → Vincular dispositivo** para obtener un código temporal.
+2. En Android, abre **Ajustes → Sincronización web** y escribe la dirección de tu servidor. Puedes poner una segunda dirección en otra línea para alternar entre Wi‑Fi y Tailscale.
+3. Introduce el código y pulsa **Vincular**. Usa **Sincronizar** para pedir otro intercambio manualmente.
+
+Si ambos lados editan la misma nota, el servidor conserva una copia del conflicto. La sincronización se activa por dispositivo y, en segundo plano, su frecuencia depende de Android. [Guía de vinculación](docs/guia-de-uso.md#sincronizar-con-clean-mind-web) · [Configurar el servidor](https://github.com/ppdev28/cleanmindweb#readme).
+
+## Compilar el proyecto
+
+Necesitas **Android SDK 36**, **JDK 21** y una versión de Android Studio compatible con **AGP 9.1.0**. La app admite Android 7.0 (API 24) o posterior.
+
+```bash
+git clone --branch feature/web-sync https://github.com/ppdev28/CleanMind.git
+cd CleanMind
+./gradlew :app:assembleDebug :app:testDebugUnitTest
+```
+
+El APK de desarrollo se genera en `app/build/outputs/apk/debug/app-debug.apk`. En Windows usa `gradlew.bat`. La compilación de desarrollo incluye [seis notas de muestra](docs/ciencia-breve.md) para explorar el editor.
+
+La integración se comprobó con una prueba de ida y vuelta entre el emulador y un servidor temporal en LAN, incluida la propagación de un borrado. [Entorno y compilación](docs/desarrollo.md) · [Pruebas](docs/pruebas.md).
+
+## Arquitectura y documentación
+
+Clean Mind utiliza Kotlin, Jetpack Compose y Material 3. El proyecto tiene un módulo Gradle y aplica MVVM con flujo de datos unidireccional. Room almacena notas y recordatorios, DataStore guarda las preferencias y Hilt conecta las dependencias.
 
 | Documento | Contenido |
 | --- | --- |
-| [Índice de documentación](docs/README.md) | Recorridos recomendados y fuentes de verdad. |
-| [Guía de uso](docs/guia-de-uso.md) | Pantallas, notas, recordatorios, búsqueda, ajustes y errores. |
-| [Desarrollo](docs/desarrollo.md) | Preparación del entorno, compilación, dependencias y artefactos. |
-| [Arquitectura](docs/arquitectura.md) | Decisión MVVM + UDF, responsabilidades, navegación y estado. |
-| [Editor por bloques](docs/editor.md) | Uso, atajos, modelo, migración, recuperación y límites. |
-| [Datos y migraciones](docs/datos-y-migraciones.md) | Modelo, Room, DataStore, compatibilidad y almacenamiento. |
-| [Asistente de IA](docs/ia.md) | Clave de API, funciones, privacidad, límites y arquitectura. |
-| [Pruebas](docs/pruebas.md) | Comandos locales, cobertura real y validación pendiente. |
-| [Mantenimiento](docs/mantenimiento.md) | Cómo ampliar la aplicación y actualizar su documentación. |
-
-## Preparación rápida
-
-Necesitas Android Studio con soporte para Android Gradle Plugin 9.1.0, Android SDK 36 y la JVM 21 configurada para el daemon de Gradle. La configuración completa está en [Desarrollo](docs/desarrollo.md).
-
-```bash
-git clone https://github.com/PPDev28/CleanNotes.git
-cd CleanNotes
-```
-
-El nombre visible es **Clean Mind**. Se conserva el identificador `com.example.cleannotes` y la URL histórica del repositorio para actualizar la instalación existente sin perder datos.
-
-Abre la carpeta en Android Studio y sincroniza Gradle. Desde la raíz puedes compilar y verificar sin instalar ni abrir la aplicación:
-
-```bash
-./gradlew :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
-```
-
-En Windows utiliza `gradlew.bat`. El APK debug se genera en `app/build/outputs/apk/debug/app-debug.apk`.
-
-## Base técnica
-
-| Área | Implementación |
-| --- | --- |
-| Lenguaje | Kotlin |
-| Interfaz | Jetpack Compose y Material 3 |
-| Estado | ViewModel, StateFlow y SavedStateHandle |
-| Navegación | Navigation 3 y destinos serializables |
-| Inyección | Hilt |
-| Notas | Room sobre SQLite |
-| Preferencias | Preferences DataStore |
-| Pruebas locales | JUnit, kotlinx-coroutines-test y Robolectric |
-
-Las versiones configuradas están en [libs.versions.toml](gradle/libs.versions.toml). El SDK y las opciones de compilación están en [app/build.gradle.kts](app/build.gradle.kts).
-
-## Estado de verificación
-
-La verificación local incluye compilación debug, lint y pruebas JVM/Robolectric; consulta el recuento en [Pruebas](docs/pruebas.md). Hay avisos de dependencias y recursos. Las pruebas de integración con SQLite y preferencias se ejecutaron con Robolectric en el ordenador.
-
-Se ha revisado la app en un Xiaomi Redmi Note 8 Pro con Android API 36: creación, agenda, recordatorios, notificación en segundo plano, compartir TXT/PDF y apariencia clara/oscura. Los resultados y límites están en [Pruebas](docs/pruebas.md). Las imágenes de [screenshots/](screenshots/) pertenecen a una interfaz anterior y no representan el diseño actual. Hay previsualizaciones de Compose en [HomePreviews.kt](app/src/main/java/com/example/cleannotes/presentation/ui/home/HomePreviews.kt).
-
-## Rama de UI de Figma
-
-`feat/figma-complete-ui` implementa el nuevo flujo de Inicio, Notas, Recordatorios, editor. Consulta [implementación, capturas y límites de fidelidad](docs/figma-ui.md).
-
-Los últimos ajustes de marca, agenda, iconos, formato y recordatorios están descritos en [Cambios de Clean Mind](docs/cambios-clean-mind.md).
-
-La variante debug incluye [seis notas científicas breves](docs/ciencia-breve.md), que se incorporan una sola vez sin sobrescribir contenido. Release no instala muestras. La revisión se verificó localmente y en un realme RMX3370 tras recuperar la conexión USB; consulta los [resultados de pruebas](docs/pruebas.md).
-
-La revisión de la nota del dispositivo está descrita en [To Dos · 28 de noviembre](docs/to-dos-28-noviembre.md). Se implementan sus puntos 2–8; la biometría queda excluida por indicación del usuario.
-
-La revisión de [barras, Home y editor](docs/barras-y-editor.md) restaura la navegación inferior Material 3 Expressive, mueve el dictado y retira concentración y archivo.
+| [Guía de uso](docs/guia-de-uso.md) | Pantallas, edición, recordatorios, ajustes y sincronización. |
+| [Arquitectura](docs/arquitectura.md) | Capas, navegación y gestión del estado. |
+| [Datos y migraciones](docs/datos-y-migraciones.md) | Modelo de datos, almacenamiento y compatibilidad. |
+| [Mantenimiento](docs/mantenimiento.md) | Cambios, convenciones y actualización de documentación. |
+| [Índice de documentación](docs/README.md) | Referencias de diseño, historial y guías técnicas. |
