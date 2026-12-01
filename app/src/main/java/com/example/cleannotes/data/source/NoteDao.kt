@@ -41,6 +41,27 @@ interface NoteDao {
 	@Query("UPDATE note SET folderId = :folderId WHERE id = :id AND isReminder = 0")
 	suspend fun moveNote(id: Int, folderId: Int?): Int
 
+	@Query("SELECT * FROM mind_unload_receipt WHERE operation = :operation")
+	suspend fun getUnloadReceipt(operation: String): MindUnloadReceipt?
+
+	@Insert
+	suspend fun insertUnloadReceipt(receipt: MindUnloadReceipt)
+
+	/** The receipt and the actual write either commit together or both roll back. */
+	@Transaction
+	suspend fun saveUnloadOnce(
+		operation: String,
+		note: NoteEntity,
+		createdAt: Long,
+		expected: NoteEntity?,
+		linkOnly: Boolean,
+	): MindUnloadReceipt {
+		getUnloadReceipt(operation)?.let { return it }
+		if (expected != null) check(getNoteById(requireNotNull(expected.id)) == expected)
+		val id = if (linkOnly) requireNotNull(expected?.id) else savePreservingFolder(note).toInt()
+		return MindUnloadReceipt(operation, id, createdAt).also { insertUnloadReceipt(it) }
+	}
+
 	/** Membership belongs to the database: a stale editor must not undo a later move. */
 	@Transaction
 	suspend fun savePreservingFolder(note: NoteEntity): Long {

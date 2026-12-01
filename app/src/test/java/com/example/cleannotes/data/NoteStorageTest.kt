@@ -88,7 +88,7 @@ class NoteStorageTest {
 		}
 		val database =
 			Room.databaseBuilder(context, NoteDatabase::class.java, name)
-				.addMigrations(NoteDatabase.MIGRATION_2_3, NoteDatabase.MIGRATION_3_4)
+				.addMigrations(NoteDatabase.MIGRATION_2_3, NoteDatabase.MIGRATION_3_4, NoteDatabase.MIGRATION_4_5)
 				.build()
 		try {
 			val repository =

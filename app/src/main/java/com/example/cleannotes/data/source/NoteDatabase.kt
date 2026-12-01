@@ -5,12 +5,19 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [NoteEntity::class, FolderEntity::class], version = 4, exportSchema = true)
+@Database(entities = [NoteEntity::class, FolderEntity::class, MindUnloadReceipt::class], version = 5, exportSchema = true)
 abstract class NoteDatabase : RoomDatabase() {
 	abstract val noteDao: NoteDao
 
 	companion object {
 		const val DATABASE_NAME = "notes_db"
+		val MIGRATION_4_5 = object : Migration(4, 5) {
+			override fun migrate(db: SupportSQLiteDatabase) {
+				db.execSQL(
+					"CREATE TABLE mind_unload_receipt (operation TEXT NOT NULL PRIMARY KEY, noteId INTEGER NOT NULL, noteCreatedAt INTEGER NOT NULL)"
+				)
+			}
+		}
 		val MIGRATION_3_4 =
 			object : Migration(3, 4) {
 				override fun migrate(db: SupportSQLiteDatabase) {

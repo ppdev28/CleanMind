@@ -4,10 +4,14 @@ import com.example.cleannotes.data.source.NoteDao
 import com.example.cleannotes.data.source.NoteEntity
 import com.example.cleannotes.data.source.toNoteEntity
 import com.example.cleannotes.model.Note
+import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.model.creationTimestamp
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 class NoteRepositoryImpl
 @Inject
@@ -55,18 +59,52 @@ constructor(
 				NoteBackups.keep(context, previous)
 			}
 		val id = dao.savePreservingFolder(note.copy(content = content).toNoteEntity()).toInt()
+		afterSave(id, note.title, document)
+		return id
+	}
+
+	internal suspend fun resumeUnloadWrite(operation: String, linkOnly: Boolean = false): Int? {
+		val receipt = dao.getUnloadReceipt(operation) ?: return null
+		if (!linkOnly) getNote(receipt.noteId)?.takeIf { it.creationTimestamp() == receipt.noteCreatedAt }?.let {
+			afterSave(receipt.noteId, it.title, it.document)
+		}
+		return receipt.noteId
+	}
+
+	internal suspend fun saveUnloadNote(
+		operation: String,
+		note: Note,
+		expected: Note? = null,
+		linkOnly: Boolean = false,
+	): Int = withContext(NonCancellable) {
+		resumeUnloadWrite(operation, linkOnly)?.let { return@withContext it }
+		require(note.title.isNotBlank() && !note.hasUnreadableDocument)
+		require(note.id == expected?.id && (expected == null || !expected.hasUnreadableDocument))
+		val createdAt = expected?.creationTimestamp() ?: note.timestamp
+		val document = note.document.copy(createdAt = createdAt)
+		val receipt = dao.saveUnloadOnce(
+			operation, note.copy(content = document.encode()).toNoteEntity(), createdAt,
+			expected?.toNoteEntity(), linkOnly,
+		)
+		if (!linkOnly) getNote(receipt.noteId)?.takeIf { it.creationTimestamp() == receipt.noteCreatedAt }?.let {
+			afterSave(receipt.noteId, it.title, it.document)
+		}
+		receipt.noteId
+	}
+
+	private suspend fun afterSave(id: Int, title: String, document: NoteDocument) {
 		kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
 			com.example.cleannotes.data.reminders.ReminderScheduler.update(
 				context,
 				id,
-				note.title,
+				title,
 				if (!document.reminderCompleted) document.reminder else null,
 			)
 			if (com.example.cleannotes.data.export.NoteExport.folder(context) != null) {
 				try {
 					com.example.cleannotes.data.export.NoteExport.saveToFolder(
 						context,
-						note.title,
+						title,
 						document,
 						false,
 						"nota-$id.txt",
@@ -88,7 +126,6 @@ constructor(
 				}
 			}
 		}
-		return id
 	}
 
 
