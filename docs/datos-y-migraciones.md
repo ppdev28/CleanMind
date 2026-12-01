@@ -111,7 +111,7 @@ La restauración de estado depende del ciclo de vida de Android. No equivale a u
 
 ## Almacenamiento y copias del sistema
 
-No hay un backend de la aplicación ni una función propia de sincronización. El manifiesto declara `INTERNET` para obtener las vistas previas de los enlaces escritos por el usuario. No se necesita red para guardar ni consultar notas. Compartir texto delega la entrega en otra aplicación elegida por la persona.
+El manifiesto declara `INTERNET` para las vistas previas de enlaces y la sincronización opcional con Clean Mind Web. Las notas siguen en Room y pueden guardarse y consultarse sin conexión. Tras vincular un servidor, Android guarda el token y las correspondencias entre notas locales y remotas en `noBackupFilesDir`. Compartir texto delega la entrega en la aplicación que elijas.
 
 La configuración actual tiene `android:allowBackup="true"` y referencia archivos de reglas de backup y extracción. Esos archivos no implementan una política personalizada completa de inclusión/exclusión. Esta configuración permite la participación del sistema en copias o transferencias según su funcionamiento y ajustes; no es correcto prometer que los datos nunca puedan salir del dispositivo.
 

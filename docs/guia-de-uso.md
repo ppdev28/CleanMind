@@ -11,7 +11,7 @@ Clean Mind permite guardar ideas y apuntes personales en Android. No necesitas u
 | Recordar | Acceso a la colección de recordatorios. Su pantalla se titula «Recordatorios». |
 | Buscar | Resultados por título o contenido. |
 | Editor | Cabecera con título y propiedades, bloques, estado de guardado y barra de herramientas. |
-| Ajustes | Selección de apariencia e información sobre almacenamiento y recordatorios. |
+| Ajustes | Apariencia, IA, almacenamiento, sincronización web y recordatorios. |
 
 La barra inferior es una píldora flotante con los iconos de **Inicio, Notas, Recordar y Buscar**. El seleccionado queda dentro de un círculo. El botón con el icono de un lápiz escribiendo está a su derecha, en la misma fila, y abre una hoja con **Nueva nota** y **Nuevo recordatorio** desde cualquier pestaña. Con la IA activada, el botón **✦** aparece justo encima de **Nueva nota** y abre el panel del asistente. El contenido se desvanece al pasar por detrás. Buscar enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, los botones se ocultan y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera se oculta al bajar y reaparece al llegar al inicio. El cambio de vista está junto al engranaje de Ajustes. La pluma del propio icono de la app acompaña al nombre Clean Mind.
 
@@ -118,9 +118,15 @@ La selección se aplica al guardarse y se conserva en DataStore. No hay un botó
 
 ## Datos y límites
 
-Las notas se guardan localmente y se pueden consultar sin conexión. La aplicación no incluye autenticación, sincronización propia, cifrado específico de las notas ni exportación/importación de colecciones.
+Las notas se guardan localmente y se pueden consultar sin conexión. Android puede hacer copias de seguridad según la configuración del dispositivo. El token de vinculación web se guarda en el directorio privado excluido de las copias de Android. Consulta [Datos y migraciones](datos-y-migraciones.md).
 
-El manifiesto permite copias de seguridad del sistema. Por tanto, «sin sincronización propia» no equivale a garantizar que Android nunca respalde los datos. Consulta [Datos y migraciones](datos-y-migraciones.md) para conocer la configuración implementada.
+## Sincronizar con Clean Mind Web
+
+1. En Clean Mind Web, abre **Ajustes → Dispositivos y sincronización → Vincular dispositivo** para generar un código temporal.
+2. En Android, abre **Ajustes → Sincronización web** e introduce la dirección de tu servidor. Puedes añadir una segunda dirección en otra línea para alternar entre Tailscale y Wi-Fi local.
+3. Introduce el código y pulsa **Vincular**. El estado muestra cuándo terminó el primer intercambio. Puedes pulsar **Sincronizar** para pedir otro.
+
+Las notas y recordatorios se guardan primero en el dispositivo y se intercambian en ambos sentidos cuando hay conexión. La app busca cambios cada 20 segundos en primer plano con el editor cerrado. En segundo plano, Android decide cuándo ejecutar el trabajo periódico. Si se edita la misma nota en ambos lados, el servidor conserva una copia del conflicto. Puedes desvincular el dispositivo desde Android conservando sus notas locales o revocar su acceso desde la web.
 
 El historial de pruebas físicas está en [Pruebas](pruebas.md). Consulta la revisión de restauración del editor, FAB desplegable y cuadrícula en [Pruebas](pruebas.md).
 

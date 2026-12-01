@@ -35,6 +35,7 @@ import com.example.cleannotes.presentation.ui.motion.AppMotion
 import com.example.cleannotes.presentation.ui.settings.SettingsScreen
 import com.example.cleannotes.presentation.ui.settings.SettingsViewModel
 import com.example.cleannotes.presentation.ui.theme.CleanMindTheme
+import com.example.cleannotes.sync.SyncEngine
 
 @Composable
 fun NotesApp(
@@ -66,6 +67,11 @@ fun NotesApp(
 				}
 			} else {
 				val backStack = rememberNavBackStack(Destination.Notebook)
+				val editorOpen = backStack.any { it is Destination.Editor }
+				SideEffect { SyncEngine.protectEditor(editorOpen) }
+				DisposableEffect(Unit) {
+					onDispose { SyncEngine.protectEditor(false) }
+				}
 				LaunchedEffect(notificationNoteId) {
 					notificationNoteId?.let { id ->
 						val destination = Destination.Editor(noteId = id)
