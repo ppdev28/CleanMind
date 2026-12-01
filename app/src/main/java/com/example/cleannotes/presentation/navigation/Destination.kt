@@ -16,6 +16,9 @@ sealed interface Destination : NavKey {
 	data object AISettings : Destination
 
 	@Serializable
+	data object MindUnload : Destination
+
+	@Serializable
 	data class Editor(
 		val noteId: Int? = null,
 		val isReminder: Boolean = false,

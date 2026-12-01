@@ -25,6 +25,7 @@ fun CustomTopBar(
 	onToggleLayout: (() -> Unit)? = null,
 	gridLayout: Boolean = true,
 	layoutLabel: String = "Cambiar vista",
+	onMindUnload: (() -> Unit)? = null,
 ) {
 	TopAppBar(
 		modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
@@ -60,6 +61,11 @@ fun CustomTopBar(
 			}
 		},
 		actions = {
+			onMindUnload?.let { unload ->
+				IconButton(onClick = unload, modifier = Modifier.size(48.dp)) {
+					Icon(MindIcons.Notes, "Mind Unload")
+				}
+			}
 			onToggleLayout?.let { toggle ->
 				IconButton(onClick = toggle, modifier = Modifier.size(48.dp)) {
 					Icon(

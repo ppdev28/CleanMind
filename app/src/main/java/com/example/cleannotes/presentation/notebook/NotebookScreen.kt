@@ -141,6 +141,7 @@ fun NotebookScreen(
 	onClearDeletionError: () -> Unit = {},
 	/** Entry point to the assistant, absent while the AI is disabled. */
 	onAssistant: (() -> Unit)? = null,
+	onMindUnload: (() -> Unit)? = null,
 ) {
 	var searchFocusRequest by rememberSaveable { mutableIntStateOf(0) }
 	val topBarScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
@@ -272,6 +273,7 @@ fun NotebookScreen(
 					onSettings,
 					scrollBehavior = topBarScroll,
 					windowInsets = WindowInsets(0.dp),
+					onMindUnload = onMindUnload.takeIf { state.selectedTab == NotesTab.HOME && !selecting },
 					onToggleLayout = when (state.selectedTab) {
 						NotesTab.HOME -> ({ homeGrid = !homeGrid })
 						NotesTab.NOTES, NotesTab.SEARCH -> ({ grid = !grid })

@@ -32,6 +32,8 @@ import com.example.cleannotes.presentation.ui.edit_note.EditNoteScreen
 import com.example.cleannotes.presentation.ui.edit_note.EditorAIViewModel
 import com.example.cleannotes.presentation.ui.edit_note.EditorActions
 import com.example.cleannotes.presentation.ui.edit_note.viewmodel.EditNoteViewModel
+import com.example.cleannotes.presentation.ui.mindunload.MindUnloadScreen
+import com.example.cleannotes.presentation.ui.mindunload.MindUnloadViewModel
 import com.example.cleannotes.presentation.ui.motion.AppMotion
 import com.example.cleannotes.presentation.ui.settings.AppLockScreen
 import com.example.cleannotes.presentation.ui.settings.BiometricAction
@@ -168,8 +170,16 @@ fun NotesApp(
 										open(Destination.Editor(quickCapture = true))
 									},
 									onAssistant = openAssistant,
+									onMindUnload = { open(Destination.MindUnload) },
 								)
 								}
+							}
+							entry<Destination.MindUnload> {
+								MindUnloadScreen(
+									model = hiltViewModel<MindUnloadViewModel>(),
+									onBack = goBack,
+									onSettings = { open(Destination.AISettings) },
+								)
 							}
 							entry<Destination.Settings> {
 								SettingsScreen(
