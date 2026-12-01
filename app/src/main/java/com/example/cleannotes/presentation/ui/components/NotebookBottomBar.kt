@@ -76,7 +76,7 @@ fun NotebookBottomBar(
 					if (selected) {
 						Box(
 							Modifier.fillMaxWidth().aspectRatio(1f)
-								.background(colors.primary, CircleShape),
+								.background(colors.onPrimaryFixed, CircleShape),
 						)
 					}
 					Icon(

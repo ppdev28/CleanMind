@@ -38,7 +38,7 @@ fun NewNoteFab(
 		size = 64.dp,
 		containerColor = AccentBlue,
 		shape = RoundedCornerShape(20.dp),
-		iconSize = 42.dp,
+		iconSize = 36.dp,
 		iconOffsetX = (-1.5).dp,
 		modifier = modifier.semantics {
 			if (folderName != null) stateDescription = "Notas nuevas en $folderName"

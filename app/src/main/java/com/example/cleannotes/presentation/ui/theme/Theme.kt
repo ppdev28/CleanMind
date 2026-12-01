@@ -35,7 +35,7 @@ private val LightColors =
 		onTertiary = Gray0,
 		tertiaryContainer = BlueContainer,
 		onTertiaryContainer = BlueInk,
-		background = Gray150,
+		background = AccentBlueLightDimmed,
 		onBackground = Gray900,
 		surface = Color(0xFFFCFCFC),
 		onSurface = Gray900,
@@ -75,7 +75,7 @@ private val LightColors =
 private val DarkColors =
 	darkColorScheme(
 		primary = AccentBlueLight,
-		onPrimary = Color(0xFF21313D),
+		onPrimary = Color(0xFF7A98B0),
 		primaryContainer = Color(0xFF2B3B46),
 		onPrimaryContainer = Color(0xFFD4DFE7),
 		inversePrimary = AccentBlue,

@@ -5,11 +5,31 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -22,20 +42,43 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,19 +87,26 @@ import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.presentation.ui.ai.AIIcons
-import com.example.cleannotes.presentation.ui.components.ListEndSpace
-import com.example.cleannotes.presentation.ui.components.HomeAgenda
-import com.example.cleannotes.presentation.ui.components.NewNoteFab
-import com.example.cleannotes.presentation.ui.components.NotebookActionFab
-import com.example.cleannotes.presentation.ui.components.NotebookBottomBar
 import com.example.cleannotes.presentation.ui.components.ContentSheet
 import com.example.cleannotes.presentation.ui.components.CustomTopBar
+import com.example.cleannotes.presentation.ui.components.HomeAgenda
+import com.example.cleannotes.presentation.ui.components.ListEndSpace
+import com.example.cleannotes.presentation.ui.components.NewNoteFab
 import com.example.cleannotes.presentation.ui.components.NoteCreationSheet
-import com.example.cleannotes.presentation.ui.design.*
+import com.example.cleannotes.presentation.ui.components.NotebookActionFab
+import com.example.cleannotes.presentation.ui.components.NotebookBottomBar
+import com.example.cleannotes.presentation.ui.design.DesignIcon
+import com.example.cleannotes.presentation.ui.design.DesignNoteCard
+import com.example.cleannotes.presentation.ui.design.DesignSnackbarHost
+import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.presentation.ui.design.appSurface
 import com.example.cleannotes.presentation.ui.edit_note.ExportMenu
-import com.example.cleannotes.presentation.ui.folders.*
+import com.example.cleannotes.presentation.ui.folders.FolderGridHeader
+import com.example.cleannotes.presentation.ui.folders.FolderManager
+import com.example.cleannotes.presentation.ui.folders.FolderTile
+import com.example.cleannotes.presentation.ui.folders.MoveNoteSheet
 import com.example.cleannotes.presentation.ui.motion.AppMotion
-import com.example.cleannotes.presentation.ui.theme.AccentViolet
+import com.example.cleannotes.presentation.ui.theme.Gray600
 import com.example.cleannotes.presentation.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -250,7 +300,7 @@ fun NotebookScreen(
 					onMove = selectedNote?.takeUnless { it.isReminder }
 						?.let { note -> ({ moving = note; onClearFolderError() }) },
 					onPin = selectedNote?.let { note -> ({ onUpdateNote(note) { it.copy(pinned = !it.pinned) } }) },
-					pinned = selectedNote?.let { it.document.pinned } ?: false)
+					pinned = selectedNote?.document?.pinned ?: false)
 			}
 		},
 		bottomBar = {
@@ -300,7 +350,7 @@ fun NotebookScreen(
 								label = "Abrir asistente",
 								onClick = assistant,
 								size = AssistantFabSize,
-								containerColor = AccentViolet,
+								containerColor = Gray600,
 								iconOffsetX = (-0.5).dp,
 								enabled = active && !state.deletion.busy,
 							)
