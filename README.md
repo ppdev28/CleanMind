@@ -86,6 +86,6 @@ Los últimos ajustes de marca, agenda, iconos, formato y recordatorios están de
 
 La variante debug incluye [seis notas científicas breves](docs/ciencia-breve.md), que se incorporan una sola vez sin sobrescribir contenido. Release no instala muestras. La revisión se verificó localmente y en un realme RMX3370 tras recuperar la conexión USB; consulta los [resultados de pruebas](docs/pruebas.md).
 
-La revisión de la nota del dispositivo está descrita en [To Dos · 28 de noviembre](docs/to-dos-28-noviembre.md). Se implementan sus puntos 2–8; la biometría queda excluida por indicación del usuario.
+La revisión de la nota del dispositivo está descrita en [To Dos · 28 de noviembre](docs/to-dos-28-noviembre.md). El bloqueo biométrico se activa en Ajustes. [Guía de uso](docs/guia-de-uso.md#bloqueo-biométrico).
 
 La revisión de [barras, Home y editor](docs/barras-y-editor.md) restaura la navegación inferior Material 3 Expressive, mueve el dictado y retira concentración y archivo.

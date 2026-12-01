@@ -2,11 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
+        android:usesCleartextTraffic="true"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -16,6 +18,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.CleanMind"
         android:name=".NotesApplication">
+        <service android:name=".sync.SyncJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
         <receiver
             android:name=".data.reminders.ReminderReceiver"
             android:exported="false">
