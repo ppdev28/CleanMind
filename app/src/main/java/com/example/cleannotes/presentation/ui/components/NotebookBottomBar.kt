@@ -1,5 +1,6 @@
 package com.example.cleannotes.presentation.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -33,12 +34,13 @@ fun NotebookBottomBar(
 	Surface(
 		modifier = modifier,
 		shape = CircleShape,
-		color = colors.surfaceContainer,
-		contentColor = colors.primary,
+		color = colors.surfaceContainerHighest,
+		contentColor = colors.onPrimaryContainer,
+		border = BorderStroke(1.dp, colors.outlineVariant),
 		shadowElevation = 4.dp,
 	) {
 		Row(
-			Modifier.widthIn(max = 268.dp).fillMaxWidth().padding(4.dp).selectableGroup(),
+			Modifier.widthIn(max = 300.dp).fillMaxWidth().padding(4.dp).selectableGroup(),
 			horizontalArrangement = Arrangement.SpaceBetween,
 		) {
 			NotesTab.entries.forEach { tab ->
@@ -74,13 +76,13 @@ fun NotebookBottomBar(
 					if (selected) {
 						Box(
 							Modifier.fillMaxWidth().aspectRatio(1f)
-								.background(colors.primaryContainer, CircleShape),
+								.background(colors.primary, CircleShape),
 						)
 					}
 					Icon(
 						icon,
 						null,
-						tint = (if (selected) colors.onPrimaryContainer else LocalContentColor.current)
+						tint = (if (selected) colors.onPrimary else LocalContentColor.current)
 							.copy(alpha = if (enabled) 1f else 0.38f),
 					)
 				}

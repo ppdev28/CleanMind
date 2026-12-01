@@ -2,11 +2,13 @@ package com.example.cleannotes.presentation.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -35,6 +37,7 @@ fun NewNoteFab(
 		onClick = onClick,
 		size = 64.dp,
 		containerColor = AccentBlue,
+		shape = RoundedCornerShape(20.dp),
 		iconSize = 42.dp,
 		iconOffsetX = (-1.5).dp,
 		modifier = modifier.semantics {
@@ -54,6 +57,7 @@ internal fun NotebookActionFab(
 	enabled: Boolean = true,
 	iconSize: Dp = 24.dp,
 	iconOffsetX: Dp = 0.dp,
+	shape: Shape = CircleShape,
 ) {
 	val colors = MaterialTheme.colorScheme
 	Surface(
@@ -61,7 +65,7 @@ internal fun NotebookActionFab(
 		enabled = enabled,
 		color = if (enabled) containerColor else colors.onSurface.copy(alpha = 0.12f),
 		contentColor = if (enabled) Gray0 else colors.onSurface.copy(alpha = 0.38f),
-		shape = CircleShape,
+		shape = shape,
 		shadowElevation = 12.dp,
 		modifier =
 			modifier.size(size).semantics {

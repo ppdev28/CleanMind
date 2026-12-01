@@ -23,6 +23,14 @@ class AppColorsTest {
 			val colors = appColors(dark)
 			val noteCard = if (dark) colors.surfaceContainerLow else AccentBlueLightDimmed
 			assertEquals(if (dark) 0xFFA1BDD2.toInt() else 0xFF3E7194.toInt(), colors.primary.toArgb())
+			assertTrue(
+				"dark=$dark: inactive navigation icons",
+				ColorUtils.calculateContrast(colors.onPrimaryContainer.toArgb(), colors.surfaceContainerHighest.toArgb()) >= 7.0,
+			)
+			assertTrue(
+				"dark=$dark: active navigation indicator",
+				ColorUtils.calculateContrast(colors.primary.toArgb(), colors.surfaceContainerHighest.toArgb()) >= 3.0,
+			)
 			listOf(
 				colors.onSurface to colors.surface, colors.onBackground to colors.background,
 				colors.onSurfaceVariant to colors.surfaceContainerHighest,

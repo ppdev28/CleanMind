@@ -2,8 +2,8 @@
 
 ## Navegación y Home
 
-- La navegación es una píldora flotante de 64 dp de alto, con los iconos de Inicio, Notas, Recordar y Buscar. Un círculo indica el destino seleccionado. La píldora y el botón de creación se centran en una sola fila. Cuando la IA está activada, el botón **✦** de 54 dp se centra justo encima del botón de creación.
-- El botón circular con el icono de un lápiz escribiendo, anunciado como «Nueva nota», mide 64 dp, muestra el icono a 42 dp y tiene fondo azul acero. Está al extremo derecho de la fila y abre la hoja **Crear**, con Nueva nota y Nuevo recordatorio desde cualquier pestaña, incluida Inicio. Se oculta durante la selección múltiple y con el teclado abierto.
+- La navegación es una píldora flotante de 64 dp de alto, con los iconos de Inicio, Notas, Recordar y Buscar. Un círculo azul acero de alto contraste indica el destino seleccionado. La píldora y el botón de creación se centran en una sola fila. Cuando la IA está activada, el botón **✦** de 54 dp se centra justo encima del botón de creación.
+- El botón cuadrado con esquinas redondeadas y el icono de un lápiz escribiendo, anunciado como «Nueva nota», mide 64 dp, muestra el icono a 42 dp y tiene fondo azul acero. Está al extremo derecho de la fila y abre la hoja **Crear**, con Nueva nota y Nuevo recordatorio desde cualquier pestaña, incluida Inicio. Se oculta durante la selección múltiple y con el teclado abierto.
 - Buscar enfoca el campo al entrar. La barra se oculta con el teclado de búsqueda y reaparece al cerrarlo.
 - Nuevo recordatorio está en la hoja Crear y en el **+** de la cabecera de Recordar, también cuando hay avisos en la colección.
 - Inicio y Notas tienen 24 dp de margen superior en su contenido. Inicio conserva fechas y agrupación por creación, sin barra de búsqueda ni título «Tu agenda». El cambio entre cuadrícula y agenda está junto a Ajustes. En Notas y Buscar, el mismo lugar cambia lista/cuadrícula.
@@ -28,7 +28,7 @@ Se eliminan concentración y archivo del editor y el menú de las notas. Las not
 
 ## Contraste
 
-La app usa fondos casi negros y blanco roto, texto gris y contornos suaves. El azul acero es el acento principal. Crear usa `#3E7194` y el botón del asistente usa `#76529B`. El contenido contrasta con las barras. Oscuro utiliza cabecera `#141414`, contenido `#0A0A0A`, barras de los editores `#1F1F1F` y texto `#DCDCDC`; claro utiliza cabecera `#EEEEEE`, contenido `#FCFCFC`, tarjetas de notas `#E8EBEF`, barras de los editores `#EEEEEE` y texto `#3C3C3C`. La navegación principal usa gris claro (`#EEEEEE`) con iconos azul acero (`#3E7194`) en claro, y gris oscuro (`#1F1F1F`) con iconos azul acero claro (`#A1BDD2`) en oscuro. No hay selector de paletas ni temas propios. Los errores conservan su color semántico.
+La app usa fondos casi negros y blanco roto, texto gris y contornos suaves. El azul acero es el acento principal. Crear usa `#3E7194` y el botón del asistente usa `#76529B`. El contenido contrasta con las barras. Oscuro utiliza cabecera `#141414`, contenido `#0A0A0A`, barras de los editores `#1F1F1F` y texto `#F5F5F5`; claro utiliza cabecera `#EEEEEE`, contenido `#FCFCFC`, tarjetas de notas `#E8EBEF`, barras de los editores `#EEEEEE` y texto `#1C1C1C`. La navegación principal usa gris claro (`#E5E5E5`) con iconos azul oscuro en claro, y gris carbón (`#333333`) con iconos azul muy claro en oscuro. No hay selector de paletas ni temas propios. Los errores conservan su color semántico.
 
 ## Verificación
 
