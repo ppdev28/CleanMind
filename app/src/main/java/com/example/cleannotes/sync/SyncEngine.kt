@@ -1,0 +1,655 @@
+package com.example.cleannotes.sync
+
+import android.app.Activity
+import android.app.Application
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
+import android.content.ComponentName
+import android.content.Context
+import android.os.Bundle
+import android.util.AtomicFile
+import androidx.room.withTransaction
+import com.example.cleannotes.data.reminders.ReminderScheduler
+import com.example.cleannotes.data.source.FolderEntity
+import com.example.cleannotes.data.source.NoteDatabase
+import com.example.cleannotes.data.source.NoteEntity
+import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.model.folderNameKey
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.URI
+import java.security.MessageDigest
+import java.util.UUID
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface SyncDatabaseEntry {
+    fun database(): NoteDatabase
+}
+
+object SyncEngine {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mutex = Mutex()
+    @Volatile var editing = false
+    @Volatile private var editingEpoch = 0L
+    @Volatile private var started = 0
+    val status = MutableStateFlow("Sin vincular")
+
+    fun protectEditor(active: Boolean) {
+        if (editing != active) {
+            editingEpoch++
+            editing = active
+        }
+    }
+
+    private fun stateFile(context: Context) =
+        AtomicFile(File(context.noBackupFilesDir, "cleanmind-sync.json"))
+
+    private fun read(context: Context): JSONObject =
+        try {
+            JSONObject(
+                stateFile(context).openRead().use { it.readBytes().toString(Charsets.UTF_8) }
+            )
+        } catch (_: java.io.FileNotFoundException) {
+            JSONObject()
+        }
+
+    private fun write(context: Context, state: JSONObject) {
+        val file = stateFile(context)
+        val out = file.startWrite()
+        try {
+            out.write(state.toString().toByteArray())
+            file.finishWrite(out)
+        } catch (e: Exception) {
+            file.failWrite(out)
+            throw e
+        }
+    }
+
+    fun configured(context: Context) =
+        runCatching { read(context).optString("token").isNotEmpty() }.getOrDefault(false)
+
+    fun configuredUrls(context: Context): String =
+        runCatching { read(context).optString("urls") }.getOrDefault("")
+
+    fun install(app: Application) {
+        app.registerActivityLifecycleCallbacks(
+            object : Application.ActivityLifecycleCallbacks {
+                override fun onActivityStarted(a: Activity) {
+                    started++
+                }
+
+                override fun onActivityStopped(a: Activity) {
+                    started = (started - 1).coerceAtLeast(0)
+                }
+
+                override fun onActivityCreated(a: Activity, b: Bundle?) {}
+
+                override fun onActivityResumed(a: Activity) {}
+
+                override fun onActivityPaused(a: Activity) {}
+
+                override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}
+
+                override fun onActivityDestroyed(a: Activity) {}
+            }
+        )
+        scope.launch {
+            while (isActive) {
+                delay(20_000)
+                if (started > 0 && !editing) run(app)
+            }
+        }
+        val job =
+            JobInfo.Builder(8606, ComponentName(app, SyncJob::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPeriodic(15 * 60 * 1000L)
+                .setPersisted(true)
+                .build()
+        (app.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).schedule(job)
+    }
+
+    fun request(context: Context) {
+        scope.launch { run(context.applicationContext) }
+    }
+
+    fun pair(context: Context, urls: String, code: String) {
+        scope.launch {
+            mutex.withLock {
+                try {
+                    status.value = "Vinculando…"
+                    val result =
+                        JSONObject(
+                            request(
+                                    urls,
+                                    "/api/sync/pair",
+                                    "POST",
+                                    "",
+                                    JSONObject()
+                                        .put("code", code.trim())
+                                        .put("name", android.os.Build.MODEL)
+                                        .toString()
+                                        .toByteArray(),
+                                )
+                                .toString(Charsets.UTF_8)
+                        )
+                    write(
+                        context,
+                        JSONObject()
+                            .put("token", result.getString("token"))
+                            .put("urls", urls.trim())
+                            .put("bindings", JSONObject())
+                            .put("uploaded", JSONObject()),
+                    )
+                    status.value = "Vinculado. Sincronizando…"
+                } catch (e: Exception) {
+                    status.value = e.message ?: "No se pudo vincular"
+                }
+            }
+            run(context)
+        }
+    }
+
+    fun disconnect(context: Context) {
+        scope.launch {
+            mutex.withLock {
+                stateFile(context).delete()
+                status.value = "Sin vincular. Las notas locales se conservan."
+            }
+        }
+    }
+
+    fun hash(value: String): String =
+        MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString("") {
+            "%02x".format(it)
+        }
+
+    fun fingerprint(n: NoteEntity, folder: String) =
+        hash(JSONArray().put(n.title).put(n.content).put(n.isReminder).put(folder).toString())
+
+    fun privateUrl(value: String): String {
+        val uri = URI(value.trim().trimEnd('/'))
+        require(
+            uri.scheme in listOf("http", "https") &&
+                uri.host != null &&
+                uri.userInfo == null &&
+                uri.query == null &&
+                uri.fragment == null &&
+                uri.path.orEmpty().isEmpty()
+        ) {
+            "Introduce la dirección del servidor, sin ruta ni credenciales."
+        }
+        val addresses = InetAddress.getAllByName(uri.host)
+        require(
+            addresses.isNotEmpty() &&
+                addresses.all { address ->
+                    val b = address.address
+                    address.isSiteLocalAddress ||
+                        address.isLoopbackAddress ||
+                        (b.size == 4 &&
+                            (b[0].toInt() and 255) == 100 &&
+                            (b[1].toInt() and 255) in 64..127) ||
+                        (b.size == 16 && (b[0].toInt() and 254) == 252)
+                }
+        ) {
+            "Usa una dirección privada de LAN o Tailscale."
+        }
+        return uri.toString()
+    }
+
+    private fun request(
+        urls: String,
+        route: String,
+        method: String,
+        token: String,
+        body: ByteArray? = null,
+        binary: Boolean = false,
+    ): ByteArray {
+        var failure: Exception? = null
+        for (url in urls.lines().map(String::trim).filter(String::isNotBlank)) {
+            var connection: HttpURLConnection? = null
+            try {
+                connection =
+                    java.net.URL(privateUrl(url) + route).openConnection() as HttpURLConnection
+                connection.requestMethod = method
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 6000
+                connection.readTimeout = 15000
+                if (token.isNotBlank())
+                    connection.setRequestProperty("Authorization", "Bearer $token")
+                if (body != null) {
+                    connection.doOutput = true
+                    connection.setRequestProperty(
+                        "Content-Type",
+                        if (binary) "application/octet-stream" else "application/json",
+                    )
+                    connection.setFixedLengthStreamingMode(body.size)
+                    connection.outputStream.use { it.write(body) }
+                }
+                val code = connection.responseCode
+                if (code == 401)
+                    throw IllegalArgumentException(
+                        "Código inválido o dispositivo desvinculado. Vuelve a vincularlo desde Ajustes."
+                    )
+                if (code !in 200..299)
+                    throw java.io.IOException(
+                        "El servidor respondió $code. Se conservan las notas locales."
+                    )
+                return connection.inputStream.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val bytes = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(bytes)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 32 * 1024 * 1024) { "Respuesta demasiado grande" }
+                        output.write(bytes, 0, count)
+                    }
+                    output.toByteArray()
+                }
+            } catch (e: IllegalArgumentException) {
+                throw e
+            } catch (e: Exception) {
+                failure = e
+            } finally {
+                connection?.disconnect()
+            }
+        }
+        throw failure ?: java.io.IOException("Configura la dirección de tu servidor.")
+    }
+
+    private fun safeName(name: String) =
+        name.isNotEmpty() &&
+            name.length < 180 &&
+            name != "." &&
+            name != ".." &&
+            name.none { it == '/' || it == '\\' || it.code < 32 }
+
+    private fun assets(content: String): List<Pair<String, String>> {
+        val d = NoteDocument.decode(content)
+        return d.imageNames.distinct().map { "images" to it } + d.files.map { "files" to it.name }
+    }
+
+    private fun localAsset(context: Context, kind: String, name: String): File {
+        require(safeName(name)) { "Nombre de adjunto inválido" }
+        return File(
+            File(context.filesDir, if (kind == "images") "note_images" else "note_files"),
+            name,
+        )
+    }
+
+    private fun route(kind: String, name: String) =
+        "/api/sync/assets/$kind/" + java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+
+    fun remap(content: String, mapping: Map<Int, Int>): String {
+        val end = content.indexOf('\n')
+        if (
+            end < 0 ||
+                !content.startsWith("\u001e") ||
+                !content
+                    .substring(0, end)
+                    .matches(Regex("\u001e(CleanMind|CleanNotes):document:[12]"))
+        )
+            return content
+        return runCatching {
+                val d = JSONObject(content.substring(end + 1))
+                var changed = false
+                fun marks(items: JSONArray?) {
+                    if (items != null)
+                        for (i in 0 until items.length()) {
+                            val m = items.getJSONObject(i)
+                            if (m.optString("kind") == "ref") {
+                                val old = m.optInt("value")
+                                val next = mapping[old] ?: 0
+                                if (next != old) {
+                                    m.put("value", next)
+                                    changed = true
+                                }
+                            }
+                        }
+                }
+                marks(d.optJSONArray("marks"))
+                val blocks = d.optJSONArray("blocks")
+                if (blocks != null)
+                    for (i in 0 until blocks.length()) {
+                        val c = blocks.getJSONObject(i).optJSONObject("content") ?: continue
+                        marks(c.optJSONArray("marks"))
+                        if (c.optString("type") == "note") {
+                            val old = c.optInt("noteId")
+                            val next = mapping[old] ?: 0
+                            if (next != old) {
+                                c.put("noteId", next)
+                                changed = true
+                            }
+                        }
+                    }
+                if (changed) content.substring(0, end + 1) + d.toString() else content
+            }
+            .getOrDefault(content)
+    }
+
+    suspend fun run(context: Context) =
+        mutex.withLock {
+            if (editing) return@withLock
+            try {
+                val state = read(context)
+                val token = state.optString("token")
+                if (token.isBlank()) return@withLock
+                val urls = state.getString("urls")
+                val bindings = state.optJSONObject("bindings") ?: JSONObject()
+                val uploaded = state.optJSONObject("uploaded") ?: JSONObject()
+                val database =
+                    EntryPointAccessors.fromApplication(
+                            context.applicationContext,
+                            SyncDatabaseEntry::class.java,
+                        )
+                        .database()
+                val dao = database.noteDao
+                val snapshot =
+                    database.withTransaction {
+                        dao.observeNotes().first() to dao.observeFolders().first()
+                    }
+                val folders = snapshot.second.associate { it.id to it.name }
+                val captured =
+                    snapshot.first.associate {
+                        it.id!! to fingerprint(it, folders[it.folderId].orEmpty())
+                    }
+                val changes = JSONArray()
+                val ids = snapshot.first.map { it.id.toString() }.toSet()
+                for (note in snapshot.first) {
+                    val id = note.id.toString()
+                    var b = bindings.optJSONObject(id)
+                    val createdAt = NoteDocument.decode(note.content).createdAt ?: note.timestamp
+                    if (
+                        b == null ||
+                            b.optBoolean("deleted") ||
+                            (b.has("createdAt") && b.optLong("createdAt") != createdAt)
+                    ) {
+                        if (b != null && !b.optBoolean("deleted") && b.optInt("serverId") > 0)
+                            changes.put(
+                                JSONObject()
+                                    .put("key", b.getString("key"))
+                                    .put("localId", note.id)
+                                    .put("serverId", b.getInt("serverId"))
+                                    .put("baseRevision", b.getInt("revision"))
+                                    .put("deleted", true)
+                                    .put(
+                                        "operationId",
+                                        hash(
+                                            b.getString("key") +
+                                                b.getInt("revision") +
+                                                "reused-delete"
+                                        ),
+                                    )
+                            )
+                        b = JSONObject().put("key", UUID.randomUUID().toString()).put("revision", 0)
+                        bindings.put(id, b)
+                    }
+                    b.put("createdAt", createdAt)
+                    val fingerprint = captured[note.id]!!
+                    if (b.optString("fingerprint") != fingerprint) {
+                        for ((kind, name) in assets(note.content)) {
+                            val file = localAsset(context, kind, name)
+                            if (!file.exists()) continue
+                            require(file.length() <= 25 * 1024 * 1024) {
+                                "Adjunto demasiado grande"
+                            }
+                            val bytes = file.readBytes()
+                            val stamp = hash(java.util.Base64.getEncoder().encodeToString(bytes))
+                            val assetKey = "$kind/$name"
+                            if (uploaded.optString(assetKey) != stamp) {
+                                request(urls, route(kind, name), "PUT", token, bytes, true)
+                                uploaded.put(assetKey, stamp)
+                            }
+                        }
+                        val payload =
+                            JSONObject()
+                                .put("title", note.title)
+                                .put("content", note.content)
+                                .put("isReminder", note.isReminder)
+                                .put("folderName", folders[note.folderId].orEmpty())
+                        changes.put(
+                            JSONObject()
+                                .put("key", b.getString("key"))
+                                .put("localId", note.id)
+                                .put("serverId", b.optInt("serverId", 0))
+                                .put("baseRevision", b.optInt("revision", 0))
+                                .put(
+                                    "operationId",
+                                    hash(b.getString("key") + b.optInt("revision") + fingerprint),
+                                )
+                                .put("note", payload)
+                        )
+                    }
+                }
+                for (id in bindings.keys().asSequence().toList()) {
+                    val b = bindings.getJSONObject(id)
+                    if (id !in ids && b.optInt("serverId") > 0 && !b.optBoolean("deleted")) {
+                        changes.put(
+                            JSONObject()
+                                .put("key", b.getString("key"))
+                                .put("localId", id.toInt())
+                                .put("serverId", b.getInt("serverId"))
+                                .put("baseRevision", b.getInt("revision"))
+                                .put("deleted", true)
+                                .put(
+                                    "operationId",
+                                    hash(b.getString("key") + b.getInt("revision") + "deleted"),
+                                )
+                        )
+                    }
+                }
+                // Persist identity and retry keys before the request. A lost response must not
+                // duplicate notes.
+                state.put("bindings", bindings).put("uploaded", uploaded)
+                write(context, state)
+                val identities = JSONArray()
+                for (id in ids) {
+                    val b = bindings.getJSONObject(id)
+                    if (b.optInt("serverId") > 0 && !b.optBoolean("deleted")) {
+                        identities.put(
+                            JSONObject()
+                                .put("key", b.getString("key"))
+                                .put("localId", id.toInt())
+                                .put("serverId", b.getInt("serverId"))
+                        )
+                    }
+                }
+                status.value = "Sincronizando…"
+                val result =
+                    JSONObject(
+                        request(
+                                urls,
+                                "/api/sync/exchange",
+                                "POST",
+                                token,
+                                JSONObject()
+                                    .put("protocol", 1)
+                                    .put("changes", changes)
+                                    .put("identities", identities)
+                                    .toString()
+                                    .toByteArray(),
+                            )
+                            .toString(Charsets.UTF_8)
+                    )
+                val acks = result.getJSONArray("acknowledgements")
+                var conflicts = 0
+                for (i in 0 until acks.length()) {
+                    val ack = acks.getJSONObject(i)
+                    if (ack.optBoolean("conflict") || ack.has("conflictId")) conflicts++
+                    for (id in bindings.keys()) {
+                        val b = bindings.getJSONObject(id)
+                        if (b.optString("key") == ack.getString("key"))
+                            b.put("serverId", ack.getInt("serverId"))
+                    }
+                }
+                val remote = result.getJSONArray("notes")
+                for (i in 0 until remote.length()) {
+                    val n = remote.getJSONObject(i)
+                    if (n.optBoolean("deleted")) continue
+                    for ((kind, name) in assets(n.getString("content"))) {
+                        val file = localAsset(context, kind, name)
+                        if (!file.exists()) {
+                            val bytes = request(urls, route(kind, name), "GET", token)
+                            file.parentFile!!.mkdirs()
+                            val atomic = AtomicFile(file)
+                            val out = atomic.startWrite()
+                            try {
+                                out.write(bytes)
+                                atomic.finishWrite(out)
+                            } catch (e: Exception) {
+                                atomic.failWrite(out)
+                                throw e
+                            }
+                        }
+                    }
+                }
+                if (editing) {
+                    write(context, state)
+                    status.value = "Cambios enviados. Cierra el editor para recibir novedades."
+                    return@withLock
+                }
+                val epoch = editingEpoch
+                val applied = mutableListOf<NoteEntity>()
+                val deleted = mutableSetOf<Int>()
+                database.withTransaction {
+                    check(!editing && epoch == editingEpoch) {
+                        "El editor está abierto. Se reintentará después."
+                    }
+                    val live = dao.observeNotes().first().associateBy { it.id!! }
+                    val liveFolders = dao.observeFolders().first().associate { it.id to it.name }
+                    val serverToLocal = mutableMapOf<Int, Int>()
+                    for (id in bindings.keys()) {
+                        val b = bindings.getJSONObject(id)
+                        if (b.optInt("serverId") > 0)
+                            serverToLocal[b.getInt("serverId")] = id.toInt()
+                    }
+                    // Allocate local IDs before translating references between notes.
+                    for (i in 0 until remote.length()) {
+                        val n = remote.getJSONObject(i)
+                        val sid = n.getInt("id")
+                        if (!n.optBoolean("deleted") && sid !in serverToLocal) {
+                            val local =
+                                dao.insertNote(
+                                        NoteEntity(
+                                            title = n.getString("title"),
+                                            content = n.getString("content"),
+                                            timestamp = n.getLong("timestamp"),
+                                            isReminder = n.getBoolean("isReminder"),
+                                        )
+                                    )
+                                    .toInt()
+                            serverToLocal[sid] = local
+                            bindings.put(
+                                local.toString(),
+                                JSONObject()
+                                    .put("key", UUID.randomUUID().toString())
+                                    .put("serverId", sid)
+                                    .put("revision", 0),
+                            )
+                        }
+                    }
+                    for (i in 0 until remote.length()) {
+                        val n = remote.getJSONObject(i)
+                        val sid = n.getInt("id")
+                        val local = serverToLocal[sid] ?: continue
+                        val old = live[local]
+                        val b = bindings.getJSONObject(local.toString())
+                        if (
+                            old != null &&
+                                fingerprint(old, liveFolders[old.folderId].orEmpty()) !=
+                                    captured[local]
+                        )
+                            continue
+                        if (old == null && captured.containsKey(local))
+                            continue // Deleted locally during network I/O.
+                        if (n.optBoolean("deleted")) {
+                            if (old != null) {
+                                dao.deleteNotes(listOf(local))
+                                deleted += local
+                            }
+                            b.put("revision", n.getInt("revision")).put("deleted", true)
+                            continue
+                        }
+                        if (old == null && b.optBoolean("deleted")) continue
+                        val folder = n.optString("folderName")
+                        var folderId: Int? = null
+                        if (folder.isNotBlank() && !n.getBoolean("isReminder")) {
+                            val match =
+                                dao.observeFolders().first().find {
+                                    it.nameKey == folderNameKey(folder)
+                                }
+                            folderId =
+                                match?.id
+                                    ?: dao.insertFolder(
+                                            FolderEntity(
+                                                name = folder,
+                                                nameKey = folderNameKey(folder),
+                                            )
+                                        )
+                                        .toInt()
+                        }
+                        val incoming =
+                            NoteEntity(
+                                local,
+                                n.getString("title"),
+                                remap(n.getString("content"), serverToLocal),
+                                n.getLong("timestamp"),
+                                n.getBoolean("isReminder"),
+                                folderId,
+                            )
+                        if (old != incoming) {
+                            dao.insertNote(incoming)
+                            applied += incoming
+                        }
+                        b.put("revision", n.getInt("revision"))
+                            .put("fingerprint", fingerprint(incoming, folder))
+                            .put("deleted", false)
+                            .put(
+                                "createdAt",
+                                NoteDocument.decode(incoming.content).createdAt
+                                    ?: incoming.timestamp,
+                            )
+                    }
+                    check(!editing && epoch == editingEpoch) {
+                        "Se abrió el editor. Se reintentará después."
+                    }
+                }
+                state.put("bindings", bindings).put("lastSync", System.currentTimeMillis())
+                write(context, state)
+                for (n in applied) {
+                    val d = NoteDocument.decode(n.content)
+                    ReminderScheduler.update(
+                        context,
+                        n.id!!,
+                        n.title,
+                        if (d.reminderCompleted) null else d.reminder,
+                    )
+                }
+                ReminderScheduler.cancel(context, deleted)
+                status.value =
+                    if (conflicts > 0)
+                        "Sincronizado. Se conservaron $conflicts copias de conflicto."
+                    else
+                        "Sincronizado · " +
+                            java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
+                                .format(java.util.Date())
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                status.value = e.message ?: "Sin conexión. Las notas locales se conservan."
+            }
+        }
+}

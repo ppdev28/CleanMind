@@ -27,6 +27,7 @@ import com.example.cleannotes.presentation.ui.components.ScreenTopBar
 import com.example.cleannotes.presentation.ui.design.DesignRow
 import com.example.cleannotes.presentation.ui.design.MindIcons
 import com.example.cleannotes.presentation.ui.design.appSurface
+import com.example.cleannotes.sync.SyncSettings
 
 @Composable
 fun SettingsScreen(
@@ -113,6 +114,13 @@ fun SettingsScreen(
 					color = Color.Transparent,
 				) {
 					Column(Modifier.padding(20.dp)) { storageContent() }
+				}
+				Surface(
+					modifier = Modifier.appSurface(RoundedCornerShape(22.dp)),
+					shape = RoundedCornerShape(22.dp),
+					color = Color.Transparent,
+				) {
+					Box(Modifier.padding(20.dp)) { SyncSettings() }
 				}
 				Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 					Icon(
