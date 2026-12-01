@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -37,6 +38,8 @@ fun SettingsScreen(
 	onRetry: () -> Unit,
 	storageContent: @Composable () -> Unit = { StorageSettings() },
 	onOpenAI: () -> Unit = {},
+	biometricAvailabilityMessage: Int? = null,
+	onBiometricLockChange: (Boolean) -> Unit = {},
 ) {
 	val context = LocalContext.current
 	Scaffold(
@@ -102,6 +105,7 @@ fun SettingsScreen(
 							}
 					}
 				}
+				BiometricLockSettings(state, biometricAvailabilityMessage, onBiometricLockChange)
 				DesignRow(
 					"Inteligencia artificial",
 					AIIcons.Spark,
@@ -113,7 +117,11 @@ fun SettingsScreen(
 					shape = RoundedCornerShape(22.dp),
 					color = Color.Transparent,
 				) {
-					Column(Modifier.padding(20.dp)) { storageContent() }
+					Column(Modifier.padding(20.dp)) {
+						storageContent()
+						Spacer(Modifier.height(24.dp))
+						com.example.cleannotes.sync.SyncSettings()
+					}
 				}
 				Surface(
 					modifier = Modifier.appSurface(RoundedCornerShape(22.dp)),
@@ -168,6 +176,50 @@ fun SettingsScreen(
 						color = MaterialTheme.colorScheme.onSurfaceVariant,
 					)
 				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun BiometricLockSettings(
+	state: SettingsUiState,
+	availabilityMessage: Int?,
+	onChange: (Boolean) -> Unit,
+) {
+	val checked = state.biometricLockEnabled == true
+	val enabled = state.biometricLockEnabled != null && !state.isAuthenticating &&
+		(checked || availabilityMessage == null)
+	val shape = RoundedCornerShape(22.dp)
+	Surface(modifier = Modifier.appSurface(shape), shape = shape, color = Color.Transparent) {
+		Column {
+			Row(
+				modifier = Modifier.fillMaxWidth()
+					.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+					.padding(20.dp),
+				horizontalArrangement = Arrangement.spacedBy(16.dp),
+				verticalAlignment = Alignment.CenterVertically,
+			) {
+				Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+					Text(stringResource(R.string.biometric_lock), style = MaterialTheme.typography.bodyLarge)
+					Text(
+						stringResource(
+							if (checked) R.string.biometric_lock_body
+							else availabilityMessage ?: R.string.biometric_lock_body,
+						),
+						style = MaterialTheme.typography.bodySmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+					)
+				}
+				Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+			}
+			state.authenticationError?.let { error ->
+				Text(
+					error,
+					modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+					color = MaterialTheme.colorScheme.error,
+					style = MaterialTheme.typography.bodySmall,
+				)
 			}
 		}
 	}

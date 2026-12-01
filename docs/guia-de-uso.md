@@ -4,16 +4,22 @@ Clean Mind permite guardar ideas y apuntes personales en Android. No necesitas u
 
 ## Pantallas
 
-| Zona | Qué muestra |
-| --- | --- |
-| Inicio | Cuadrícula de notas agrupadas por fecha de creación, con opción de agenda vertical. |
-| Notas | Notas normales, sin incluir recordatorios. |
-| Recordar | Acceso a la colección de recordatorios. Su pantalla se titula «Recordatorios». |
-| Buscar | Resultados por título o contenido. |
-| Editor | Cabecera con título y propiedades, bloques, estado de guardado y barra de herramientas. |
-| Ajustes | Apariencia, IA, almacenamiento, sincronización web y recordatorios. |
+| Zona | Qué muestra                                                                              |
+| --- |------------------------------------------------------------------------------------------|
+| Inicio | Cuadrícula de notas agrupadas por fecha de creación, con opción de agenda vertical.      |
+| Notas | Notas normales, sin incluir recordatorios.                                               |
+| Recordar | Acceso a la colección de recordatorios. Su pantalla se titula «Recordatorios».           |
+| Buscar | Resultados por título o contenido.                                                       |
+| Editor | Cabecera con título y propiedades, bloques, estado de guardado y barra de herramientas.  |
+| Ajustes | Apariencia, IA, almacenamiento, bloqueo biométrico , sincronización web y recordatorios. |
 
 La barra inferior es una píldora flotante con los iconos de **Inicio, Notas, Recordar y Buscar**. El seleccionado queda dentro de un círculo. El botón con el icono de un lápiz escribiendo está a su derecha, en la misma fila, y abre una hoja con **Nueva nota** y **Nuevo recordatorio** desde cualquier pestaña. Con la IA activada, el botón **✦** aparece justo encima de **Nueva nota** y abre el panel del asistente. El contenido se desvanece al pasar por detrás. Buscar enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, los botones se ocultan y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera se oculta al bajar y reaparece al llegar al inicio. El cambio de vista está junto al engranaje de Ajustes. La pluma del propio icono de la app acompaña al nombre Clean Mind.
+
+## Bloqueo biométrico
+
+Activa **Bloqueo biométrico** en **Ajustes** y confirma tu identidad en el diálogo de Android. Para activarlo necesitas una huella o un rostro compatible registrado. Después, la app pide desbloqueo al abrirla o al volver de segundo plano, incluso al entrar desde un aviso. Puedes usar la biometría o el PIN, patrón o contraseña del dispositivo. Desactivar el bloqueo también requiere confirmación.
+
+Con el bloqueo activo se oculta la vista previa en Recientes. En Android 12L y anteriores también se impiden las capturas de la app. El bloqueo protege el acceso a la interfaz; los archivos exportados conservan su formato habitual.
 
 ## Crear una nota
 

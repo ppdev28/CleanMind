@@ -11,5 +11,6 @@ class NotesApplication : Application() {
 		super.onCreate()
 		installDevelopmentContent(this)
 		SyncEngine.install(this)
+		com.example.cleannotes.sync.SyncEngine.install(this)
 	}
 }

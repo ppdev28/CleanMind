@@ -32,6 +32,8 @@ import com.example.cleannotes.presentation.ui.edit_note.EditorAIViewModel
 import com.example.cleannotes.presentation.ui.edit_note.EditorActions
 import com.example.cleannotes.presentation.ui.edit_note.viewmodel.EditNoteViewModel
 import com.example.cleannotes.presentation.ui.motion.AppMotion
+import com.example.cleannotes.presentation.ui.settings.AppLockScreen
+import com.example.cleannotes.presentation.ui.settings.BiometricAction
 import com.example.cleannotes.presentation.ui.settings.SettingsScreen
 import com.example.cleannotes.presentation.ui.settings.SettingsViewModel
 import com.example.cleannotes.presentation.ui.theme.CleanMindTheme
@@ -39,12 +41,20 @@ import com.example.cleannotes.sync.SyncEngine
 
 @Composable
 fun NotesApp(
-	settingsViewModel: SettingsViewModel = hiltViewModel(),
+	settingsViewModel: SettingsViewModel,
 	notificationNoteId: Int? = null,
 	onNotificationOpened: () -> Unit = {},
 	onReady: () -> Unit = {},
+	biometricAvailabilityMessage: Int? = null,
+	onAuthenticate: (BiometricAction) -> Unit,
 ) {
-	val settings by settingsViewModel.uiState.collectAsStateWithLifecycle()
+	val settings by settingsViewModel.uiState.collectAsState()
+	val latestBiometricAvailabilityMessage by rememberUpdatedState(biometricAvailabilityMessage)
+	// Keep navigation and editor state while protected screens leave the composition.
+	val backStack = rememberNavBackStack(Destination.Notebook)
+	SideEffect { com.example.cleannotes.sync.SyncEngine.protectEditor(backStack.any { it is Destination.Editor }) }
+	val saveableStateDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
+	val viewModelStoreDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
 	val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
 	LaunchedEffect(settings.isLoading) { if (!settings.isLoading) onReady() }
 	val dark =
@@ -65,6 +75,12 @@ fun NotesApp(
 				) {
 					CircularProgressIndicator()
 				}
+			} else if (settings.biometricLockEnabled == null || settings.isLocked) {
+				AppLockScreen(
+					settings,
+					onUnlock = { onAuthenticate(BiometricAction.UNLOCK) },
+					onRetry = settingsViewModel::retry,
+				)
 			} else {
 				val backStack = rememberNavBackStack(Destination.Notebook)
 				val editorOpen = backStack.any { it is Destination.Editor }
@@ -100,11 +116,7 @@ fun NotesApp(
 						AppMotion.navigation(forward = false, direction = direction)
 					},
 					onBack = goBack,
-					entryDecorators =
-						listOf(
-							rememberSaveableStateHolderNavEntryDecorator(),
-							rememberViewModelStoreNavEntryDecorator(),
-						),
+					entryDecorators = listOf(saveableStateDecorator, viewModelStoreDecorator),
 					entryProvider =
 						entryProvider {
 							entry<Destination.Notebook> {
@@ -165,6 +177,10 @@ fun NotesApp(
 									goBack,
 									settingsViewModel::retry,
 									onOpenAI = { open(Destination.AISettings) },
+									biometricAvailabilityMessage = latestBiometricAvailabilityMessage,
+									onBiometricLockChange = { enabled ->
+										onAuthenticate(if (enabled) BiometricAction.ENABLE else BiometricAction.DISABLE)
+									},
 								)
 							}
 							entry<Destination.AISettings> {
