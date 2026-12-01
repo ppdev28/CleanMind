@@ -86,6 +86,11 @@ constructor(
 			throw AIException(AIErrorKind.EMPTY_INPUT)
 		if (command.prompt.length > MAX_PROMPT_CHARS)
 			throw AIException(AIErrorKind.INPUT_TOO_LONG)
+		return target(settings)
+	}
+
+	private suspend fun target(settings: AISettings): Target {
+		if (!settings.enabled) throw AIException(AIErrorKind.DISABLED)
 		val provider =
 			providers.firstOrNull { it.id == settings.provider }
 				?: throw AIException(AIErrorKind.INVALID_MODEL)
@@ -94,6 +99,26 @@ constructor(
 		val key =
 			store.read(apiKeyName(provider.id)) ?: throw AIException(AIErrorKind.NOT_CONFIGURED)
 		return Target(provider, key, settings)
+	}
+
+	/** An isolated structured request with the same credentials, limits and cancellation as chat. */
+	internal suspend fun requestStructured(
+		prompt: String,
+		schema: JsonObject,
+		data: suspend (AISettings) -> String,
+	): String {
+		val target = target(settingsRepository.settings.first())
+		val request = AIRequest(
+			model = target.model,
+			systemPrompt = prompt,
+			messages = listOf(AIMessage.User(data(target.settings))),
+			maxOutputTokens = target.settings.maxOutputTokens,
+			allowToolCalls = false,
+			responseSchema = schema,
+		)
+		val response = FlowCollector<AIUpdate> {}.request(target, request, Session(), showText = false)
+		if (response.message.toolCalls.isNotEmpty()) throw AIException(AIErrorKind.INVALID_OUTPUT)
+		return response.message.text
 	}
 
 	private suspend fun workspace(settings: AISettings) =
