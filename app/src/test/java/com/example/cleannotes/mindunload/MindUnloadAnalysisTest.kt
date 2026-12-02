@@ -5,6 +5,7 @@ import com.example.cleannotes.ai.NOW
 import com.example.cleannotes.ai.Step
 import com.example.cleannotes.ai.call
 import com.example.cleannotes.ai.domain.*
+import com.example.cleannotes.ai.providers.gemini.GeminiProtocol
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
 import kotlinx.coroutines.cancelAndJoin
@@ -13,6 +14,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -82,6 +86,33 @@ class MindUnloadAnalysisTest {
 		val data = (world.provider.requests.single().messages.single() as AIMessage.User).text
 		assertFalse(data.contains("related_metadata"))
 		assertFalse(data.contains("privado"))
+	}
+
+	@Test
+	fun describesGeminiGrammarBoundsWithoutRelaxingLocalValidation() = runBlocking {
+		world.provider.script += Step.Reply("""{"items":[]}""")
+		analyze("Comprar café")
+		val config = GeminiProtocol.body(world.provider.requests.single()).getValue("generationConfig").jsonObject
+		assertEquals("application/json", config.getValue("responseMimeType").jsonPrimitive.content)
+		val wire = config.getValue("responseJsonSchema").jsonObject
+		val items = wire.getValue("properties").jsonObject.getValue("items").jsonObject
+		val item = items.getValue("items").jsonObject
+		assertTrue(item.getValue("required").jsonArray.any { it.jsonPrimitive.content == "sourceExcerpt" })
+		val properties = item.getValue("properties").jsonObject
+		assertNull(items["maxItems"])
+		assertTrue(items.getValue("description").jsonPrimitive.content.contains("Máximo 30 elementos"))
+		for (field in listOf("suggestedTags", "subtasks", "relatedEntityIds")) {
+			assertNull(properties.getValue(field).jsonObject["maxItems"])
+		}
+		val duration = properties.getValue("suggestedDurationMinutes").jsonObject
+		assertNull(duration["minimum"])
+		assertNull(duration["maximum"])
+
+		world.provider.script += Step.Reply(
+			"""{"items":[{"id":"a","type":"task","title":"Comprar café","sourceExcerpt":"Comprar café",
+				"suggestedDurationMinutes":1441}]}"""
+		)
+		assertEquals(AIErrorKind.INVALID_OUTPUT, errorKind { analyze("Comprar café") })
 	}
 
 	@Test
