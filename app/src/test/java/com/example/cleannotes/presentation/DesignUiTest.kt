@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.model.NoteFolder
 import com.example.cleannotes.model.ReminderConfig
 import com.example.cleannotes.presentation.notebook.*
 import com.example.cleannotes.presentation.ui.edit_note.EditNoteUiState
@@ -46,6 +47,7 @@ class DesignUiTest {
 				)
 					.encode(),
 				System.currentTimeMillis(),
+				folderId = 1,
 			),
 			Note(
 				2,
@@ -93,6 +95,7 @@ class DesignUiTest {
 				NotebookScreen(
 					NotesUiState(
 						allNotes = sample,
+						folders = listOf(NoteFolder(1, "Projects")),
 						selectedTab = tab,
 						query = query,
 						isLoading = false,
@@ -208,6 +211,9 @@ class DesignUiTest {
 	@Test
 	fun homeHidesBodyAndLongPressOffersSharing() {
 		screen()
+		compose.onNodeWithText("Cuaderno").assertIsDisplayed()
+		compose.onNodeWithContentDescription("3 notas").assertIsDisplayed()
+		compose.onNodeWithText("Projects", useUnmergedTree = true).assertIsDisplayed()
 		compose.onNodeWithText("CONTENIDO PRIVADO").assertDoesNotExist()
 		compose
 			.onNodeWithText("Elegir solo el siguiente paso.\nLo demás puede esperar.")
@@ -224,31 +230,30 @@ class DesignUiTest {
 
 	@Test
 	@Config(qualifiers = "es-w360dp-h800dp-mdpi")
-	fun homeGridCanReturnToTheAgendaWithoutRevealingContent() {
+	fun homeOpensAsAListAndCanSwitchToGridWithoutRevealingContent() {
 		screen()
+		val agendaFirst = compose.onNodeWithText("Idea para el salón").fetchSemanticsNode().boundsInRoot
+		val agendaSecond = compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot
+		assertTrue(agendaSecond.top > agendaFirst.bottom)
+		compose.onNodeWithContentDescription("Opciones del cuaderno").performClick()
+		compose.onNodeWithText("Ajustes").assertIsDisplayed()
+		compose.onNodeWithText("Ver en cuadrícula").performClick()
 		val first = compose.onNodeWithText("Idea para el salón").fetchSemanticsNode().boundsInRoot
 		val second = compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot
 		assertEquals(first.top, second.top, 1f)
 		assertTrue(first.right < second.left)
-		val toggle =
-			compose.onNodeWithContentDescription("Ver en agenda").fetchSemanticsNode().boundsInRoot
-		val settings = compose.onNodeWithContentDescription("Ajustes").fetchSemanticsNode().boundsInRoot
-		assertEquals(settings.top, toggle.top, 1f)
-		assertTrue(toggle.right <= settings.left)
-		compose.onNodeWithContentDescription("Ver en agenda").performClick()
-		val agendaFirst = compose.onNodeWithText("Idea para el salón").fetchSemanticsNode().boundsInRoot
-		val agendaSecond = compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot
-		assertTrue(agendaSecond.top > agendaFirst.bottom)
 		compose.onNodeWithText("CONTENIDO PRIVADO").assertDoesNotExist()
+		compose.onNodeWithContentDescription("Opciones del cuaderno").performClick()
+		compose.onNodeWithText("Ver como lista").performClick()
+		assertTrue(compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot.top > agendaFirst.bottom)
 		screenshot("home-agenda-dark")
-		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
-		compose.onNodeWithContentDescription("Ver en agenda").assertIsDisplayed()
 	}
 
 	@Test
 	fun searchCanFilterAndSwitchToGrid() {
 		screen(initial = NotesTab.SEARCH)
-		compose.onNodeWithContentDescription("Cambiar vista").performClick()
+		compose.onNodeWithContentDescription("Opciones del cuaderno").performClick()
+		compose.onNodeWithText("Ver en cuadrícula").performClick()
 		screenshot("search-grid-dark")
 		compose.onNode(hasSetTextAction()).performTextInput("Lámpara")
 		compose.onNodeWithText("Idea para el salón").assertExists()
@@ -289,15 +294,15 @@ class DesignUiTest {
 				)
 			}
 		}
-		compose.onNodeWithText("Clean Mind").assertIsDisplayed()
-		fun assertViewportBetweenBars(title: String = "Clean Mind") {
+		compose.onNodeWithText("Cuaderno").assertIsDisplayed()
+		fun assertViewportBetweenBars(title: String = "Cuaderno") {
 			val header = compose.onAllNodesWithText(title).fetchSemanticsNodes()
 				.minBy { it.boundsInRoot.top }.boundsInRoot
 			val viewport = compose.onNode(verticalScroll).fetchSemanticsNode().boundsInRoot
 
 			assertTrue("The list must start below the header", viewport.top >= header.bottom)
 			val bottomBar =
-				compose.onNodeWithContentDescription("Inicio").fetchSemanticsNode().boundsInRoot
+				compose.onNodeWithContentDescription("Cuaderno").fetchSemanticsNode().boundsInRoot
 			assertTrue("The list must run behind navigation", viewport.bottom >= bottomBar.bottom)
 
 		}
@@ -310,21 +315,21 @@ class DesignUiTest {
 			}
 		}
 		screenshot("agenda-scroll-dark")
-		compose.onNodeWithText("Clean Mind").assertIsNotDisplayed()
+		compose.onNodeWithText("Cuaderno").assertIsNotDisplayed()
 		assertTrue(scrollPosition() > 0f)
 		compose.onNodeWithContentDescription("Nueva nota").assertIsDisplayed()
 		compose.onNode(verticalScroll).performTouchInput {
 			swipe(Offset(centerX, height * 0.4f), Offset(centerX, height * 0.5f), 500)
 		}
 		assertTrue("A short upward return must stay away from the start", scrollPosition() > 0f)
-		compose.onNodeWithText("Clean Mind").assertIsNotDisplayed()
+		compose.onNodeWithText("Cuaderno").assertIsNotDisplayed()
 		repeat(8) {
 			compose.onNode(verticalScroll).performTouchInput {
 				swipe(Offset(centerX, height * 0.25f), Offset(centerX, height * 0.75f), 500)
 			}
 		}
 		assertEquals(0f, scrollPosition(), 0.001f)
-		compose.onNodeWithText("Clean Mind").assertIsDisplayed()
+		compose.onNodeWithText("Cuaderno").assertIsDisplayed()
 		assertViewportBetweenBars()
 		compose.onNodeWithContentDescription("Notas").performClick()
 		assertViewportBetweenBars("Notas")
@@ -465,9 +470,7 @@ class DesignUiTest {
 		compose.onNodeWithText("Ayer", substring = false).assertDoesNotExist()
 		compose
 			.onAllNodes(
-				SemanticsMatcher.keyIsDefined(
-					androidx.compose.ui.semantics.SemanticsProperties.Heading
-				)
+				SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and !hasText("Cuaderno")
 			)
 			.assertCountEquals(2)
 		compose.onNodeWithText("Creada ayer y editada hoy").assertExists()
@@ -488,7 +491,7 @@ class DesignUiTest {
 				}
 			}
 		}
-		val labels = listOf("Inicio", "Notas", "Recordar", "Buscar", "Nueva nota")
+		val labels = listOf("Cuaderno", "Notas", "Recordar", "Buscar", "Nueva nota")
 		val bounds = labels.map {
 			compose.onNodeWithContentDescription(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 		}
@@ -502,10 +505,13 @@ class DesignUiTest {
 			assertTrue(left.right <= right.left)
 		}
 		// The five icons retain accessible names.
-		listOf("Inicio", "Notas", "Recordar", "Buscar").forEach {
-			compose.onNodeWithText(it, useUnmergedTree = true).assertDoesNotExist()
+		listOf("Cuaderno", "Notas", "Recordar", "Buscar").forEach {
+			compose.onNode(
+				hasText(it) and SemanticsMatcher.keyNotDefined(SemanticsProperties.Heading),
+				useUnmergedTree = true,
+			).assertDoesNotExist()
 		}
-		compose.onNodeWithContentDescription("Inicio").assertIsSelected()
+		compose.onNodeWithContentDescription("Cuaderno").assertIsSelected()
 		compose.onAllNodes(isDialog()).assertCountEquals(0)
 		screenshot("bottom-bar-compact-dark")
 	}
@@ -530,12 +536,12 @@ class DesignUiTest {
 		fun bounds(name: String) =
 			compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
 		assertEquals(
-			bounds("Inicio").left - 4f - root.left,
+			bounds("Cuaderno").left - 4f - root.left,
 			root.right - bounds("Nueva nota").right,
 			1f,
 		)
-		assertTrue(bounds("Inicio").left > 16f)
-		assertTrue(root.bottom - bounds("Inicio").bottom >= 8f)
+		assertTrue(bounds("Cuaderno").left > 16f)
+		assertTrue(root.bottom - bounds("Cuaderno").bottom >= 8f)
 		val list =
 			compose.onNode(
 				hasScrollAction() and
@@ -568,7 +574,7 @@ class DesignUiTest {
 		compose.onNodeWithContentDescription("Recordar").performClick()
 		compose.onNodeWithContentDescription("Nuevo recordatorio").performClick()
 		assertEquals(true, reminder)
-		compose.onNodeWithContentDescription("Inicio").performClick()
+		compose.onNodeWithContentDescription("Cuaderno").performClick()
 		compose.onNode(hasSetTextAction()).assertDoesNotExist()
 		compose.onNodeWithText("Buscar en tus notas").assertDoesNotExist()
 		screenshot("bottom-navigation-dark")
@@ -720,7 +726,8 @@ class DesignUiTest {
 				.boundsInRoot
 		assertTrue(kotlin.math.abs(all.top - unfiled.top) < 1f)
 		assertTrue(all.right <= unfiled.left)
-		compose.onNodeWithContentDescription("Cambiar vista").performClick()
+		compose.onNodeWithContentDescription("Opciones del cuaderno").performClick()
+		compose.onNodeWithText("Ver en cuadrícula").performClick()
 		screenshot("notes-grid-dark")
 	}
 }

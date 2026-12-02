@@ -1,49 +1,67 @@
 package com.example.cleannotes.presentation.ui.components
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import com.example.cleannotes.model.Note
-import com.example.cleannotes.model.creationTimestamp
-import com.example.cleannotes.presentation.ui.design.*
-import com.example.cleannotes.presentation.util.DateUtils
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.cleannotes.R
+import com.example.cleannotes.model.Note
+import com.example.cleannotes.model.creationTimestamp
+import com.example.cleannotes.presentation.ui.design.DesignNoteCard
 import com.example.cleannotes.presentation.ui.motion.AppMotion
+import com.example.cleannotes.presentation.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 
 @Composable
-private fun AgendaDateDivider(at: Long) {
+private fun AgendaDateDivider(at: Long, noteCount: Int) {
 	val locale = LocalConfiguration.current.locales[0]
-	val fullDate =
+	val fullDate = remember(at, locale) {
 		SimpleDateFormat(
-			if (locale.language == "es") "EEEE, d 'de' MMMM yyyy" else "EEEE, d MMMM yyyy",
+			if (locale.language == "es") "EEEE, d 'de' MMMM 'de' yyyy" else "EEEE, d MMMM yyyy",
 			locale,
-		)
-			.format(Date(at))
-			.replaceFirstChar { it.titlecase(locale) }
+		).format(Date(at))
+	}
+	val countLabel = pluralStringResource(R.plurals.notebook_note_count, noteCount, noteCount)
+	val colors = MaterialTheme.colorScheme
 	Column(
-		Modifier.fillMaxWidth().animateContentSize(),
-		verticalArrangement = Arrangement.spacedBy(12.dp),
+		Modifier.fillMaxWidth().padding(top = 8.dp),
+		verticalArrangement = Arrangement.spacedBy(8.dp),
 	) {
-		Text(
-			fullDate,
-			style = MaterialTheme.typography.titleSmall,
-			fontWeight = FontWeight.SemiBold,
-			color = MaterialTheme.colorScheme.onSurface,
-			modifier = Modifier.padding(top = 8.dp).semantics { heading() },
-		)
-		HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+		Row(
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(8.dp),
+		) {
+			Text(
+				fullDate,
+				style = MaterialTheme.typography.titleSmall,
+				color = colors.onBackground,
+				modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+			)
+			Surface(shape = CircleShape, color = colors.surfaceContainer, contentColor = colors.onSurfaceVariant) {
+				Text(
+					noteCount.toString(),
+					style = MaterialTheme.typography.labelSmall,
+					modifier = Modifier.clearAndSetSemantics { contentDescription = countLabel }
+						.padding(horizontal = 8.dp, vertical = 2.dp),
+				)
+			}
+		}
+		HorizontalDivider(color = colors.outlineVariant)
 	}
 }
 
@@ -51,6 +69,7 @@ private fun AgendaDateDivider(at: Long) {
 @Composable
 fun HomeAgenda(
 	notes: List<Note>,
+	folderNames: Map<Int, String>,
 	grid: Boolean,
 	onOpen: (Note) -> Unit,
 	onSelect: (Note) -> Unit,
@@ -66,15 +85,15 @@ fun HomeAgenda(
 	}
 	Crossfade(grid, animationSpec = tween(AppMotion.Short), label = "homeLayout") { gridMode ->
 		LazyVerticalGrid(
-			columns = GridCells.Adaptive(128.dp),
+			columns = if (gridMode) GridCells.Adaptive(128.dp) else GridCells.Fixed(1),
 			state = if (gridMode) gridState else agendaState,
-			contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = bottomSpace),
+			contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = bottomSpace),
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 		) {
 			days.forEach { (day, notesOfDay) ->
 				item(key = "day-$day", span = { GridItemSpan(maxLineSpan) }) {
-					AgendaDateDivider(notesOfDay.first().creationTimestamp())
+					AgendaDateDivider(notesOfDay.first().creationTimestamp(), notesOfDay.size)
 				}
 				items(
 					notesOfDay,
@@ -86,7 +105,7 @@ fun HomeAgenda(
 						{ onOpen(note) },
 						{ onSelect(note) },
 						compact = gridMode,
-						dateTimestamp = note.creationTimestamp(),
+						folderName = note.folderId?.let(folderNames::get),
 						selectionMode = selectedIds.isNotEmpty(), selected = note.id in selectedIds
 					)
 				}
@@ -96,9 +115,8 @@ fun HomeAgenda(
 					Modifier.padding(vertical = 32.dp),
 					verticalArrangement = Arrangement.spacedBy(16.dp)
 				) {
-					Text("Un lugar para tus ideas", style = MaterialTheme.typography.titleLarge)
 					Text(
-						"Todavía no hay notas. Guarda lo que quieras retomar.",
+						"Todavía no hay notas.",
 						style = MaterialTheme.typography.bodyMedium
 					)
 					Button(onClick = onCreate) { Text("Crear una nota") }

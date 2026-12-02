@@ -6,14 +6,14 @@ Clean Mind permite guardar ideas y apuntes personales en Android. No necesitas u
 
 | Zona | Qué muestra                                                                              |
 | --- |------------------------------------------------------------------------------------------|
-| Inicio | Cuadrícula de notas agrupadas por fecha de creación, con opción de agenda vertical.      |
+| Cuaderno | Lista de notas agrupadas por fecha de creación, con opción de cuadrícula. |
 | Notas | Notas normales, sin incluir recordatorios.                                               |
 | Recordar | Acceso a la colección de recordatorios. Su pantalla se titula «Recordatorios».           |
 | Buscar | Resultados por título o contenido.                                                       |
 | Editor | Cabecera con título y propiedades, bloques, estado de guardado y barra de herramientas.  |
 | Ajustes | Apariencia, IA, almacenamiento, bloqueo biométrico , sincronización web y recordatorios. |
 
-La barra inferior es una píldora flotante con los iconos de **Inicio, Notas, Recordar y Buscar**. El seleccionado queda dentro de un círculo. El botón con el icono de un lápiz escribiendo está a su derecha, en la misma fila, y abre una hoja con **Nueva nota** y **Nuevo recordatorio** desde cualquier pestaña. Con la IA activada, el botón **✦** aparece justo encima de **Nueva nota** y abre el panel del asistente. El contenido se desvanece al pasar por detrás. Buscar enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, los botones se ocultan y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera se oculta al bajar y reaparece al llegar al inicio. El cambio de vista está junto al engranaje de Ajustes. La pluma del propio icono de la app acompaña al nombre Clean Mind.
+La barra inferior es una píldora flotante con los iconos de **Cuaderno, Notas, Recordar y Buscar**. El seleccionado queda dentro de un círculo. El botón con el icono de un lápiz escribiendo está a su derecha, en la misma fila, y abre una hoja con **Nueva nota** y **Nuevo recordatorio** desde cualquier pestaña. Con la IA activada, el botón **✦** aparece justo encima de **Nueva nota** y abre el panel del asistente. El contenido se desvanece al pasar por detrás. Buscar enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, los botones se ocultan y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera se oculta al bajar y reaparece al llegar al inicio. **Ajustes** y el cambio de vista están en el menú **Opciones del cuaderno** en las pestañas con lista y cuadrícula.
 
 ## Bloqueo biométrico
 
@@ -50,25 +50,25 @@ No se garantiza recuperar un borrador tras un cierre forzado o un borrado de dat
 
 ## Editar y consultar
 
-En Inicio las tarjetas se agrupan por día de creación, con un separador horizontal y la fecha completa. No hay círculos ni etiquetas de día independientes. Muestran título, subtítulo si se ha escrito y conteo de imágenes; no muestran el cuerpo. La fecha de cada grupo no cambia al editar una nota. Las notas antiguas utilizan su fecha ya almacenada como referencia porque no hay un historial de creación. Las notas antiguas no obtienen un subtítulo a partir del contenido: puedes escribirlo en el editor.
+En Cuaderno las tarjetas se agrupan por día de creación. Encima de cada grupo aparecen la fecha completa, el número de notas y un separador. Las tarjetas muestran el título, el subtítulo si se ha escrito, la fecha breve, la carpeta y el número de imágenes cuando las hay. Para leer el cuerpo, abre la nota. La fecha de cada grupo se conserva al editar. Las notas antiguas utilizan la fecha que ya tenían almacenada. Puedes escribir su subtítulo en el editor.
 
 Mantén pulsada una tarjeta para seleccionarla inmediatamente. Toca otras tarjetas para añadirlas o retirarlas de la selección. Con una sola seleccionada, **Más acciones de selección** ofrece **Compartir nota**, **Mover a carpeta** y fijar/desfijar. La pulsación normal fuera de la selección abre la nota.
 
-Toca una tarjeta para abrir su contenido. Los cambios se guardan en la misma nota, manteniendo su identificador. Las colecciones conservan la fecha de última escritura para su orden habitual. La agenda de Inicio utiliza la fecha de creación independiente.
+Toca una tarjeta para abrir su contenido. Los cambios se guardan en la misma nota, manteniendo su identificador. Las colecciones conservan la fecha de última escritura para su orden habitual. Cuaderno ordena las notas por fecha de creación.
 
-Inicio se abre en cuadrícula. **Ver en agenda** cambia a una columna; **Ver en cuadrícula** recupera las tarjetas adaptables. Ambas conservan las fechas de creación y los separadores. En Notas y Buscar, **Cambiar vista** alterna lista y cuadrícula.
+Cuaderno abre en una columna por defecto. El menú **Opciones del cuaderno** ofrece **Ver en cuadrícula** y **Ver como lista**. Ambas vistas conservan la fecha y el separador de cada grupo. El mismo menú permite elegir la vista de Notas y Buscar.
 
 La elección de vista pertenece al estado de cada pestaña. No hay un ajuste global de vista persistido en las preferencias.
 
 ## Crear un recordatorio
 
-1. Desde Inicio, pulsa **Nueva nota → Nuevo recordatorio** en el botón flotante. También puedes abrir **Recordar** y pulsar el **+** de su cabecera.
+1. Desde Cuaderno, pulsa **Nueva nota → Nuevo recordatorio** en el botón flotante. También puedes abrir **Recordar** y pulsar el **+** de su cabecera.
 2. Escribe **¿Qué quieres recordar?**.
 3. Activa **Avisarme** y elige la fecha y la hora, o desactívalo para guardar un pendiente sin notificación.
 4. Añade un detalle opcional y pulsa **Guardar recordatorio**.
 5. Consúltalo desde **Recordar**.
 
-Los recordatorios independientes usan un formulario de tarea, sin herramientas de formato, fotografías ni archivo de notas. Se guardan al pulsar el botón; si vuelves con cambios pendientes, la app pide confirmar si quieres descartarlos. La lista muestra una casilla para completar, el título y la hora. El reloj permite posponer y la pulsación larga inicia la selección para compartir o eliminar. No aparecen como tarjetas en la agenda de Inicio.
+Los recordatorios independientes usan un formulario de tarea, sin herramientas de formato, fotografías ni archivo de notas. Se guardan al pulsar el botón; si vuelves con cambios pendientes, la app pide confirmar si quieres descartarlos. La lista muestra una casilla para completar, el título y la hora. El reloj permite posponer y la pulsación larga inicia la selección para compartir o eliminar. Puedes consultarlos en la pestaña **Recordar**.
 
 **Repetición y opciones de aviso** permite configurar el mensaje, repetición (una vez o cada 1–365 minutos, horas, días, semanas o meses), sonido, vibración, prioridad y minutos de posposición. Puedes elegir el tono desde **Personalizar tono en Android**; Android controla los canales y puede silenciarlos.
 

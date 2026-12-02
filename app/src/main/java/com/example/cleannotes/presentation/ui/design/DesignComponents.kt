@@ -2,6 +2,7 @@ package com.example.cleannotes.presentation.ui.design
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,14 +15,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.cleannotes.R
 import com.example.cleannotes.model.Note
+import com.example.cleannotes.model.creationTimestamp
 import com.example.cleannotes.presentation.ui.theme.LocalNoteCardContainer
 import com.example.cleannotes.presentation.util.DateUtils
 
@@ -94,7 +101,7 @@ fun DesignNoteCard(
 	onClick: () -> Unit,
 	onLongClick: () -> Unit,
 	compact: Boolean = false,
-	dateTimestamp: Long = note.timestamp,
+	folderName: String? = null,
 	selectionMode: Boolean = false,
 	selected: Boolean = false,
 ) {
@@ -103,30 +110,17 @@ fun DesignNoteCard(
 	val scale by animateFloatAsState(if (pressed) 0.985f else 1f, tween(120), label = "notePress")
 	val selectionChecked = selected
 	val doc = note.document
-	val images = doc.imageCount
-	val detail = buildList {
-		if (doc.pinned) add("Fijada")
-		add(
-			if (DateUtils.isToday(dateTimestamp)) "Hoy"
-			else if (DateUtils.isYesterday(dateTimestamp)) "Ayer"
-			else DateUtils.shortDate(dateTimestamp)
-		)
-		add("$images ${if (images == 1) "imagen" else "imágenes"}")
-	}
-		.joinToString(" · ")
+	val colors = MaterialTheme.colorScheme
+	val detailColor = colors.onSurfaceVariant
 	Surface(
-		modifier =
-			modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-				.appSurface(
-					RoundedCornerShape(22.dp),
-					selected = selected,
-					containerColor = LocalNoteCardContainer.current,
-				),
-		shape = RoundedCornerShape(22.dp),
-		color = Color.Transparent,
+		modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale },
+		shape = RoundedCornerShape(14.dp),
+		color = if (selected) colors.tertiaryContainer else LocalNoteCardContainer.current,
+		contentColor = if (selected) colors.onTertiaryContainer else colors.onSurface,
+		border = BorderStroke(1.dp, if (selected) colors.tertiary else colors.outlineVariant.copy(alpha = 0.72f)),
 	) {
 		Column(
-			Modifier.fillMaxWidth().heightIn(min = 112.dp)
+			Modifier.fillMaxWidth().heightIn(min = if (compact) 112.dp else 132.dp)
 				// Keep the indication inside Surface, whose rounded shape clips its drawing.
 				.combinedClickable(
 					interactionSource = interactions, indication = LocalIndication.current,
@@ -134,30 +128,75 @@ fun DesignNoteCard(
 					onLongClickLabel = if (selectionMode) "Alternar selección" else "Seleccionar nota"
 				)
 				.semantics { if (selectionMode) this.selected = selectionChecked }
-				.padding(16.dp),
-			verticalArrangement = Arrangement.spacedBy(4.dp),
+				.padding(if (compact) 12.dp else 16.dp),
 		) {
-			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			Row(
+				Modifier.fillMaxWidth(),
+				horizontalArrangement = Arrangement.spacedBy(8.dp),
+				verticalAlignment = Alignment.Top,
+			) {
 				Text(
-					note.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
-					maxLines = 3, overflow = TextOverflow.Ellipsis
+					note.title,
+					Modifier.weight(1f),
+					style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+					maxLines = 2,
+					overflow = TextOverflow.Ellipsis,
 				)
 				if (selectionMode) Checkbox(selected, null, Modifier.size(24.dp))
+				else if (doc.pinned) Icon(
+					MindIcons.PushPin,
+					stringResource(R.string.note_pinned),
+					Modifier.size(16.dp),
+					tint = detailColor,
+				)
 			}
 			if (doc.subtitle.isNotBlank())
 				Text(
 					doc.subtitle,
+					Modifier.padding(top = 6.dp),
 					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-					maxLines = if (compact) 3 else 2,
+					color = detailColor,
+					maxLines = if (compact) 2 else 4,
 					overflow = TextOverflow.Ellipsis,
 				)
-			Text(
-				detail,
-				style = MaterialTheme.typography.bodySmall,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-			)
+			Spacer(Modifier.weight(1f))
+			FlowRow(
+				Modifier.padding(top = 12.dp),
+				horizontalArrangement = Arrangement.spacedBy(10.dp),
+				verticalArrangement = Arrangement.spacedBy(4.dp),
+			) {
+				Text(
+					DateUtils.shortDate(note.creationTimestamp()),
+					style = MaterialTheme.typography.bodySmall,
+					color = detailColor,
+				)
+				if (!folderName.isNullOrBlank()) NoteCardMetadata(MindIcons.FolderOpen, folderName)
+				val images = doc.imageCount
+				if (images > 0) {
+					val label = pluralStringResource(R.plurals.note_image_count, images, images)
+					NoteCardMetadata(MindIcons.Image, images.toString(), label)
+				}
+			}
 		}
+	}
+}
+
+@Composable
+private fun NoteCardMetadata(icon: ImageVector, text: String, description: String? = null) {
+	val color = MaterialTheme.colorScheme.onSurfaceVariant
+	val semantics = if (description == null) Modifier else Modifier.clearAndSetSemantics {
+		contentDescription = description
+	}
+	Row(
+		semantics,
+		horizontalArrangement = Arrangement.spacedBy(4.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Icon(icon, null, Modifier.size(14.dp), tint = color)
+		Text(
+			text, style = MaterialTheme.typography.bodySmall, color = color,
+			maxLines = 1, overflow = TextOverflow.Ellipsis,
+		)
 	}
 }
 
