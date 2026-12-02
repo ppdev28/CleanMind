@@ -2,6 +2,7 @@ package com.example.cleannotes.presentation.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -35,7 +36,7 @@ fun NotebookBottomBar(
 		modifier = modifier,
 		shape = CircleShape,
 		color = colors.surfaceContainerHighest,
-		contentColor = colors.onPrimaryContainer,
+		contentColor = colors.onSurface,
 		border = BorderStroke(1.dp, colors.outlineVariant),
 		shadowElevation = 4.dp,
 	) {
@@ -76,13 +77,14 @@ fun NotebookBottomBar(
 					if (selected) {
 						Box(
 							Modifier.fillMaxWidth().aspectRatio(1f)
-								.background(colors.onPrimaryFixed, CircleShape),
+								.background(colors.onPrimaryFixed, CircleShape)
+								.border(1.dp, colors.primary, CircleShape),
 						)
 					}
 					Icon(
 						icon,
 						null,
-						tint = (if (selected) colors.onPrimary else LocalContentColor.current)
+						tint = (if (selected) colors.primaryFixed else LocalContentColor.current)
 							.copy(alpha = if (enabled) 1f else 0.38f),
 					)
 				}

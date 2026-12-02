@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
@@ -128,46 +129,46 @@ fun NotesApp(
 									onOpenNote = { open(Destination.Editor(noteId = it)) },
 									onOpenSettings = { open(Destination.AISettings) },
 								) { openAssistant ->
-								NotebookScreen(
-									state,
-									viewModel::onTabSelected,
-									viewModel::onQueryChange,
-									viewModel::retry,
-									viewModel::dismissError,
-									onOpenNote = { open(Destination.Editor(noteId = it.id)) },
-									onCreate = { reminder ->
-										open(
-											Destination.Editor(
-												isReminder = reminder,
-												folderId =
-													if (
-														!reminder &&
-														state.selectedTab ==
-														com.example.cleannotes.presentation
-															.notebook
-															.NotesTab
-															.NOTES
-													)
-														state.selectedFolderId?.takeIf { it > 0 }
-													else null,
+									NotebookScreen(
+										state,
+										viewModel::onTabSelected,
+										viewModel::onQueryChange,
+										viewModel::retry,
+										viewModel::dismissError,
+										onOpenNote = { open(Destination.Editor(noteId = it.id)) },
+										onCreate = { reminder ->
+											open(
+												Destination.Editor(
+													isReminder = reminder,
+													folderId =
+														if (
+															!reminder &&
+															state.selectedTab ==
+															com.example.cleannotes.presentation
+																.notebook
+																.NotesTab
+																.NOTES
+														)
+															state.selectedFolderId?.takeIf { it > 0 }
+														else null,
+												)
 											)
-										)
-									},
-									onFolderSelected = viewModel::selectFolder,
-									onSaveFolder = viewModel::saveFolder,
-									onDeleteFolder = viewModel::deleteFolder,
-									onDeleteSelection = viewModel::deleteNotes,
-									onClearDeletionError = viewModel::clearDeletionError,
-									onMoveNote = viewModel::moveNote,
-									onClearFolderError = viewModel::clearFolderError,
-									active = backStack.lastOrNull() == Destination.Notebook,
-									onSettings = { open(Destination.Settings) },
-									onUpdateNote = viewModel::updateNote,
-									onQuickCreate = {
-										open(Destination.Editor(quickCapture = true))
-									},
-									onAssistant = openAssistant,
-								)
+										},
+										onFolderSelected = viewModel::selectFolder,
+										onSaveFolder = viewModel::saveFolder,
+										onDeleteFolder = viewModel::deleteFolder,
+										onDeleteSelection = viewModel::deleteNotes,
+										onClearDeletionError = viewModel::clearDeletionError,
+										onMoveNote = viewModel::moveNote,
+										onClearFolderError = viewModel::clearFolderError,
+										active = backStack.lastOrNull() == Destination.Notebook,
+										onSettings = { open(Destination.Settings) },
+										onUpdateNote = viewModel::updateNote,
+										onQuickCreate = {
+											open(Destination.Editor(quickCapture = true))
+										},
+										onAssistant = openAssistant,
+									)
 								}
 							}
 							entry<Destination.Settings> {
@@ -237,7 +238,7 @@ fun NotesApp(
 										)
 								else {
 									val editorContext by
-										viewModel.context.collectAsStateWithLifecycle()
+									viewModel.context.collectAsStateWithLifecycle()
 									AIAssistantHost(
 										AIScreenContext(AIScreen.EDITOR, destination.noteId),
 										onOpenNote = openNote,
