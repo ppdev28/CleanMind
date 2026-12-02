@@ -117,11 +117,7 @@ fun SettingsScreen(
 					shape = RoundedCornerShape(22.dp),
 					color = Color.Transparent,
 				) {
-					Column(Modifier.padding(20.dp)) {
-						storageContent()
-						Spacer(Modifier.height(24.dp))
-						com.example.cleannotes.sync.SyncSettings()
-					}
+					Column(Modifier.padding(20.dp)) { storageContent() }
 				}
 				Surface(
 					modifier = Modifier.appSurface(RoundedCornerShape(22.dp)),
