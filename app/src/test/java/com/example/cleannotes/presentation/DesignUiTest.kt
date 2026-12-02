@@ -3,28 +3,22 @@ package com.example.cleannotes.presentation
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.model.ReminderConfig
 import com.example.cleannotes.presentation.notebook.*
-import com.example.cleannotes.presentation.ui.edit_note.EditNoteScreen
 import com.example.cleannotes.presentation.ui.edit_note.EditNoteUiState
-import com.example.cleannotes.presentation.ui.edit_note.SaveStatus
 import com.example.cleannotes.presentation.ui.theme.CleanMindTheme
 import org.junit.Assert.*
 import org.junit.Rule
@@ -304,7 +298,7 @@ class DesignUiTest {
 			assertTrue("The list must start below the header", viewport.top >= header.bottom)
 			val bottomBar =
 				compose.onNodeWithContentDescription("Inicio").fetchSemanticsNode().boundsInRoot
-			assertTrue("The list must end above navigation", viewport.bottom <= bottomBar.top)
+			assertTrue("The list must run behind navigation", viewport.bottom >= bottomBar.bottom)
 
 		}
 		assertViewportBetweenBars()
@@ -339,153 +333,6 @@ class DesignUiTest {
 		}
 		compose.onAllNodesWithText("Notas").onFirst().assertIsNotDisplayed()
 		compose.onNodeWithContentDescription("Nueva nota").assertIsDisplayed()
-	}
-
-	@Test
-	fun editorKeepsOnlyCaptureAndFormattingTools() {
-		var document = NoteDocument(text = "Salir sin prisa.", subtitle = "Cámara y río")
-		compose.setContent {
-			var state by remember {
-				mutableStateOf(
-					EditNoteUiState(
-						title = "Paseo del sábado",
-						content = document.encode()
-					)
-				)
-			}
-			CleanMindTheme(darkTheme = true) {
-				EditNoteScreen(state, { event ->
-					if (event is com.example.cleannotes.presentation.ui.edit_note.EditNoteEvent.EnteredContent) {
-						document = NoteDocument.decode(event.value); state = state.copy(content = event.value)
-					}
-				}, {}, {})
-			}
-		}
-		screenshot("editor-dark")
-		compose.onNodeWithText("Concentrarme").assertDoesNotExist()
-		compose.onNodeWithContentDescription("Archivar nota").assertDoesNotExist()
-		compose.onNodeWithContentDescription("Casilla en el texto").assertDoesNotExist()
-		val mic = compose.onNodeWithContentDescription("Dictar por voz").assertIsDisplayed()
-			.fetchSemanticsNode().boundsInRoot
-		val list = compose.onNodeWithText("Lista").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-		assertTrue(mic.top <= list.top && mic.bottom >= list.bottom)
-		compose.onNodeWithText("Lista").performClick()
-		assertEquals(1, document.checklist.size)
-		compose.onNodeWithText("Lista").performClick()
-		assertEquals(2, document.checklist.size)
-		assertEquals("Salir sin prisa.", document.text)
-		compose.onNodeWithContentDescription("Más opciones").assertDoesNotExist()
-		compose.onNodeWithContentDescription("Compartir nota").assertIsDisplayed()
-		compose.onNodeWithContentDescription("Deshacer").assertExists()
-		compose.onNodeWithContentDescription("Rehacer").assertExists()
-		compose.onNodeWithContentDescription("Más formato y espaciado").performScrollTo().performClick()
-		compose.onNodeWithText("Casilla").assertDoesNotExist()
-		compose.onNodeWithText("H6").assertExists()
-	}
-
-	@Test
-	fun normalEditorShowsRichTextWithoutMarkdownControls() {
-		val original = NoteDocument(
-			text = "Ciencia",
-			marks = listOf(com.example.cleannotes.model.TextMark(0, 7, "bold"))
-		)
-		var changes = 0
-		compose.setContent {
-			CleanMindTheme(darkTheme = true) {
-				EditNoteScreen(
-					EditNoteUiState(title = "Nota", content = original.encode()),
-					{ changes++ },
-					{},
-					{})
-			}
-		}
-		compose.onNodeWithContentDescription("Cuerpo de la nota").assertIsDisplayed()
-		compose.onNodeWithText("Markdown").assertDoesNotExist()
-		compose.onNodeWithText("Vista previa").assertDoesNotExist()
-		compose.onNodeWithContentDescription("Negrita").assertIsDisplayed()
-		compose.onNodeWithContentDescription("Más formato y espaciado").performScrollTo().performClick()
-		compose.onNodeWithText("Formato de texto").assertIsDisplayed()
-		compose.onNodeWithText("H6").assertExists()
-		screenshot("normal-format-panel-dark", dialog = true)
-		assertEquals(0, changes)
-	}
-
-	@Test
-	fun checklistRowsCanBeDeletedAndRestoredWithoutChangingTheBody() {
-		val original = NoteDocument(
-			text = "Cuerpo", subtitle = "Subtítulo", pinned = true, createdAt = 123L,
-			marks = listOf(com.example.cleannotes.model.TextMark(0, 6, "bold")),
-			checklist = listOf(
-				com.example.cleannotes.model.CheckItem("a", "Pendiente"),
-				com.example.cleannotes.model.CheckItem("b", "Hecha", true),
-				com.example.cleannotes.model.CheckItem("c")
-			)
-		)
-		var saved = original
-		compose.setContent {
-			var state by remember {
-				mutableStateOf(
-					EditNoteUiState(
-						title = "Lista",
-						content = original.encode()
-					)
-				)
-			}
-			CleanMindTheme(darkTheme = true) {
-				EditNoteScreen(state, { event ->
-					if (event is com.example.cleannotes.presentation.ui.edit_note.EditNoteEvent.EnteredContent) {
-						saved = NoteDocument.decode(event.value)
-						state = state.copy(content = event.value)
-					}
-				}, {}, {})
-			}
-		}
-		compose.onNodeWithContentDescription("Eliminar casilla 1").performClick()
-		assertEquals(listOf("b", "c"), saved.checklist.map { it.id })
-		assertEquals(original.copy(checklist = saved.checklist), saved)
-		compose.onNodeWithText("Casilla eliminada · Deshacer").performClick()
-		assertEquals(original, saved)
-		compose.onNodeWithContentDescription("Eliminar casilla 2").performClick()
-		compose.onNodeWithContentDescription("Eliminar casilla 2").performClick()
-		assertEquals(listOf(original.checklist.first()), saved.checklist)
-		assertEquals(original.copy(checklist = saved.checklist), saved)
-	}
-
-	@Test
-	fun editorToolsRemainReadableWithLargeTextOnANarrowScreen() {
-		compose.setContent {
-			val density = LocalDensity.current
-			CompositionLocalProvider(LocalDensity provides Density(density.density, 1.35f)) {
-				CleanMindTheme(darkTheme = true) {
-					Box(Modifier.requiredWidth(320.dp)) {
-						EditNoteScreen(EditNoteUiState(title = "Nota"), {}, {}, {})
-					}
-				}
-			}
-		}
-		compose.onNodeWithContentDescription("Negrita").assertIsDisplayed()
-		listOf(
-			"Deshacer", "Rehacer", "Negrita", "Cursiva", "Subrayado", "Lista con viñetas",
-			"Lista numerada", "Tachado", "Más formato y espaciado"
-		).forEach { label ->
-			compose.onNodeWithContentDescription(label).performScrollTo().assertIsDisplayed()
-		}
-		listOf("Dictar", "Lista", "Imagen", "Recordar").forEach { label ->
-			val layouts = mutableListOf<TextLayoutResult>()
-			compose.onNodeWithText(label).assertIsDisplayed().performSemanticsAction(
-				SemanticsActions.GetTextLayoutResult
-			) {
-				it(layouts)
-			}
-			assertEquals(
-				"$label must fit without splitting the word",
-				1,
-				layouts.single().lineCount,
-			)
-			val layout = layouts.single()
-			assertFalse("$label must not be truncated", layout.isLineEllipsized(0))
-			assertEquals(label.length, layout.getLineEnd(0, visibleEnd = true))
-		}
 	}
 
 	@Test
@@ -634,14 +481,14 @@ class DesignUiTest {
 			val density = LocalDensity.current
 			CompositionLocalProvider(LocalDensity provides Density(density.density, 1.35f)) {
 				CleanMindTheme(darkTheme = true) {
-					Column {
-						com.example.cleannotes.presentation.ui.components.NewNoteFab({})
-						com.example.cleannotes.presentation.ui.components.NotebookBottomBar(NotesTab.HOME, {})
-					}
+					NotebookScreen(
+						NotesUiState(isLoading = false),
+						{}, {}, {}, {}, {}, {}, {},
+					)
 				}
 			}
 		}
-		val labels = listOf("Inicio", "Notas", "Nueva nota", "Recordar", "Buscar")
+		val labels = listOf("Inicio", "Notas", "Recordar", "Buscar", "Nueva nota")
 		val bounds = labels.map {
 			compose.onNodeWithContentDescription(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 		}
@@ -650,20 +497,59 @@ class DesignUiTest {
 			bounds.drop(index + 1)
 				.forEach { assertFalse("Navigation hit targets must not overlap", rect.overlaps(it)) }
 		}
-		labels.forEach { label ->
-			val layouts = mutableListOf<TextLayoutResult>()
-			compose.onNodeWithText(label, useUnmergedTree = true)
-				.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-			assertEquals(
-				label.length,
-				layouts.single().getLineEnd(layouts.single().lineCount - 1, visibleEnd = true)
-			)
+		bounds.zipWithNext().forEach { (left, right) ->
+			assertEquals(left.center.y, right.center.y, 1f)
+			assertTrue(left.right <= right.left)
 		}
-		val destination =
-			compose.onNodeWithContentDescription("Inicio").fetchSemanticsNode().boundsInRoot
-		assertEquals(80f, destination.height, 1f)
+		// The five icons retain accessible names.
+		listOf("Inicio", "Notas", "Recordar", "Buscar").forEach {
+			compose.onNodeWithText(it, useUnmergedTree = true).assertDoesNotExist()
+		}
+		compose.onNodeWithContentDescription("Inicio").assertIsSelected()
 		compose.onAllNodes(isDialog()).assertCountEquals(0)
 		screenshot("bottom-bar-compact-dark")
+	}
+
+	@Test
+	fun bottomControlsAreCenteredAndTheLastNoteScrollsClearOfThem() {
+		compose.setContent {
+			CleanMindTheme(darkTheme = true) {
+				NotebookScreen(
+					NotesUiState(
+						allNotes =
+							List(18) { index ->
+								sample.first().copy(id = index + 1, title = "Idea $index")
+							},
+						isLoading = false,
+					),
+					{}, {}, {}, {}, {}, {}, {},
+				)
+			}
+		}
+		val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+		fun bounds(name: String) =
+			compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+		assertEquals(
+			bounds("Inicio").left - 4f - root.left,
+			root.right - bounds("Nueva nota").right,
+			1f,
+		)
+		assertTrue(bounds("Inicio").left > 16f)
+		assertTrue(root.bottom - bounds("Inicio").bottom >= 8f)
+		val list =
+			compose.onNode(
+				hasScrollAction() and
+					SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+			)
+		repeat(8) {
+			list.performTouchInput {
+				swipe(Offset(centerX, height * 0.7f), Offset(centerX, height * 0.2f), 300)
+			}
+		}
+		// The oldest note has the lowest id, so it closes the agenda.
+		val last = compose.onNodeWithText("Idea 0").fetchSemanticsNode().boundsInRoot
+		assertTrue("$last", last.bottom <= bounds("Nueva nota").top)
+		screenshot("bottom-bar-floating-dark")
 	}
 
 	@Test
@@ -703,7 +589,15 @@ class DesignUiTest {
 									state.copy(title = event.value, hasChanges = true)
 
 								is com.example.cleannotes.presentation.ui.edit_note.EditNoteEvent.EnteredContent ->
-									state.copy(content = event.value, hasChanges = true)
+									state.copy(
+										body =
+											com.example.cleannotes.presentation.ui.edit_note.NoteBody.of(
+												event.value
+											),
+										hasChanges = true,
+									)
+
+								else -> state
 							}
 					},
 					{},

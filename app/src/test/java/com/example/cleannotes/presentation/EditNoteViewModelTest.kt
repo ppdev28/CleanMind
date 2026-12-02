@@ -254,4 +254,240 @@ class EditNoteViewModelTest {
 			assertEquals(4, repository.notes.values.single().folderId)
 			assertEquals(1, repository.notes.size)
 		}
+
+	private fun blocks(vararg text: String) =
+		com.example.cleannotes.model.NoteDocument(
+			blocks =
+				text.mapIndexed { index, value ->
+					com.example.cleannotes.model.blocks.textBlock(value, id = "b$index")
+				}
+		)
+
+	@Test
+	fun blockDocumentsAreSavedAndReopenedAsTheyWere() = runTest(dispatcher) {
+		val first = editor()
+		val document = blocks("Primera línea", "Segunda")
+		first.onEvent(EditNoteEvent.EnteredDocument(document))
+		advanceUntilIdle()
+		val saved = repository.notes.values.single()
+		assertEquals("Primera línea", saved.title)
+		assertEquals(document, saved.document)
+		val reopened = editor(noteId = saved.id)
+		advanceUntilIdle()
+		assertEquals(document, reopened.uiState.value.body.document)
+		assertEquals(1, reopened.uiState.value.revision)
+		assertEquals(1, repository.writes)
+	}
+
+	@Test
+	fun aNewNoteWithOnlyAnEmptyBlockIsNotStored() = runTest(dispatcher) {
+		val editor = editor()
+		editor.onEvent(EditNoteEvent.EnteredDocument(blocks("")))
+		editor.saveAndClose()
+		advanceUntilIdle()
+		assertTrue(editor.uiState.value.exitRequested)
+		assertEquals(0, repository.writes)
+	}
+
+	@Test
+	fun continuousTypingIsStillSavedWithinTheDeadline() = runTest(dispatcher) {
+		val editor = editor()
+		repeat(30) { index ->
+			editor.onEvent(EditNoteEvent.EnteredDocument(blocks("palabra $index")))
+			advanceTimeBy(300)
+		}
+		runCurrent()
+		assertTrue(repository.writes >= 1)
+		assertTrue(repository.writes < 5)
+		advanceUntilIdle()
+		assertEquals("palabra 29", repository.notes.values.single().document.bodyText)
+		assertEquals(1, repository.notes.size)
+	}
+
+	@Test
+	fun leavingTheAppStoresPendingChangesAtOnce() = runTest(dispatcher) {
+		val state = SavedStateHandle()
+		val editor = editor(state)
+		editor.onEvent(EditNoteEvent.EnteredDocument(blocks("Antes de salir")))
+		editor.flush()
+		runCurrent()
+		assertEquals(1, repository.writes)
+		assertEquals(repository.notes.values.single().document.bodyText, "Antes de salir")
+		assertTrue(state.get<String>("draftContent")!!.contains("Antes de salir"))
+		// Nothing pending: nothing is written again.
+		editor.flush()
+		advanceUntilIdle()
+		assertEquals(1, repository.writes)
+	}
+
+	@Test
+	fun returningToTheStoredBodyWritesNothing() = runTest(dispatcher) {
+		val stored = com.example.cleannotes.model.NoteDocument("Antigua").encode()
+		repository.notes[3] = Note(3, "Vieja", stored, 5)
+		val editor = editor(noteId = 3)
+		advanceUntilIdle()
+		editor.onEvent(EditNoteEvent.EnteredDocument(blocks("Cambio")))
+		editor.onEvent(
+			EditNoteEvent.EnteredDocument(
+				com.example.cleannotes.model.NoteDocument.decode(stored)
+			)
+		)
+		editor.saveAndClose()
+		advanceUntilIdle()
+		assertEquals(0, repository.writes)
+		assertEquals(stored, repository.notes[3]!!.content)
+	}
+
+	@Test
+	fun anUnreadableNoteOpensAsAFailureAndStaysUntouched() = runTest(dispatcher) {
+		val damaged = "\u001eCleanMind:document:2\n{\"blocks\":"
+		repository.notes[3] = Note(3, "Dañada", damaged, 5)
+		val editor = editor(noteId = 3)
+		advanceUntilIdle()
+		assertTrue(editor.uiState.value.loadFailed)
+		editor.onEvent(EditNoteEvent.EnteredDocument(blocks("Encima")))
+		editor.flush()
+		editor.saveAndClose()
+		advanceUntilIdle()
+		assertEquals(0, repository.writes)
+		assertEquals(damaged, repository.notes[3]!!.content)
+	}
+
+	@Test
+	fun deletingDuringASlowSaveDoesNotBringTheNoteBack() = runTest(dispatcher) {
+		repository.writeDelay = 1_000
+		val editor = editor()
+		editor.onEvent(EditNoteEvent.EnteredTitle("Temporal"))
+		advanceTimeBy(700)
+		editor.delete()
+		editor.onEvent(EditNoteEvent.EnteredTitle("Tarde"))
+		advanceUntilIdle()
+		assertTrue(repository.notes.isEmpty())
+		assertTrue(editor.uiState.value.exitRequested)
+		editor.flush()
+		advanceUntilIdle()
+		assertTrue(repository.notes.isEmpty())
+	}
+
+	@Test
+	fun aFailedDeletionKeepsTheNoteAndSaysSo() = runTest(dispatcher) {
+		repository.notes[3] = Note(3, "Nota", "Texto", 5)
+		val editor = editor(noteId = 3)
+		advanceUntilIdle()
+		repository.failDeletes = true
+		editor.delete()
+		advanceUntilIdle()
+		assertFalse(editor.uiState.value.exitRequested)
+		assertNotNull(editor.uiState.value.actionError)
+		editor.onEvent(EditNoteEvent.EnteredTitle("Sigue viva"))
+		advanceUntilIdle()
+		assertEquals("Sigue viva", repository.notes[3]!!.title)
+	}
+
+	@Test
+	fun discardedChangesAreNeverWritten() = runTest(dispatcher) {
+		repository.failWrites = true
+		val editor = editor()
+		editor.onEvent(EditNoteEvent.EnteredTitle("Descartar"))
+		advanceUntilIdle()
+		repository.failWrites = false
+		editor.discard()
+		editor.flush()
+		advanceUntilIdle()
+		assertEquals(0, repository.writes)
+	}
+
+	@Test
+	fun aDraftWithoutStoredBodyRestoresTheDatabaseContent() = runTest(dispatcher) {
+		repository.notes[7] = Note(7, "Original", "Contenido largo", 0)
+		val editor =
+			editor(
+				SavedStateHandle(
+					mapOf("savedNoteId" to 7, "draftTitle" to "Original", "hasChanges" to false)
+				)
+			)
+		advanceUntilIdle()
+		assertEquals("Contenido largo", editor.uiState.value.content)
+		assertFalse(editor.uiState.value.hasChanges)
+	}
+
+	@Test
+	fun anOutsideChangeReloadsTheEditorOnlyWithoutPendingEdits() = runTest(dispatcher) {
+		val editor = editor()
+		editor.onEvent(EditNoteEvent.EnteredDocument(blocks("Uno")))
+		advanceUntilIdle()
+		val id = repository.notes.keys.single()
+		// The repository adds the creation date when storing.
+		val stored = repository.notes.getValue(id)
+		repository.notes[id] =
+			stored.copy(content = stored.document.copy(createdAt = 9).encode())
+		editor.refreshFromStorage()
+		advanceUntilIdle()
+		assertEquals(0, editor.uiState.value.revision)
+		repository.notes[id] =
+			stored.copy(content = stored.document.appendText("Del asistente").encode())
+		editor.reloadAfterExternalChange(setOf(id))
+		advanceUntilIdle()
+		assertEquals(1, editor.uiState.value.revision)
+		assertTrue(editor.uiState.value.body.document.bodyText.contains("Del asistente"))
+	}
+
+	@Test
+	fun anOldDraftWithoutPendingChangesNeverOverridesStorage() = runTest(dispatcher) {
+		repository.notes[7] = Note(7, "Más reciente", "Contenido nuevo", 0)
+		val editor =
+			editor(
+				SavedStateHandle(
+					mapOf(
+						"savedNoteId" to 7,
+						"draftTitle" to "Antiguo",
+						"draftContent" to "Contenido viejo",
+						"hasChanges" to false,
+					)
+				)
+			)
+		advanceUntilIdle()
+		assertEquals("Más reciente", editor.uiState.value.title)
+		assertEquals("Contenido nuevo", editor.uiState.value.content)
+		editor.flush()
+		advanceUntilIdle()
+		assertEquals(0, repository.writes)
+	}
+
+	@Test
+	fun aNewNoteEmptiedAgainHasNothingPending() = runTest(dispatcher) {
+		val editor = editor()
+		editor.onEvent(EditNoteEvent.EnteredDocument(blocks("a")))
+		assertTrue(editor.uiState.value.hasChanges)
+		editor.onEvent(EditNoteEvent.EnteredDocument(blocks("")))
+		assertFalse(editor.uiState.value.hasChanges)
+		advanceUntilIdle()
+		assertEquals(0, repository.writes)
+	}
+
+	@Test
+	fun comparingWithTheStoredBodyNeverEncodesTheEditedDocument() {
+		val edited = blocks("Uno", "Dos")
+		val stored = com.example.cleannotes.presentation.ui.edit_note.NoteBody.of(edited.encode())
+		val typed = com.example.cleannotes.presentation.ui.edit_note.NoteBody.of(edited)
+		assertEquals(stored, typed)
+		assertEquals(stored.hashCode(), typed.hashCode())
+		assertNotEquals(
+			stored,
+			com.example.cleannotes.presentation.ui.edit_note.NoteBody.of(blocks("Uno", "dos")),
+		)
+	}
+
+	@Test
+	fun theChosenFolderAppliesToNewAndSavedNotes() = runTest(dispatcher) {
+		val editor = editor()
+		editor.moveToFolder(4)
+		advanceUntilIdle()
+		editor.onEvent(EditNoteEvent.EnteredTitle("En carpeta"))
+		advanceUntilIdle()
+		assertEquals(4, repository.notes.values.single().folderId)
+		editor.moveToFolder(null)
+		advanceUntilIdle()
+		assertNull(repository.notes.values.single().folderId)
+	}
 }

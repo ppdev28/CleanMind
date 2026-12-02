@@ -75,6 +75,7 @@ Las versiones se centralizan en [libs.versions.toml](../gradle/libs.versions.tom
 | Navegación | Navigation 3 y Kotlin Serialization. |
 | Inyección y generación | Hilt y KSP. |
 | Almacenamiento | Room y Preferences DataStore. |
+| Red del asistente | OkHttp; MockWebServer en pruebas. Véase [Asistente de IA](ia.md). |
 | Verificación local | JUnit, kotlinx-coroutines-test y Robolectric. |
 
 Las versiones concretas deben consultarse en el catálogo para evitar duplicarlas en documentación que pueda quedar obsoleta. No es necesario actualizar todas las librerías para implementar una funcionalidad.

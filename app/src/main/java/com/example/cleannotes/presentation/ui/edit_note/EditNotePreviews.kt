@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.model.TextMark
+import com.example.cleannotes.model.blocks.*
 import com.example.cleannotes.presentation.ui.theme.CleanMindTheme
 
 @Preview(
@@ -55,14 +56,25 @@ private fun EditorPreview(dark: Boolean) {
 		EditNoteScreen(
 			EditNoteUiState(
 				title = "Ideas para el fin de semana",
-				content =
-					NoteDocument(
-						text =
-							"Salir sin prisa\nPasear por el parque y descubrir una cafetería nueva.\n\nLlevar un libro y dejar el móvil en silencio.",
-						marks = listOf(TextMark(0, 15, "bold")),
-						extraLineSpacing = 0,
-					)
-						.encode(),
+				body =
+					NoteBody.of(
+						NoteDocument(
+							icon = "🌱",
+							tags = listOf("descanso"),
+							blocks =
+								listOf(
+									textBlock("Salir sin prisa", BlockType.HEADING2),
+									textBlock(
+										"Pasear por el parque y descubrir una cafetería nueva.",
+										marks = listOf(TextMark(0, 20, MarkKind.BOLD)),
+									),
+									textBlock("Llevar un libro", BlockType.CHECKLIST, checked = true),
+									textBlock("Silenciar el móvil", BlockType.CHECKLIST),
+									dividerBlock(),
+									textBlock("Sin agenda, sin listas largas.", BlockType.QUOTE),
+								),
+						)
+					),
 				saveStatus = SaveStatus.SAVED,
 			),
 			{},

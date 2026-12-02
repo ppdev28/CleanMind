@@ -51,7 +51,8 @@ class UserPreferencesRepositoryTest {
 				scope = scope, produceFile = { file }
 			)
 			val repository = DataStoreUserPreferencesRepository(store)
-			assertEquals(ThemeMode.DARK, repository.themeMode.first())
+			assertEquals(ThemeMode.DARK, repository.preferences.first().themeMode)
+			assertFalse(repository.preferences.first().biometricLockEnabled)
 			val current = store.data.first()
 			assertFalse(current.contains(palette)); assertFalse(current.contains(custom))
 			assertEquals("preserved", current[other])
@@ -61,14 +62,14 @@ class UserPreferencesRepositoryTest {
 				)
 			)
 			repository.setThemeMode(ThemeMode.LIGHT)
-			assertEquals(ThemeMode.LIGHT, repository.themeMode.first())
+			assertEquals(ThemeMode.LIGHT, repository.preferences.first().themeMode)
 		} finally {
 			scope.cancel(); scope.coroutineContext[Job]!!.join()
 		}
 	}
 
 	@Test
-	fun legacyThemeMigratesAndNewSelectionSurvivesReopening() = runBlocking {
+	fun legacyThemeMigratesAndNewPreferencesSurviveReopening() = runBlocking {
 		val context = RuntimeEnvironment.getApplication()
 		context
 			.getSharedPreferences("appearance", Context.MODE_PRIVATE)
@@ -85,9 +86,10 @@ class UserPreferencesRepositoryTest {
 			)
 		try {
 			val repository = DataStoreUserPreferencesRepository(store)
-			assertEquals(ThemeMode.DARK, repository.themeMode.first())
+			assertEquals(ThemeMode.DARK, repository.preferences.first().themeMode)
+			assertFalse(repository.preferences.first().biometricLockEnabled)
 			repository.setThemeMode(ThemeMode.LIGHT)
-			assertEquals(ThemeMode.LIGHT, repository.themeMode.first())
+			repository.setBiometricLockEnabled(true)
 		} finally {
 			scope.cancel()
 			scope.coroutineContext[Job]!!.join()
@@ -96,10 +98,11 @@ class UserPreferencesRepositoryTest {
 		try {
 			val reopened =
 				PreferenceDataStoreFactory.create(scope = reopenedScope, produceFile = { file })
-			assertEquals(
-				ThemeMode.LIGHT,
-				DataStoreUserPreferencesRepository(reopened).themeMode.first(),
-			)
+			val repository = DataStoreUserPreferencesRepository(reopened)
+			assertEquals(ThemeMode.LIGHT, repository.preferences.first().themeMode)
+			assertTrue(repository.preferences.first().biometricLockEnabled)
+			repository.setBiometricLockEnabled(false)
+			assertFalse(repository.preferences.first().biometricLockEnabled)
 		} finally {
 			reopenedScope.cancel()
 			reopenedScope.coroutineContext[Job]!!.join()

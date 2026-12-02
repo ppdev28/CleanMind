@@ -5,11 +5,31 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -22,40 +42,81 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
-import com.example.cleannotes.presentation.ui.components.FabClearance
-import com.example.cleannotes.presentation.ui.components.HomeAgenda
-import com.example.cleannotes.presentation.ui.components.NewNoteFab
-import com.example.cleannotes.presentation.ui.components.NotebookBottomBar
+import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.components.ContentSheet
 import com.example.cleannotes.presentation.ui.components.CustomTopBar
+import com.example.cleannotes.presentation.ui.components.HomeAgenda
+import com.example.cleannotes.presentation.ui.components.ListEndSpace
+import com.example.cleannotes.presentation.ui.components.NewNoteFab
 import com.example.cleannotes.presentation.ui.components.NoteCreationSheet
-import com.example.cleannotes.presentation.ui.design.*
+import com.example.cleannotes.presentation.ui.components.NotebookActionFab
+import com.example.cleannotes.presentation.ui.components.NotebookBottomBar
+import com.example.cleannotes.presentation.ui.design.DesignIcon
+import com.example.cleannotes.presentation.ui.design.DesignNoteCard
+import com.example.cleannotes.presentation.ui.design.DesignSnackbarHost
+import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.presentation.ui.design.appSurface
 import com.example.cleannotes.presentation.ui.edit_note.ExportMenu
-import com.example.cleannotes.presentation.ui.folders.*
+import com.example.cleannotes.presentation.ui.folders.FolderGridHeader
+import com.example.cleannotes.presentation.ui.folders.FolderManager
+import com.example.cleannotes.presentation.ui.folders.FolderTile
+import com.example.cleannotes.presentation.ui.folders.MoveNoteSheet
 import com.example.cleannotes.presentation.ui.motion.AppMotion
+import com.example.cleannotes.presentation.ui.theme.Gray600
 import com.example.cleannotes.presentation.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 
 typealias NoteChange = (Note, (NoteDocument) -> NoteDocument) -> Unit
+
+/** The strip above the navigation row where scrolled content fades away. */
+private val BottomFade = 4.dp
+private val AssistantFabSize = 54.dp
+private val BottomFabSpacing = 8.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,6 +139,8 @@ fun NotebookScreen(
 	active: Boolean = true,
 	onDeleteSelection: (Set<Int>) -> Unit = {},
 	onClearDeletionError: () -> Unit = {},
+	/** Entry point to the assistant, absent while the AI is disabled. */
+	onAssistant: (() -> Unit)? = null,
 ) {
 	var searchFocusRequest by rememberSaveable { mutableIntStateOf(0) }
 	val topBarScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
@@ -188,6 +251,12 @@ fun NotebookScreen(
 		onDismiss = { creating = false })
 	val keyboardVisible =
 		WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+	val folderName =
+		if (state.selectedTab == NotesTab.NOTES)
+			state.folders.firstOrNull { it.id == state.selectedFolderId }?.name
+		else null
+	val create = { if (active && !state.deletion.busy) creating = true }
+	val surface = MaterialTheme.colorScheme.surface
 	Scaffold(
 		modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
 		containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -231,27 +300,80 @@ fun NotebookScreen(
 					onMove = selectedNote?.takeUnless { it.isReminder }
 						?.let { note -> ({ moving = note; onClearFolderError() }) },
 					onPin = selectedNote?.let { note -> ({ onUpdateNote(note) { it.copy(pinned = !it.pinned) } }) },
-					pinned = selectedNote?.let { it.document.pinned } ?: false)
+					pinned = selectedNote?.document?.pinned ?: false)
 			}
 		},
 		bottomBar = {
-			if (!keyboardVisible) NotebookBottomBar(
-				selectedTab = state.selectedTab,
-				onTabSelected = { tab ->
-					onQueryChange(""); onTabSelected(tab)
-					if (tab == NotesTab.SEARCH) searchFocusRequest++
-				},
-				enabled = !selecting && active && !state.deletion.busy,
-			)
-		},
-		floatingActionButton = {
-			if (!keyboardVisible && !selecting) NewNoteFab(
-				onClick = { if (active && !state.deletion.busy) creating = true },
-				folderName = if (state.selectedTab == NotesTab.NOTES) state.folders.firstOrNull { it.id == state.selectedFolderId }?.name else null,
-			)
+			val assistant = onAssistant.takeUnless { selecting }
+			if (!keyboardVisible) Box(
+				Modifier.fillMaxWidth()
+					.drawBehind {
+						// Keep the content behind the higher assistant button visible.
+						val fadeStart = if (assistant != null) (AssistantFabSize + BottomFabSpacing).toPx() else 0f
+						drawRect(
+							Brush.verticalGradient(
+								listOf(surface.copy(alpha = 0f), surface.copy(alpha = 0.4f)),
+								startY = fadeStart,
+								endY = fadeStart + BottomFade.toPx(),
+							)
+						)
+					}
+					.padding(top = BottomFade)
+					.windowInsetsPadding(
+						WindowInsets.safeDrawing.only(
+							WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+						)
+					),
+				contentAlignment = Alignment.TopCenter,
+			) {
+				Row(
+					Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+					horizontalArrangement = Arrangement.spacedBy(8.dp),
+					verticalAlignment = Alignment.Bottom,
+				) {
+					NotebookBottomBar(
+						selectedTab = state.selectedTab,
+						onTabSelected = { tab ->
+							onQueryChange(""); onTabSelected(tab)
+							if (tab == NotesTab.SEARCH) searchFocusRequest++
+						},
+						modifier = Modifier.weight(1f, fill = false),
+						enabled = !selecting && active && !state.deletion.busy,
+					)
+					if (!selecting) Column(
+						horizontalAlignment = Alignment.CenterHorizontally,
+						verticalArrangement = Arrangement.spacedBy(BottomFabSpacing),
+					) {
+						if (assistant != null) {
+							NotebookActionFab(
+								icon = AIIcons.Spark,
+								label = "Abrir asistente",
+								onClick = assistant,
+								size = AssistantFabSize,
+								containerColor = Gray600,
+								iconOffsetX = (-0.5).dp,
+								enabled = active && !state.deletion.busy,
+							)
+						}
+						NewNoteFab(create, folderName = folderName)
+					}
+				}
+			}
 		},
 	) { padding ->
-		ContentSheet(padding) {
+		val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+		// The bottom bar floats: content runs behind it, and lists end far enough above it.
+		val behindBar =
+			PaddingValues(
+				start = padding.calculateStartPadding(direction),
+				top = padding.calculateTopPadding(),
+				end = padding.calculateEndPadding(direction),
+			)
+		// With the keyboard open there is no bar, and imePadding already keeps clear of it.
+		val listEnd =
+			if (keyboardVisible) ListEndSpace
+			else padding.calculateBottomPadding() + ListEndSpace
+		ContentSheet(behindBar) {
 			Column(Modifier.fillMaxSize().imePadding()) {
 				if (state.error != null)
 					Row(
@@ -295,6 +417,7 @@ fun NotebookScreen(
 									onSelect = { toggleSelection(it); onClearDeletionError() },
 									onCreate = onQuickCreate,
 									selectedIds = selection,
+									bottomSpace = listEnd,
 								)
 
 								notesTab -> {
@@ -394,8 +517,8 @@ fun NotebookScreen(
 												PaddingValues(
 													start = 24.dp,
 													end = 24.dp,
-													top = 8.dp,
-													bottom = FabClearance,
+													top = if (selectedTab == NotesTab.NOTES) 24.dp else 8.dp,
+													bottom = listEnd,
 												),
 											verticalArrangement = Arrangement.spacedBy(16.dp),
 											horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -479,7 +602,8 @@ fun NotebookScreen(
 									ReminderCollection(
 										visibleNotes, ::openOrSelect, onCreate, onUpdateNote,
 										selectedIds = selection, onToggleSelection = ::toggleSelection,
-										onSelect = { toggleSelection(it); onClearDeletionError() }
+										onSelect = { toggleSelection(it); onClearDeletionError() },
+										bottomSpace = listEnd,
 									)
 							}
 						}
@@ -572,6 +696,7 @@ private fun ReminderCollection(
 	selectedIds: Set<Int>,
 	onToggleSelection: (Note) -> Unit,
 	onSelect: (Note) -> Unit,
+	bottomSpace: Dp,
 ) {
 	val selecting = selectedIds.isNotEmpty()
 	val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
@@ -600,7 +725,7 @@ private fun ReminderCollection(
 				start = 24.dp,
 				end = 24.dp,
 				top = 8.dp,
-				bottom = FabClearance
+				bottom = bottomSpace
 			),
 		verticalArrangement = Arrangement.spacedBy(8.dp),
 	) {

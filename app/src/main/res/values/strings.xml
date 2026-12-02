@@ -7,7 +7,6 @@
     <string name="settings">Ajustes</string>
     <string name="back">Volver</string>
     <string name="create">Crear</string>
-    <string name="note">Nota</string>
     <string name="cancel">Cancelar</string>
     <string name="appearance">Apariencia</string>
     <string name="appearance_body">Elige el ambiente para tus ideas.</string>
@@ -15,6 +14,17 @@
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
     <string name="about_body">Un lugar tranquilo para pensar, escribir y recordar.</string>
-    <string name="preferences_error">No se han podido leer o guardar los ajustes. Vuelve a seleccionar el tema para reintentar el guardado.</string>
+    <string name="preferences_error">No se han podido guardar los ajustes. Vuelve a intentar el cambio.</string>
+    <string name="preferences_read_error">No se han podido leer los ajustes de bloqueo. Vuelve a intentarlo para abrir la app.</string>
+    <string name="biometric_lock">Bloqueo biométrico</string>
+    <string name="biometric_lock_body">Protege tus notas al abrir la app y al volver a ella.</string>
+    <string name="biometric_unlock_title">Desbloquear Clean Mind</string>
+    <string name="biometric_unlock_body">Usa la huella, el rostro o el bloqueo de pantalla de Android.</string>
+    <string name="biometric_unlock">Desbloquear</string>
+    <string name="biometric_enable_title">Activar el bloqueo biométrico</string>
+    <string name="biometric_disable_title">Desactivar el bloqueo biométrico</string>
+    <string name="biometric_enrollment_needed">Registra una huella o un rostro compatible en los ajustes de Android.</string>
+    <string name="biometric_unavailable">La autenticación biométrica no está disponible en este momento.</string>
+    <string name="biometric_device_credential_needed">Configura un PIN, patrón o contraseña en los ajustes de Android y vuelve a intentarlo.</string>
     <string name="retry">Reintentar</string>
 </resources>

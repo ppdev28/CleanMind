@@ -234,17 +234,18 @@ private fun ExportSheetContent(
 							maxLines = 2,
 							overflow = TextOverflow.Ellipsis,
 						)
-					if (document.text.isNotBlank())
+					if (document.bodyText.isNotBlank())
 						Text(
-							if (document.markdown) com.example.cleannotes.model.MarkdownText.plain(document.text) else document.text,
+							document.bodyText,
 							style = MaterialTheme.typography.bodySmall,
 							color = MaterialTheme.colorScheme.onSurfaceVariant,
 							maxLines = 2,
 							overflow = TextOverflow.Ellipsis,
 						)
-					if (document.images.isNotEmpty())
+					val images = document.imageNames.size
+					if (images > 0)
 						Text(
-							"${document.images.size} ${if (document.images.size == 1) "imagen incluida en PDF" else "imágenes incluidas en PDF"}",
+							"$images ${if (images == 1) "imagen incluida en PDF" else "imágenes incluidas en PDF"}",
 							style = MaterialTheme.typography.labelMedium,
 							color = MaterialTheme.colorScheme.onSurfaceVariant,
 						)

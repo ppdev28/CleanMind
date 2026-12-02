@@ -1,10 +1,12 @@
 package com.example.cleannotes.data.repository
 
 import com.example.cleannotes.data.source.NoteDao
+import com.example.cleannotes.data.source.NoteEntity
 import com.example.cleannotes.data.source.toNoteEntity
 import com.example.cleannotes.model.Note
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 class NoteRepositoryImpl
@@ -13,24 +15,46 @@ constructor(
 	private val dao: NoteDao,
 	@param:dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : NoteRepository {
-	override fun observeNotes(): Flow<List<Note>> =
-		dao.observeNotes().map { entities -> entities.map { it.toNote() } }
+	override fun observeNotes(): Flow<List<Note>> = flow {
+		// Room re-emits every row when one note changes. Reuse the decoded documents of unchanged rows.
+		var cached = emptyMap<Int?, Pair<NoteEntity, Note>>()
+		dao.observeNotes().collect { entities ->
+			val next = HashMap<Int?, Pair<NoteEntity, Note>>(entities.size)
+			val notes = entities.map { entity ->
+				val entry = cached[entity.id]?.takeIf { it.first == entity } ?: (entity to entity.toNote())
+				next[entity.id] = entry
+				entry.second
+			}
+			cached = next
+			emit(notes)
+		}
+	}
 
 	override suspend fun getNote(id: Int): Note? = dao.getNoteById(id)?.toNote()
 
 	override suspend fun saveNote(note: Note): Int {
 		require(note.title.isNotBlank()) { "A note must have a title" }
 		val previous = note.id?.let { dao.getNoteById(it)?.toNote() }
-		val previousDocument = previous?.let {
-			it.document
+		// A document this version cannot read is only ever stored back exactly as it was.
+		require(
+			previous == null ||
+				!previous.hasUnreadableDocument ||
+				note.content == previous.content
+		) {
+			"The stored note cannot be read and must not be replaced"
 		}
 		val document =
 			note.document
 				.copy(
-					createdAt = previousDocument?.createdAt ?: previous?.timestamp ?: note.timestamp
+					createdAt = previous?.document?.createdAt ?: previous?.timestamp ?: note.timestamp
 				)
-		val id =
-			dao.savePreservingFolder(note.copy(content = document.encode()).toNoteEntity()).toInt()
+		val content =
+			if (note.hasUnreadableDocument) note.content else document.encode()
+		if (previous != null && previous.document.blocks == null && document.blocks != null)
+			kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+				NoteBackups.keep(context, previous)
+			}
+		val id = dao.savePreservingFolder(note.copy(content = content).toNoteEntity()).toInt()
 		kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
 			com.example.cleannotes.data.reminders.ReminderScheduler.update(
 				context,
@@ -72,6 +96,7 @@ constructor(
 		if (ids.isEmpty()) return
 		kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
 			dao.deleteNotes(ids.toList())
+			NoteBackups.remove(context, ids)
 			com.example.cleannotes.data.reminders.ReminderScheduler.cancel(context, ids)
 		}
 	}

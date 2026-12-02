@@ -98,7 +98,7 @@ Añade carpetas con nombres únicos y una clave externa nullable en las notas. L
 
 ## Borradores y restauración
 
-`SavedStateHandle` conserva datos pequeños del editor:
+`SavedStateHandle` conserva datos pequeños del editor. El borrador solo se restaura si había cambios pendientes, para no pisar contenido más reciente, y el cuerpo se omite si supera 100.000 caracteres:
 
 - `draftTitle` y `draftContent`.
 - `draftReminder`.
@@ -111,7 +111,7 @@ La restauración de estado depende del ciclo de vida de Android. No equivale a u
 
 ## Almacenamiento y copias del sistema
 
-No hay un backend de la aplicación ni una función propia de sincronización. El manifiesto declara `INTERNET` para obtener las vistas previas de los enlaces escritos por el usuario. No se necesita red para guardar ni consultar notas. Compartir texto delega la entrega en otra aplicación elegida por la persona.
+El manifiesto declara `INTERNET` para las vistas previas de enlaces y la sincronización opcional con Clean Mind Web. Las notas siguen en Room y pueden guardarse y consultarse sin conexión. Tras vincular un servidor, Android guarda el token y las correspondencias entre notas locales y remotas en `noBackupFilesDir`. Compartir texto delega la entrega en la aplicación que elijas.
 
 La configuración actual tiene `android:allowBackup="true"` y referencia archivos de reglas de backup y extracción. Esos archivos no implementan una política personalizada completa de inclusión/exclusión. Esta configuración permite la participación del sistema en copias o transferencias según su funcionamiento y ajustes; no es correcto prometer que los datos nunca puedan salir del dispositivo.
 
@@ -156,7 +156,7 @@ El nombre visible y el proyecto Gradle pasan a Clean Mind. Se mantienen el paque
 El contenido incorpora `markdown: Boolean = false` y `textAlignment: Int = 0` como campos opcionales del documento JSON. Room continúa en versión 4. Los lectores siguen aceptando documentos anteriores y texto sin marcador. La apertura proyecta el texto antiguo para editarlo, sin ejecutar una escritura. El primer cambio conserva casillas, imágenes, subtítulo, creación, fijado, archivo y recordatorio, y guarda la fuente Markdown. El interlineado y la alineación global son metadatos de presentación; TXT utiliza texto legible y no constituye una copia restaurable de estos ajustes.
 
 
-La corrección posterior retira el editor Markdown. Los campos `markdown` y `textAlignment` se conservan para leer notas ya almacenadas. `RichDocumentCompatibility` transforma solo la presentación y no actualiza Room al abrirlas; una edición posterior de su contenido utiliza texto y rangos normales. Las casillas y los adjuntos mantienen sus identificadores.
+La corrección posterior retira el editor Markdown. Los campos `markdown` y `textAlignment` se conservan para leer notas ya almacenadas; el editor por bloques las convierte según el apartado siguiente. Las casillas y los adjuntos mantienen sus identificadores.
 
 ## Temas y adjuntos · 28 de noviembre de 2026
 
@@ -172,3 +172,15 @@ El borrado múltiple divide los IDs en bloques de 900 dentro de una sola transac
 La revisión posterior de barras y editor retira el archivo de la interfaz. `archived` sigue leyéndose para conservar los documentos anteriores, pero deja de filtrar las colecciones. No requiere migración ni modificación de filas existentes.
 
 Las propiedades derivadas `Note.document` y `Note.searchableText` son cachés por instancia inmutable para lectura y búsqueda. No son columnas de Room ni campos del documento, y no cambian el esquema 4. Copiar una nota editada inicia nuevas cachés.
+
+## Datos del asistente de IA
+
+No cambian el esquema de Room. Preferences DataStore guarda las claves `ai_*`: activación, modelo, permisos, límites, instrucciones personales y contadores de consumo. La clave de API (`ai_api_key_gemini`) y, solo si se activa, el historial (`ai_history`) son archivos cifrados en `noBackupFilesDir`, excluidos de copias y traspasos. En otro dispositivo hay que introducir la clave de nuevo.
+
+## Documentos por bloques · 29 de noviembre de 2026
+
+`NoteDocument` añade `blocks`, `icon` y `tags`, todos opcionales. Con `blocks` presente, el contenido se escribe con el prefijo `CleanMind:document:2` y los campos `text`, `marks`, `images`, `checklist`, `markdown` y `textAlignment` quedan vacíos; `files` sigue siendo la lista de adjuntos. `TextMark` añade `url` y `target` para enlaces y referencias. Room permanece en versión 4.
+
+La conversión es perezosa, determinista e idempotente. Antes del primer guardado en bloques se copia el contenido anterior a `filesDir/note_backups/note-<id>.txt`; la copia no se actualiza y se borra con la nota. Los documentos ilegibles no se sobrescriben. El procedimiento de recuperación y la advertencia sobre volver a versiones anteriores están en [Editor por bloques](editor.md#migración-y-recuperación).
+
+[Índice de documentación](README.md).

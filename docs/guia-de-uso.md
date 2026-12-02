@@ -4,42 +4,49 @@ Clean Mind permite guardar ideas y apuntes personales en Android. No necesitas u
 
 ## Pantallas
 
-| Zona | Qué muestra |
-| --- | --- |
-| Inicio | Cuadrícula de notas agrupadas por fecha de creación, con opción de agenda vertical. |
-| Notas | Notas normales, sin incluir recordatorios. |
-| Recordar | Acceso a la colección de recordatorios. Su pantalla se titula «Recordatorios». |
-| Buscar | Resultados por título o contenido. |
-| Editor | Título, subtítulo opcional, cuerpo de la nota, estado de guardado y acciones. |
-| Ajustes | Selección de apariencia e información sobre almacenamiento y recordatorios. |
+| Zona | Qué muestra                                                                              |
+| --- |------------------------------------------------------------------------------------------|
+| Inicio | Cuadrícula de notas agrupadas por fecha de creación, con opción de agenda vertical.      |
+| Notas | Notas normales, sin incluir recordatorios.                                               |
+| Recordar | Acceso a la colección de recordatorios. Su pantalla se titula «Recordatorios».           |
+| Buscar | Resultados por título o contenido.                                                       |
+| Editor | Cabecera con título y propiedades, bloques, estado de guardado y barra de herramientas.  |
+| Ajustes | Apariencia, IA, almacenamiento, bloqueo biométrico , sincronización web y recordatorios. |
 
-La barra inferior fija muestra **Inicio, Notas, Recordar y Buscar**. El botón flotante **Nueva nota** abre una hoja con **Nueva nota** y **Nuevo recordatorio**, disponible también desde Inicio; Buscar enfoca el campo de consulta. La barra y el botón se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, el botón se oculta y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera se oculta al bajar y reaparece al llegar al inicio; el cambio de vista está junto al engranaje de Ajustes. La pluma del propio icono de la app acompaña al nombre Clean Mind.
+La barra inferior es una píldora flotante con los iconos de **Inicio, Notas, Recordar y Buscar**. El seleccionado queda dentro de un círculo. El botón con el icono de un lápiz escribiendo está a su derecha, en la misma fila, y abre una hoja con **Nueva nota** y **Nuevo recordatorio** desde cualquier pestaña. Con la IA activada, el botón **✦** aparece justo encima de **Nueva nota** y abre el panel del asistente. El contenido se desvanece al pasar por detrás. Buscar enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, los botones se ocultan y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera se oculta al bajar y reaparece al llegar al inicio. El cambio de vista está junto al engranaje de Ajustes. La pluma del propio icono de la app acompaña al nombre Clean Mind.
+
+## Bloqueo biométrico
+
+Activa **Bloqueo biométrico** en **Ajustes** y confirma tu identidad en el diálogo de Android. Para activarlo necesitas una huella o un rostro compatible registrado. Después, la app pide desbloqueo al abrirla o al volver de segundo plano, incluso al entrar desde un aviso. Puedes usar la biometría o el PIN, patrón o contraseña del dispositivo. Desactivar el bloqueo también requiere confirmación.
+
+Con el bloqueo activo se oculta la vista previa en Recientes. En Android 12L y anteriores también se impiden las capturas de la app. El bloqueo protege el acceso a la interfaz; los archivos exportados conservan su formato habitual.
 
 ## Crear una nota
 
 1. Pulsa el botón flotante **Nueva nota**, abajo a la derecha.
-2. Elige **Nueva nota** en la hoja de creación.
-3. Escribe un título opcional; si lo dejas vacío, la app utiliza una primera línea legible al guardar.
-4. Añade un subtítulo opcional y el texto de la nota.
-5. Comprueba el estado de guardado en la cabecera o pulsa la flecha de volver, que guarda y cierra el editor.
+2. Elige **Nueva nota** en la hoja de creación. El cursor ya está en el cuerpo: empieza a escribir.
+3. El título es opcional; si lo dejas vacío, la app utiliza la primera línea legible al guardar.
+4. Pulsa **+** o escribe `/` para añadir títulos, listas, tareas u otros bloques. **Propiedades** reúne subtítulo, icono, carpeta, etiquetas y aviso.
+5. Comprueba el estado de guardado en la barra superior o pulsa la flecha de volver, que guarda y cierra.
 
 También puedes crear la primera nota desde el botón del estado vacío.
 
-El editor guarda después de aproximadamente 600 ms sin nuevos cambios. Si vuelves con cambios válidos pendientes, intenta guardarlos antes de cerrar. La barra de formato muestra directamente Deshacer, Rehacer, negrita, cursiva, subrayado y listas. Desliza horizontalmente la barra para acceder a todas sus opciones, incluido **Más formato y espaciado**, que abre el panel completo del editor normal.
-
 ## Entender el guardado
+
+El editor guarda unos 600 ms después de dejar de escribir, como máximo cada 5 s si no paras, y al salir de la app.
 
 | Mensaje | Significado |
 | --- | --- |
-| Borrador | La versión actual aún no ha confirmado el guardado; una nota nueva vacía permanece como borrador. |
+| (nada) | Nota nueva sin contenido: no se guarda. |
+| Cambios sin guardar | Hay cambios pendientes. |
 | Guardando… | Hay una escritura en curso. |
-| Guardado | La última versión del texto está guardada en el dispositivo. |
-| No se pudo guardar | El intento ha fallado; el editor conserva el borrador durante la sesión. |
-| No se pudo abrir | Ha fallado la carga de la nota; vuelve al cuaderno y reintenta. |
+| Guardado | La última versión está guardada en el dispositivo. |
+| No se pudo guardar · Reintentar | El intento ha fallado; tócalo para repetirlo. |
+| No se pudo abrir | La nota no se pudo leer. No se modifica. |
 
-Si intentas salir tras un error de guardado, puedes seguir escribiendo o descartar los cambios pendientes. Descartar no elimina una versión que ya se hubiera guardado automáticamente.
+Si intentas salir tras un error, puedes seguir escribiendo o descartar los cambios pendientes. Descartar no elimina una versión ya guardada.
 
-No uses el borrador temporal como sustituto del guardado: antes de cerrar o forzar la detención de la app, comprueba la indicación de persistencia. No se garantiza recuperar un borrador tras cualquier cierre forzado o borrado de datos.
+No se garantiza recuperar un borrador tras un cierre forzado o un borrado de datos.
 
 ## Editar y consultar
 
@@ -65,7 +72,7 @@ Los recordatorios independientes usan un formulario de tarea, sin herramientas d
 
 **Repetición y opciones de aviso** permite configurar el mensaje, repetición (una vez o cada 1–365 minutos, horas, días, semanas o meses), sonido, vibración, prioridad y minutos de posposición. Puedes elegir el tono desde **Personalizar tono en Android**; Android controla los canales y puede silenciarlos.
 
-También puedes añadir una notificación a una nota normal desde **Recordar** en su editor. En ese caso se conserva la nota y la fecha se configura desde una hoja inferior.
+También puedes añadir una notificación a una nota normal desde **Más opciones → Recordatorio** en su editor. En ese caso se conserva la nota y la fecha se configura desde una hoja inferior.
 
 Concede el permiso de notificaciones en Android 13 o posterior. Para puntualidad, permite **avisos exactos** en Android 12 o posterior; sin ese acceso se programa un aviso aproximado que el sistema puede retrasar. Una fecha pasada sin repetición no programa otro aviso. Las repeticiones omiten ocurrencias pasadas. Al borrar el recordatorio o desactivar su notificación se cancela la alarma pendiente. Se recuperan las futuras tras reiniciar y actualizar la app. Una detención forzada desde Android puede impedir avisos hasta volver a abrir la app.
 
@@ -95,7 +102,7 @@ La eliminación es permanente en la base de datos de la app: no hay papelera ni 
 
 ## Compartir
 
-En el editor, pulsa **Compartir** en la cabecera. También puedes mantener pulsada una nota en una colección y abrir **Más acciones de selección → Compartir nota**. Android permite elegir la aplicación receptora.
+En el editor, abre **Más opciones → Compartir o exportar**. También puedes mantener pulsada una nota en una colección y abrir **Más acciones de selección → Compartir nota**. Android permite elegir la aplicación receptora.
 
 La hoja **Comparte tu nota** muestra una vista previa y permite elegir **Texto** o **PDF**. La acción principal cambia a **Compartir texto** o **Compartir PDF**. Texto envía directamente título, subtítulo y cuerpo, sin adjuntos, para pegarlo fácilmente en otras aplicaciones. PDF envía el documento con formatos básicos, páginas e imágenes, concediendo acceso temporal al archivo.
 
@@ -117,45 +124,52 @@ La selección se aplica al guardarse y se conserva en DataStore. No hay un botó
 
 ## Datos y límites
 
-Las notas se guardan localmente y se pueden consultar sin conexión. La aplicación no incluye autenticación, sincronización propia, cifrado específico de las notas, etiquetas ni exportación/importación de colecciones.
+Las notas se guardan localmente y se pueden consultar sin conexión. Android puede hacer copias de seguridad según la configuración del dispositivo. El token de vinculación web se guarda en el directorio privado excluido de las copias de Android. Consulta [Datos y migraciones](datos-y-migraciones.md).
 
-El manifiesto permite copias de seguridad del sistema. Por tanto, «sin sincronización propia» no equivale a garantizar que Android nunca respalde los datos. Consulta [Datos y migraciones](datos-y-migraciones.md) para conocer la configuración implementada.
+## Sincronizar con Clean Mind Web
+
+1. En Clean Mind Web, abre **Ajustes → Dispositivos y sincronización → Vincular dispositivo** para generar un código temporal.
+2. En Android, abre **Ajustes → Sincronización web** e introduce la dirección de tu servidor. Puedes añadir una segunda dirección en otra línea para alternar entre Tailscale y Wi-Fi local.
+3. Introduce el código y pulsa **Vincular**. El estado muestra cuándo terminó el primer intercambio. Puedes pulsar **Sincronizar** para pedir otro.
+
+Las notas y recordatorios se guardan primero en el dispositivo y se intercambian en ambos sentidos cuando hay conexión. La app busca cambios cada 20 segundos en primer plano con el editor cerrado. En segundo plano, Android decide cuándo ejecutar el trabajo periódico. Si se edita la misma nota en ambos lados, el servidor conserva una copia del conflicto. Puedes desvincular el dispositivo desde Android conservando sus notas locales o revocar su acceso desde la web.
 
 El historial de pruebas físicas está en [Pruebas](pruebas.md). Consulta la revisión de restauración del editor, FAB desplegable y cuadrícula en [Pruebas](pruebas.md).
 
 [Índice de documentación](README.md).
 
-## Formato y fotografías
+## Escribir con bloques
 
-La fila de formato permanece visible sobre el teclado. La fila **Dictar, Lista, Imagen y Recordar** conserva sus cuatro acciones mientras escribes, con iconos compactos sobre el teclado. Con texto grande se distribuye en dos filas para mantener las etiquetas completas. Abrir el panel completo retira el teclado para mostrar sus controles sin perder la selección. Muestra negrita, cursiva, subrayado y listas; deslízala horizontalmente para acceder a las demás herramientas. **Más formato y espaciado** abre un único panel con tamaños H1–H6 y Normal, estilos, listas, alineación, sangría e interlineado y espacios. Los ajustes de espaciado afectan a toda la nota. Se mantiene el editor visual normal, con selección de texto y sin escribir sintaxis Markdown.
+Cada párrafo, título, elemento de lista, imagen o separador es un bloque. Escribir se comporta como en un documento: Intro crea el siguiente, Retroceso al principio quita el formato o une líneas, e Intro sobre un elemento vacío termina la lista.
 
-Cada casilla de la lista tiene una **×** a la derecha para eliminarla, esté vacía, escrita o marcada. El aviso **Casilla eliminada · Deshacer** permite recuperarla con su contenido, estado y posición. La eliminación no cambia el cuerpo ni el resto de la lista.
+- **Insertar:** **+** o `/`. **Referenciar otra nota:** `@` o el botón **@**.
+- **Dar formato:** selecciona texto y usa la barra, o abre **Formato y tipo de bloque** para convertir el bloque, alinear y ajustar el espaciado de la nota.
+- **Ordenar:** toca el asa junto al bloque para ver sus acciones, o mantenla pulsada para arrastrarlo. **Más opciones → Seleccionar bloques** permite actuar sobre varios.
+- **Recuperar:** **Deshacer** y **Rehacer**; tras eliminar un bloque aparece **Deshacer** en el aviso.
+- **Atajos:** `# `, `- `, `1. `, `[] `, `> ` y `---`. Retroceso justo después recupera los caracteres.
 
-**Imagen** ofrece elegir una fotografía, hacerla con una cámara instalada o pegar una imagen que el portapapeles exponga mediante una URI accesible.
+La lista completa de bloques, gestos y teclas está en [Editor por bloques](editor.md).
 
-Toca una imagen para verla completa y **Cerrar imagen** para volver a la nota. Las imágenes se copian como JPEG privados de la app, con reducción de resolución y corrección de orientación EXIF. Aparecen después del texto y las casillas y pueden quitarse o moverse hacia arriba desde su menú **⋮**. Quitar un adjunto de una nota no borra la fotografía original de la galería. Los archivos privados que queden sin referencia todavía no tienen limpieza automática.
+Las notas anteriores se abren como bloques conservando su contenido y no se modifican hasta que las edites.
 
-No hay OCR, escaneo de documentos, tablas, dibujo, justificación ni posicionamiento de imágenes entre palabras. Las listas son texto editable: Intro continúa las viñetas, casillas o el siguiente número. Intro sobre un elemento vacío termina la lista. Pegar varios párrafos conserva el texto pegado.
+## Imágenes
 
-La referencia visual de esta rama es el archivo Figma. Consulta [UI de Figma](figma-ui.md) para las pantallas, recursos, funciones y límites de comparación.
+**Imágenes y archivos** permite elegir una fotografía, hacerla con una cámara instalada, pegarla desde el portapapeles o adjuntar un archivo. La imagen queda donde estabas escribiendo; puedes moverla como cualquier bloque. Tócala para verla completa y mantén pulsada para ver sus acciones. Se guardan como JPEG privados, con reducción de resolución y orientación corregida. Quitarla no borra la original y los archivos sin referencia aún no se limpian solos.
 
-El estado de guardado se consulta en la cabecera; los errores también aparecen en un aviso. Las vistas previas de `EditNotePreviews.kt` permiten revisar claro, oscuro y texto grande desde Android Studio sin instalar la app.
+## Fijado
 
-
-Las notas que se hubieran guardado en Markdown se abren en el editor normal con texto y formato básico, sin mostrar código Markdown. Los destinos de enlaces se conservan visibles en el texto. Abrirlas no escribe cambios; una edición posterior guarda el documento normal, conservando adjuntos, casillas y metadatos.
-
-## Fijado y listas
-
-La pulsación larga abre Seleccionar, Mover a carpeta, Compartir, Fijar a mano y Eliminar. Las notas fijadas permanecen en su día de la agenda y también se encuentran con el filtro **Fijadas**. Se retiran la concentración y la opción de archivar, incluido el filtro Archivadas. Las notas archivadas por versiones anteriores aparecen en las colecciones normales sin reescribir sus datos.
-
-**Lista** añade una casilla editable con su propia **×** para quitarla. Las casillas se gestionan desde esta acción y no desde el menú de formato. Se conservan viñetas y numeración en formato, incluida su continuación con Intro.
-
-Apariencia y carpeta de las notas vuelven a estar visibles directamente en Ajustes, sin desplegar una sección adicional.
+La pulsación larga en una colección abre la selección, donde puedes fijar. En el editor está en **Más opciones**. Las notas fijadas permanecen en su día y se encuentran con el filtro **Fijadas**. Las archivadas por versiones anteriores aparecen en las colecciones normales sin reescribir sus datos.
 
 ## Dictado, archivos y enlaces
 
-El micrófono **Dictar** de la fila inferior abre el reconocimiento del sistema. El texto reconocido sustituye la selección del cuerpo o se inserta en el cursor, con espacios cuando hacen falta y disponible en Deshacer. Cancelar no modifica la nota. Requiere una aplicación compatible de reconocimiento instalada; su disponibilidad y uso de red dependen del servicio del dispositivo.
+**Dictar por voz** abre el reconocimiento del sistema. El texto sustituye la selección o se inserta en el cursor, y puede deshacerse. Requiere una aplicación de reconocimiento; su disponibilidad y uso de red dependen del dispositivo.
 
-**Imagen → Adjuntar archivo**, o **Más opciones → Imágenes y archivos**, abre el selector de documentos de Android. Se copian los archivos a almacenamiento privado, con un máximo de 25 MB por archivo. La nota muestra el nombre y tamaño; toca la fila para abrirlo con una app compatible o la **×** para quitarlo. Los nombres se incluyen en búsqueda y exportaciones TXT/PDF; esos formatos no empaquetan los archivos binarios. Quitar un adjunto no modifica su original.
+**Adjuntar archivo** abre el selector de Android. Se copian a almacenamiento privado, con un máximo de 25 MB. Aparecen al final de la nota; toca para abrirlos o usa **×** para quitarlos. Los nombres se incluyen en búsqueda y exportaciones, que no empaquetan los binarios.
 
-Los enlaces HTTP/HTTPS y `www.` generan automáticamente hasta cinco tarjetas con título, descripción y dominio, después de una pausa al escribir. Las tarjetas abren el navegador al tocarlas. Solo se solicitan metadatos de esas direcciones, sin ejecutar el HTML ni descargar sus imágenes. Los resultados se guardan temporalmente en caché; si no hay conexión o falla la página, se muestra el dominio y el enlace sigue disponible. Escribir y guardar notas sigue funcionando sin red.
+Los enlaces HTTP/HTTPS y `www.` escritos generan hasta cinco tarjetas al final; el bloque **Enlace** muestra la suya en su sitio. Solo se solicitan metadatos, sin ejecutar HTML ni descargar imágenes, con caché temporal. Sin red se muestra el dominio.
+
+## Asistente
+
+Se activa en **Ajustes → Inteligencia artificial** con una clave de Gemini. Aparecen el botón **✦** encima de **Nueva nota**, **Asistente** en el menú del editor y **Acciones de IA** en su barra de herramientas. El asistente siempre muestra una vista previa antes de aplicar cambios. Se le puede pedir crear, consultar, cambiar o eliminar notas, tareas, carpetas, etiquetas y el contenido de una nota. Eliminar pide una segunda confirmación porque no hay papelera. Sin conexión o sin cuota, el resto de la app funciona igual. Pasos, privacidad y límites en [Asistente de IA](ia.md).
+
+[Índice de documentación](README.md).
