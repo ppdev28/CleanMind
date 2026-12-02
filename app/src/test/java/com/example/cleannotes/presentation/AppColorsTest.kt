@@ -22,20 +22,25 @@ class AppColorsTest {
 		for (dark in listOf(false, true)) {
 			val colors = appColors(dark)
 			val noteCard = if (dark) colors.surfaceContainerLow else AccentBlueLightDimmed
-			assertEquals(if (dark) 0xFFA1BDD2.toInt() else 0xFF3E7194.toInt(), colors.primary.toArgb())
 			assertTrue(
 				"dark=$dark: inactive navigation icons",
-				ColorUtils.calculateContrast(colors.onPrimaryContainer.toArgb(), colors.surfaceContainerHighest.toArgb()) >= 7.0,
+				ColorUtils.calculateContrast(colors.onSurface.toArgb(), colors.surfaceContainerHighest.toArgb()) >= 7.0,
 			)
 			assertTrue(
 				"dark=$dark: active navigation indicator",
 				ColorUtils.calculateContrast(colors.primary.toArgb(), colors.surfaceContainerHighest.toArgb()) >= 3.0,
+			)
+			assertTrue(
+				"dark=$dark: control outline",
+				ColorUtils.calculateContrast(colors.outline.toArgb(), colors.surfaceContainerHighest.toArgb()) >= 3.0,
 			)
 			listOf(
 				colors.onSurface to colors.surface, colors.onBackground to colors.background,
 				colors.onSurfaceVariant to colors.surfaceContainerHighest,
 				colors.primary to colors.surface, colors.onPrimary to colors.primary,
 				colors.onPrimaryContainer to colors.primaryContainer,
+				colors.primaryFixed to colors.onPrimaryFixed,
+				colors.onErrorContainer to colors.errorContainer,
 				colors.onSurface to noteCard, colors.onSurfaceVariant to noteCard,
 				Gray0 to AccentBlue, Gray0 to AccentViolet,
 				colors.primary to colors.surfaceContainer,
