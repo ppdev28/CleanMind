@@ -184,3 +184,9 @@ No cambian el esquema de Room. Preferences DataStore guarda las claves `ai_*`: a
 La conversión es perezosa, determinista e idempotente. Antes del primer guardado en bloques se copia el contenido anterior a `filesDir/note_backups/note-<id>.txt`; la copia no se actualiza y se borra con la nota. Los documentos ilegibles no se sobrescriben. El procedimiento de recuperación y la advertencia sobre volver a versiones anteriores están en [Editor por bloques](editor.md#migración-y-recuperación).
 
 [Índice de documentación](README.md).
+
+## Mind Unload · esquema 5
+
+La migración `4 → 5` añade `mind_unload_receipt` con el identificador de la operación, el ID de la nota resultante y su fecha de creación. La escritura confirmada y su recibo se guardan juntos. Las tablas de notas y carpetas conservan el formato del esquema 4 y los recibos quedan fuera de la sincronización de Clean Mind.
+
+El texto original, las propuestas pendientes y el plan de un guardado interrumpido viven en un único borrador cifrado. Los elementos confirmados se encuentran en las colecciones habituales de Clean Mind. [Mind Unload](ia.md#mind-unload)

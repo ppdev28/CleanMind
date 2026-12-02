@@ -8,8 +8,12 @@ internal object MindUnloadDates {
 	private val iso = Regex("""(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)""")
 	private val numeric = Regex("""(?<!\d)(\d{1,2})/(\d{1,2})/(\d{4})(?!\d)""")
 	private val relative = Regex("""\b(hoy|mañana|today|tomorrow)\b""", RegexOption.IGNORE_CASE)
-	private val time = Regex("""(?:\b(?:a las?|at)\s+|(?<=T))(\d{1,2})(?::(\d{2}))?(?:\s*([ap]m))?\b""", RegexOption.IGNORE_CASE)
-	private val clockTime = Regex("""(?<!\d)(\d{1,2}):(\d{2})(?:\s*([ap]m))?\b""", RegexOption.IGNORE_CASE)
+	private const val MERIDIEM = "[ap]m|de la mañana|de la tarde|de la noche"
+	private val time = Regex(
+		"""(?:\b(?:a las?|at)\s+|(?<=T))(\d{1,2})(?::(\d{2})|(\s+y media))?(?:\s*($MERIDIEM))?\b""",
+		RegexOption.IGNORE_CASE,
+	)
+	private val clockTime = Regex("""(?<!\d)(\d{1,2}):(\d{2})()(?:\s*($MERIDIEM))?\b""", RegexOption.IGNORE_CASE)
 	private val exactDay = Regex("""\d{4}-\d{2}-\d{2}""")
 	private val exactDateTime = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}""")
 
@@ -37,13 +41,13 @@ internal object MindUnloadDates {
 		val times = prefixed.ifEmpty { clockTime.findAll(evidence).toList() }
 		if (times.size > 1) return null
 		val stamp = times.singleOrNull() ?: return date
-		val (_, hours, minutes, marker) = stamp.groupValues
+		val (_, hours, minutes, halfHour, marker) = stamp.groupValues
 		val hour = hours.toInt()
-		val minute = minutes.toIntOrNull() ?: 0
+		val minute = minutes.toIntOrNull() ?: if (halfHour.isNotEmpty()) 30 else 0
 		if (minute !in 0..59 || marker.isNotEmpty() && hour !in 1..12) return null
 		val actualHour = when (marker.lowercase()) {
-			"am" -> hour % 12
-			"pm" -> hour % 12 + 12
+			"am", "de la mañana" -> hour % 12
+			"pm", "de la tarde", "de la noche" -> hour % 12 + 12
 			else -> hour
 		}
 		if (actualHour !in 0..23) return null

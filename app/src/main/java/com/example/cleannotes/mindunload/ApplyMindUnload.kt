@@ -85,11 +85,12 @@ class ApplyMindUnload @Inject constructor(
 				add(textBlock(type.label, BlockType.HEADING2))
 				group.forEach { item ->
 					val reference = references[item.id]
-					if (reference != null) {
-						add(referenceBlock(requireNotNull(reference.id), reference.creationTimestamp(), reference.title))
-					} else {
+					if (reference == null || item.disposition == UnloadDisposition.APPEND) {
 						add(textBlock(item.title, if (type.isTask) BlockType.CHECKLIST else BlockType.BULLET))
 						addAll(itemBlocks(item, depth = 1))
+					}
+					if (reference != null) {
+						add(referenceBlock(requireNotNull(reference.id), reference.creationTimestamp(), reference.title))
 					}
 				}
 			}

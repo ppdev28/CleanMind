@@ -125,21 +125,27 @@ class AnalyzeMindUnloadUseCase @Inject constructor(
 			val sharedTags = shared.flatMap { it.document.tags }.associateBy { it.lowercase() }
 			val ids = mutableSetOf<String>()
 			val items = ToolArgs(json).objects("items").map { item ->
-				val id = item.text("id")?.takeIf { idPattern.matches(it) && ids.add(it) } ?: invalid()
+				val modelId = item.text("id") ?: invalid()
+				if (!idPattern.matches(modelId) || !ids.add(modelId)) invalid()
 				val type = UnloadType.entries.first { it.wireName == item.text("type") }
 				val title = item.text("title")?.takeUnless { '\n' in it } ?: invalid()
 				val excerpt = item.text("sourceExcerpt")?.takeIf { original.contains(it) } ?: invalid()
 				val evidence = item.text("dateEvidence")
 				val groundedEvidence = evidence?.takeIf { excerpt.contains(it) }
 				val date = groundedEvidence?.let { MindUnloadDates.fromExcerpt(it, now) }
+					?.takeIf { it == MindUnloadDates.fromExcerpt(excerpt, now) }
+				val titleWords = words(title)
 				val duplicates = candidates.asSequence()
-					.filter { it.isTask == type.isTask && titleKey(it.title) == titleKey(title) }.take(5).toList()
+					.filter { note ->
+						note.isTask == type.isTask && (titleKey(note.title) == titleKey(title) ||
+							titleWords.size >= 2 && words(note.title) == titleWords)
+					}.take(5).toList()
 				val related = item.texts("relatedEntityIds").map {
 					sharedById[it.toIntOrNull()] ?: invalid()
 				}
 				val matchingNotes = (duplicates + related).distinctBy { it.id }.take(5)
 				UnloadItem(
-					id, type, title, item.text("description").orEmpty(), excerpt,
+					UUID.randomUUID().toString(), type, title, item.text("description").orEmpty(), excerpt,
 					tags = item.texts("suggestedTags").mapNotNull { sharedTags[it.lowercase()] }.distinct(),
 					subtasks = item.texts("subtasks").distinctBy { titleKey(it) },
 					priority = UnloadPriority.entries.firstOrNull { it.wireName == item.text("suggestedPriority") },

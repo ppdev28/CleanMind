@@ -160,3 +160,38 @@ adb -s emulator-5554 shell am instrument -w -e package com.example.cleannotes.ai
 - Traducir la interfaz: los textos del asistente están en español.
 
 [Índice](README.md).
+
+## Mind Unload
+
+Desde **Inicio**, toca el icono **Mind Unload** en la cabecera. Escribe o pega texto en el espacio de captura. El indicador de la cabecera confirma el guardado local. Puedes salir y volver al borrador, incluso en modo avión. **Guardar como nota** crea una nota de bloques a partir del texto original. **Borrar borrador** requiere confirmación.
+
+Para probar el flujo con contenido ficticio, escribe «Tengo que comprar comida, llamar al dentista e investigar Kubernetes. Se me ocurrió una app y tengo pendiente decidir qué hacer con un proyecto antiguo».
+
+1. Pulsa **Organizar con IA** y revisa el aviso antes de enviar. Para analizar con Gemini se usa la configuración habitual de **Ajustes → Inteligencia artificial**.
+2. En **Organiza tus pensamientos**, abre una categoría y revisa el fragmento original de cada propuesta. **Editar** permite cambiar su título, descripción, tipo, etiquetas, prioridad, duración, fecha y pasos.
+3. Ante una posible coincidencia, puedes conservar la entidad existente, añadirle el contenido revisado o crear otro elemento. Las coincidencias locales empiezan desmarcadas.
+4. Selecciona qué guardar. **Guardar por separado** crea notas y recordatorios con los servicios habituales. **Guardar en una nota** crea encabezados, listas, casillas y referencias en el editor de bloques. Puedes incluir el original dentro de un bloque plegado.
+5. Con un fallo parcial, los elementos pendientes y el original quedan disponibles para revisar o reintentar. También puedes cancelar el análisis o descartar solo las propuestas.
+
+El análisis envía el texto confirmado y la fecha local. Al activar **Incluir títulos y etiquetas pertinentes**, también puede enviar hasta ocho coincidencias según los permisos de notas y tareas. Los cuerpos de otras notas, el historial y las instrucciones personalizadas del asistente quedan fuera de esta petición. Las coincidencias también se comprueban localmente. Google indica que, en sus servicios gratuitos, puede utilizar entradas y salidas para mejorar sus productos y realizar revisión humana. Pide mantener la información personal, confidencial y sensible fuera de esos servicios. Los términos también establecen requisitos de edad, finalidad y distribución por región. [Condiciones adicionales de Gemini API](https://ai.google.dev/gemini-api/terms)
+
+### Decisiones y límites de Mind Unload
+
+- El borrador es un único archivo cifrado en `noBackupFilesDir`, gestionado por el mismo almacén seguro que la IA. La escritura usa un debounce de 350 ms y se completa al salir por la navegación de la pantalla. Las propuestas y un guardado interrumpido vuelven con el borrador.
+- El análisis reutiliza `AIService`, el modelo seleccionado, la clave y la gestión de cuotas. Usa JSON Schema y una validación local, sin herramientas de escritura. Cada propuesta debe señalar un fragmento literal. [Salidas estructuradas de Gemini](https://ai.google.dev/gemini-api/docs/structured-output)
+- El límite de 32.000 caracteres se aplica al envío a Gemini. La captura local admite texto más largo. El análisis devuelve hasta 30 propuestas por petición.
+- Las fechas reconocidas usan expresiones inequívocas en ISO, fechas numéricas con año o «hoy» y «mañana» y sus equivalentes en inglés. Una fecha sin hora se conserva como texto. Un aviso requiere fecha y hora futuras. Las demás expresiones se pueden completar durante la revisión.
+- Proyectos, ideas, reflexiones y referencias se guardan como notas. En recordatorios los pasos son texto, y en notas agrupadas son casillas. Prioridad y duración se conservan como texto sugerido. La relación se guarda como bloque de referencia en una nota agrupada. El modo individual de vinculación reutiliza la entidad existente, y **Añadir a existente** agrega el contenido solo tras la confirmación de guardado.
+- Room registra el identificador de cada operación junto con su resultado, en la misma transacción de escritura. Ese recibo contiene identificadores técnicos y evita duplicados tras una cancelación, un fallo parcial o un reinicio. El borrador se mantiene fuera de la sincronización. La captura de voz tiene un callback opcional en la pantalla.
+
+### Código de Mind Unload
+
+| Área | Archivos |
+| --- | --- |
+| Modelo y borrador | `mindunload/MindUnload.kt` |
+| Análisis | `mindunload/AnalyzeMindUnloadUseCase.kt`, `MindUnloadDates.kt`, `ai/prompts/MindUnloadPrompt.kt`, `ai/services/AIService.kt` |
+| Aplicación | `mindunload/ApplyMindUnload.kt`, `data/repository/NoteRepositoryImpl.kt`, `data/source/MindUnloadReceipt.kt`, `NoteDao.kt`, `NoteDatabase.kt`, `di/AppModule.kt` y el esquema Room `5.json` |
+| Android UI | `presentation/ui/mindunload/MindUnloadScreen.kt`, `MindUnloadReview.kt`, `MindUnloadViewModel.kt`, `presentation/navigation/Destination.kt`, `NotesApp.kt`, `presentation/notebook/NotebookScreen.kt`, `presentation/ui/components/CustomTopBar.kt` |
+| Pruebas | `MindUnloadAnalysisTest.kt`, `MindUnloadStorageTest.kt`, `MindUnloadUiTest.kt`, `FolderStorageTest.kt` y `NoteStorageTest.kt` |
+
+La funcionalidad usa las dependencias de Compose, Room, Hilt, Kotlin Serialization y Gemini que ya estaban en Clean Mind.

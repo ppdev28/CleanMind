@@ -173,3 +173,7 @@ Los enlaces HTTP/HTTPS y `www.` escritos generan hasta cinco tarjetas al final; 
 Se activa en **Ajustes → Inteligencia artificial** con una clave de Gemini. Aparecen el botón **✦** encima de **Nueva nota**, **Asistente** en el menú del editor y **Acciones de IA** en su barra de herramientas. El asistente siempre muestra una vista previa antes de aplicar cambios. Se le puede pedir crear, consultar, cambiar o eliminar notas, tareas, carpetas, etiquetas y el contenido de una nota. Eliminar pide una segunda confirmación porque no hay papelera. Sin conexión o sin cuota, el resto de la app funciona igual. Pasos, privacidad y límites en [Asistente de IA](ia.md).
 
 [Índice de documentación](README.md).
+
+## Mind Unload
+
+Abre **Mind Unload** desde la cabecera de **Inicio**. Escribe primero y organiza después. El texto se guarda en un borrador local. Puedes guardarlo como nota o pedir a Gemini que lo separe en propuestas que podrás revisar y editar antes de guardar. [Uso, privacidad y guardado de Mind Unload](ia.md#mind-unload)
