@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,16 +53,18 @@ private val ContentSheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32
 
 /**
  * Content panel whose rounded top corners cut into the top bar color. It takes the whole Scaffold
- * [padding], painting behind the bottom inset while keeping the content inside it.
+ * [padding], painting behind the bottom inset while keeping the content inside it. The notebook
+ * uses the flat variant to continue the toolbar background down the screen.
  */
 @Composable
-fun ContentSheet(padding: PaddingValues, content: @Composable BoxScope.() -> Unit) {
+fun ContentSheet(padding: PaddingValues, flat: Boolean = false, content: @Composable BoxScope.() -> Unit) {
 	val direction = LocalLayoutDirection.current
+	val colors = MaterialTheme.colorScheme
 	Box(
 		Modifier.fillMaxSize()
 			.padding(top = padding.calculateTopPadding())
-			.clip(ContentSheetShape)
-			.background(MaterialTheme.colorScheme.surface)
+			.clip(if (flat) RectangleShape else ContentSheetShape)
+			.background(if (flat) colors.background else colors.surface)
 			.padding(
 				start = padding.calculateStartPadding(direction),
 				end = padding.calculateEndPadding(direction),

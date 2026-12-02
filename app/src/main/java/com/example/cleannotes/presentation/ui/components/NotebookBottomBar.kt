@@ -48,7 +48,7 @@ fun NotebookBottomBar(
 				val label =
 					stringResource(
 						when (tab) {
-							NotesTab.HOME -> R.string.home
+							NotesTab.HOME -> R.string.notebook
 							NotesTab.NOTES -> R.string.notes
 							NotesTab.REMINDERS -> R.string.nav_reminders
 							NotesTab.SEARCH -> R.string.search

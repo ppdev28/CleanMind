@@ -11,7 +11,7 @@ object DateUtils {
 
 	fun dayKey(timestamp: Long): String = format(timestamp, "yyyy-MM-dd")
 
-	fun shortDate(timestamp: Long): String = format(timestamp, "d MMM yyyy")
+	fun shortDate(timestamp: Long): String = format(timestamp, "d MMM")
 
 	fun isToday(timestamp: Long): Boolean = dayKey(timestamp) == dayKey(System.currentTimeMillis())
 
