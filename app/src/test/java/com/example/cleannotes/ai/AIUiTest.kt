@@ -1,5 +1,6 @@
 package com.example.cleannotes.ai
 
+import com.example.cleannotes.R
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
@@ -303,7 +304,7 @@ class AIUiTest {
 		notebook {}
 		fun bounds(label: String) =
 			compose.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-		val bottomRow = listOf("Cuaderno", "Notas", "Recordar", "Buscar", "Nueva nota").map(::bounds)
+		val bottomRow = listOf(compose.activity.getString(R.string.notebook), "Notas", "Recordar", "Buscar", "Nueva nota").map(::bounds)
 		bottomRow.forEach { assertTrue(it.width >= 48f && it.height >= 48f) }
 		bottomRow.zipWithNext().forEach { (left, right) ->
 			assertEquals(left.center.y, right.center.y, 1f)

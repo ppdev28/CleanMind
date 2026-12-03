@@ -1,5 +1,6 @@
 package com.example.cleannotes.presentation
 
+import com.example.cleannotes.R
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 class DesignUiTest {
 	@get:Rule
 	val compose = createAndroidComposeRule<ComponentActivity>()
+	private val homeLabel get() = compose.activity.getString(R.string.notebook)
 	private val sample =
 		listOf(
 			Note(
@@ -217,7 +219,7 @@ class DesignUiTest {
 	@Test
 	fun homeHidesBodyAndLongPressOffersSharing() {
 		screen()
-		compose.onNodeWithText("Cuaderno").assertIsDisplayed()
+		compose.onNodeWithText(homeLabel).assertIsDisplayed()
 		compose.onNodeWithContentDescription("3 notas").assertIsDisplayed()
 		compose.onAllNodesWithText("Hoy · 0 imágenes").assertCountEquals(3)
 		compose.onNodeWithText("CONTENIDO PRIVADO").assertDoesNotExist()
@@ -333,15 +335,15 @@ class DesignUiTest {
 				)
 			}
 		}
-		compose.onNodeWithText("Cuaderno").assertIsDisplayed()
-		fun assertViewportBetweenBars(title: String = "Cuaderno") {
+		compose.onNodeWithText(homeLabel).assertIsDisplayed()
+		fun assertViewportBetweenBars(title: String = homeLabel) {
 			val header = compose.onAllNodesWithText(title).fetchSemanticsNodes()
 				.minBy { it.boundsInRoot.top }.boundsInRoot
 			val viewport = compose.onNode(verticalScroll).fetchSemanticsNode().boundsInRoot
 
 			assertTrue("The list must start below the header", viewport.top >= header.bottom)
 			val bottomBar =
-				compose.onNodeWithContentDescription("Cuaderno").fetchSemanticsNode().boundsInRoot
+				compose.onNodeWithContentDescription(homeLabel).fetchSemanticsNode().boundsInRoot
 			assertTrue("The list must run behind navigation", viewport.bottom >= bottomBar.bottom)
 
 		}
@@ -354,21 +356,21 @@ class DesignUiTest {
 			}
 		}
 		screenshot("agenda-scroll-dark")
-		compose.onNodeWithText("Cuaderno").assertIsNotDisplayed()
+		compose.onNodeWithText(homeLabel).assertIsNotDisplayed()
 		assertTrue(scrollPosition() > 0f)
 		compose.onNodeWithContentDescription("Nueva nota").assertIsDisplayed()
 		compose.onNode(verticalScroll).performTouchInput {
 			swipe(Offset(centerX, height * 0.4f), Offset(centerX, height * 0.5f), 500)
 		}
 		assertTrue("A short upward return must stay away from the start", scrollPosition() > 0f)
-		compose.onNodeWithText("Cuaderno").assertIsNotDisplayed()
+		compose.onNodeWithText(homeLabel).assertIsNotDisplayed()
 		repeat(8) {
 			compose.onNode(verticalScroll).performTouchInput {
 				swipe(Offset(centerX, height * 0.25f), Offset(centerX, height * 0.75f), 500)
 			}
 		}
 		assertEquals(0f, scrollPosition(), 0.001f)
-		compose.onNodeWithText("Cuaderno").assertIsDisplayed()
+		compose.onNodeWithText(homeLabel).assertIsDisplayed()
 		assertViewportBetweenBars()
 		compose.onNodeWithContentDescription("Notas").performClick()
 		assertViewportBetweenBars("Notas")
@@ -509,7 +511,7 @@ class DesignUiTest {
 		compose.onNodeWithText("Ayer", substring = false).assertDoesNotExist()
 		compose
 			.onAllNodes(
-				SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and !hasText("Cuaderno")
+				SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and !hasText(homeLabel)
 			)
 			.assertCountEquals(2)
 		compose.onNodeWithText("Creada ayer y editada hoy").assertExists()
@@ -530,7 +532,7 @@ class DesignUiTest {
 				}
 			}
 		}
-		val labels = listOf("Cuaderno", "Notas", "Recordar", "Buscar", "Nueva nota")
+		val labels = listOf(homeLabel, "Notas", "Recordar", "Buscar", "Nueva nota")
 		val bounds = labels.map {
 			compose.onNodeWithContentDescription(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 		}
@@ -544,13 +546,13 @@ class DesignUiTest {
 			assertTrue(left.right <= right.left)
 		}
 		// The five icons retain accessible names.
-		listOf("Cuaderno", "Notas", "Recordar", "Buscar").forEach {
+		listOf(homeLabel, "Notas", "Recordar", "Buscar").forEach {
 			compose.onNode(
 				hasText(it) and SemanticsMatcher.keyNotDefined(SemanticsProperties.Heading),
 				useUnmergedTree = true,
 			).assertDoesNotExist()
 		}
-		compose.onNodeWithContentDescription("Cuaderno").assertIsSelected()
+		compose.onNodeWithContentDescription(homeLabel).assertIsSelected()
 		compose.onAllNodes(isDialog()).assertCountEquals(0)
 		screenshot("bottom-bar-compact-dark")
 	}
@@ -575,12 +577,12 @@ class DesignUiTest {
 		fun bounds(name: String) =
 			compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
 		assertEquals(
-			bounds("Cuaderno").left - 4f - root.left,
+			bounds(homeLabel).left - 4f - root.left,
 			root.right - bounds("Nueva nota").right,
 			1f,
 		)
-		assertTrue(bounds("Cuaderno").left > 16f)
-		assertTrue(root.bottom - bounds("Cuaderno").bottom >= 8f)
+		assertTrue(bounds(homeLabel).left > 16f)
+		assertTrue(root.bottom - bounds(homeLabel).bottom >= 8f)
 		val list =
 			compose.onNode(
 				hasScrollAction() and
@@ -613,7 +615,7 @@ class DesignUiTest {
 		compose.onNodeWithContentDescription("Recordar").performClick()
 		compose.onNodeWithContentDescription("Nuevo recordatorio").performClick()
 		assertEquals(true, reminder)
-		compose.onNodeWithContentDescription("Cuaderno").performClick()
+		compose.onNodeWithContentDescription(homeLabel).performClick()
 		compose.onNode(hasSetTextAction()).assertDoesNotExist()
 		compose.onNodeWithText("Buscar en tus notas").assertDoesNotExist()
 		screenshot("bottom-navigation-dark")
