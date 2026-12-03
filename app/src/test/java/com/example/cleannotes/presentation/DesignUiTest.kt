@@ -86,6 +86,7 @@ class DesignUiTest {
 	private fun screen(
 		dark: Boolean = true,
 		initial: NotesTab = NotesTab.HOME,
+		onSettings: () -> Unit = {},
 		onCreate: (Boolean) -> Unit = {},
 	) {
 		compose.setContent {
@@ -108,7 +109,7 @@ class DesignUiTest {
 					onDismissError = {},
 					onOpenNote = {},
 					onCreate = onCreate,
-					onSettings = {},
+					onSettings = onSettings,
 					onFolderSelected = { folder = it },
 					onAssistant = {},
 				)
@@ -239,16 +240,14 @@ class DesignUiTest {
 		val agendaFirst = compose.onNodeWithText("Idea para el salón").fetchSemanticsNode().boundsInRoot
 		val agendaSecond = compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot
 		assertTrue(agendaSecond.top > agendaFirst.bottom)
-		compose.onNodeWithContentDescription("Opciones del cuaderno").performClick()
-		compose.onNodeWithText("Ajustes").assertIsDisplayed()
-		compose.onNodeWithText("Ver en cuadrícula").performClick()
+		compose.onNodeWithContentDescription("Ajustes").assertIsDisplayed()
+		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
 		val first = compose.onNodeWithText("Idea para el salón").fetchSemanticsNode().boundsInRoot
 		val second = compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot
 		assertEquals(first.top, second.top, 1f)
 		assertTrue(first.right < second.left)
 		compose.onNodeWithText("CONTENIDO PRIVADO").assertDoesNotExist()
-		compose.onNodeWithContentDescription("Opciones del cuaderno").performClick()
-		compose.onNodeWithText("Ver como lista").performClick()
+		compose.onNodeWithContentDescription("Ver como lista").performClick()
 		assertTrue(compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot.top > agendaFirst.bottom)
 		screenshot("home-agenda-dark")
 	}
@@ -256,8 +255,7 @@ class DesignUiTest {
 	@Test
 	fun searchCanFilterAndSwitchToGrid() {
 		screen(initial = NotesTab.SEARCH)
-		compose.onNodeWithContentDescription("Opciones del cuaderno").performClick()
-		compose.onNodeWithText("Ver en cuadrícula").performClick()
+		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
 		screenshot("search-grid-dark")
 		compose.onNode(hasSetTextAction()).performTextInput("Lámpara")
 		compose.onNodeWithText("Idea para el salón").assertExists()
@@ -678,7 +676,7 @@ class DesignUiTest {
 		compose.onNodeWithText("Mover a carpeta").performClick()
 		compose.onNodeWithContentDescription("Mover a Sin carpeta").performClick()
 		compose.onNodeWithText("Reunión del equipo").assertDoesNotExist()
-		compose.onNode(hasScrollToIndexAction()).performScrollToKey("folder-filters")
+		compose.onNode(hasScrollToIndexAction()).performScrollToKey("folder-unfiled")
 		compose.onNodeWithContentDescription("Abrir carpeta Sin carpeta").performClick()
 		compose.onNode(hasScrollToIndexAction()).performScrollToKey(302)
 		compose.onNodeWithText("Comprar café").assertExists()
@@ -715,22 +713,31 @@ class DesignUiTest {
 	}
 
 	@Test
-	fun folderChipsShowCountsAndKeepNoteFiltersAvailable() {
-		screen(dark = false, initial = NotesTab.NOTES)
+	fun notesShowsAFolderGridWithoutASearchField() {
+		var settingsOpened = false
+		screen(initial = NotesTab.NOTES, onSettings = { settingsOpened = true })
 		compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
-		compose.onNodeWithContentDescription("Abrir carpeta Todas las notas").assertIsSelected()
-		compose.onNodeWithText("Projects  1").assertIsDisplayed()
-		compose.onNodeWithText("Sin carpeta  2").assertIsDisplayed()
-		compose.onNodeWithText("3 notas").assertIsDisplayed()
-		compose.onNodeWithContentDescription("Abrir carpeta Projects").performClick()
-		compose.onNodeWithText("1 nota").assertIsDisplayed()
-		compose.onNodeWithText("Paseo del sábado").assertDoesNotExist()
-		screenshot("folders-light")
-		compose.onNodeWithContentDescription("Abrir carpeta Todas las notas").performClick()
-		compose.onNodeWithContentDescription("Opciones del cuaderno").performClick()
+		val all =
+			compose
+				.onNodeWithContentDescription("Abrir carpeta Todas las notas")
+				.fetchSemanticsNode()
+				.boundsInRoot
+		val unfiled =
+			compose
+				.onNodeWithContentDescription("Abrir carpeta Sin carpeta")
+				.fetchSemanticsNode()
+				.boundsInRoot
+		assertTrue(kotlin.math.abs(all.top - unfiled.top) < 1f)
+		assertTrue(all.right <= unfiled.left)
+		compose.onNodeWithContentDescription("Ajustes").assertIsDisplayed().performClick()
+		assertTrue(settingsOpened)
+		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
+		screenshot("notes-grid-dark")
+		compose.onNode(hasScrollToIndexAction()).performScrollToKey("collection-tools")
 		compose.onNodeWithText("Fijadas").performClick()
-		compose.onNodeWithText("Todas las notas · Fijadas").assertIsDisplayed()
-		compose.onNodeWithText("1 nota").assertIsDisplayed()
+		compose.onNodeWithText("Con imágenes").assertIsDisplayed()
 		compose.onNodeWithText("Paseo del sábado").assertDoesNotExist()
+		compose.onNode(hasScrollToIndexAction()).performScrollToKey(1)
+		compose.onNodeWithText("Para cuando me bloquee").assertIsDisplayed()
 	}
 }

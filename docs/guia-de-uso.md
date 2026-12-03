@@ -13,7 +13,7 @@ Clean Mind permite guardar ideas y apuntes personales en Android. No necesitas u
 | Editor | Cabecera con título y propiedades, bloques, estado de guardado y barra de herramientas.  |
 | Ajustes | Apariencia, IA, almacenamiento, bloqueo biométrico , sincronización web y recordatorios. |
 
-La barra inferior es una píldora flotante con los iconos de **Cuaderno, Notas, Recordar y Buscar**. La pestaña activa se distingue por su fondo de alto contraste. El botón con el icono de un lápiz escribiendo está a su derecha, en la misma fila, y abre una hoja con **Nueva nota** y **Nuevo recordatorio** desde cualquier pestaña. Con la IA activada, el botón **✦** aparece justo encima de **Nueva nota** y abre el panel del asistente. El contenido se desvanece al pasar por detrás. Buscar enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, los botones se ocultan y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera se oculta al bajar y reaparece al llegar al inicio. **Ajustes** y el cambio de vista están en el menú **Opciones del cuaderno** en las pestañas con lista y cuadrícula.
+La barra inferior es una píldora flotante con los iconos de **Cuaderno, Notas, Recordar y Buscar**. La pestaña activa se distingue por su fondo de alto contraste. El botón con el icono de un lápiz escribiendo está a su derecha, en la misma fila, y abre una hoja con **Nueva nota** y **Nuevo recordatorio** desde cualquier pestaña. Con la IA activada, el botón **✦** aparece justo encima de **Nueva nota** y abre el panel del asistente. El contenido se desvanece al pasar por detrás. Buscar enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, los botones se ocultan y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera se oculta al bajar y reaparece al llegar al inicio. La cabecera da acceso directo a **Ajustes**. En Cuaderno, Notas y Buscar, el botón de lista o cuadrícula aparece junto al engranaje.
 
 ## Bloqueo biométrico
 
@@ -56,7 +56,7 @@ Mantén pulsada una tarjeta para seleccionarla inmediatamente. Toca otras tarjet
 
 Toca una tarjeta para abrir su contenido. Los cambios se guardan en la misma nota, manteniendo su identificador. Las colecciones conservan la fecha de última escritura para su orden habitual. Cuaderno ordena las notas por fecha de creación.
 
-Cuaderno abre en una columna por defecto. El menú **Opciones del cuaderno** ofrece **Ver en cuadrícula** y **Ver como lista**. Ambas vistas conservan la fecha y el separador de cada grupo. El mismo menú permite elegir la vista de Notas y Buscar.
+Cuaderno abre en una columna por defecto. El botón junto a **Ajustes** alterna entre **Ver en cuadrícula** y **Ver como lista**. Ambas vistas conservan la fecha y el separador de cada grupo. Notas y Buscar también tienen este botón en la cabecera.
 
 La elección de vista pertenece al estado de cada pestaña. No hay un ajuste global de vista persistido en las preferencias.
 
@@ -80,7 +80,7 @@ Pulsa la notificación para abrir su nota o **Posponer** (duración configurable
 
 ## Organizar en carpetas
 
-En **Notas**, cada carpeta aparece como un filtro con su número de notas. El icono de carpeta con **+** abre **Gestionar carpetas**, donde puedes crearlas o renombrarlas. Selecciona una para consultar sus notas; el botón flotante **Nueva nota** utiliza esa carpeta. Mantén pulsada una nota y abre **Más acciones de selección → Mover a carpeta**. **Sin carpeta** reúne las notas sin asignación. Eliminar una carpeta conserva sus notas. Notas no muestra una barra de búsqueda; utiliza la pestaña **Buscar**. Estas carpetas son independientes del directorio de copias TXT de Ajustes. Consulta [Carpetas](carpetas.md).
+En **Notas** las carpetas aparecen en cuadrícula y los filtros **Todas**, **Fijadas** y **Con imágenes** están sobre las notas. El icono de carpeta con **+** abre **Gestionar carpetas**, donde puedes crearlas o renombrarlas. Selecciona una para consultar sus notas; el botón flotante **Nueva nota** utiliza esa carpeta. Mantén pulsada una nota y abre **Más acciones de selección → Mover a carpeta**. **Sin carpeta** reúne las notas sin asignación. Eliminar una carpeta conserva sus notas. Notas no muestra una barra de búsqueda; utiliza la pestaña **Buscar**. Estas carpetas son independientes del directorio de copias TXT de Ajustes. Consulta [Carpetas](carpetas.md).
 
 ## Buscar
 

@@ -4,10 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -28,10 +24,7 @@ fun CustomTopBar(
 	onToggleLayout: (() -> Unit)? = null,
 	gridLayout: Boolean = true,
 	layoutLabel: String = "Cambiar vista",
-	noteFilter: String? = null,
-	onNoteFilter: (String) -> Unit = {},
 ) {
-	var optionsExpanded by remember { mutableStateOf(false) }
 	TopAppBar(
 		modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
 			.padding(horizontal = 4.dp),
@@ -55,37 +48,16 @@ fun CustomTopBar(
 			)
 		},
 		actions = {
-			if (onToggleLayout == null) {
-				IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
-					Icon(MindIcons.Settings, stringResource(R.string.settings))
-				}
-			} else Box {
-				IconButton(onClick = { optionsExpanded = true }, modifier = Modifier.size(48.dp)) {
-					Icon(MindIcons.MoreVert, stringResource(R.string.notebook_options))
-				}
-				DropdownMenu(expanded = optionsExpanded, onDismissRequest = { optionsExpanded = false }) {
-					DropdownMenuItem(
-						text = { Text(layoutLabel) },
-						leadingIcon = { Icon(if (gridLayout) MindIcons.ViewList else MindIcons.GridView, null) },
-						onClick = { optionsExpanded = false; onToggleLayout() },
-					)
-					if (noteFilter != null) {
-						HorizontalDivider()
-						listOf("Todas", "Fijadas", "Con imágenes").forEach { label ->
-							DropdownMenuItem(
-								text = { Text(label) },
-								trailingIcon = { if (label == noteFilter) Icon(MindIcons.Check, "Filtro activo") },
-								onClick = { optionsExpanded = false; onNoteFilter(label) },
-							)
-						}
-						HorizontalDivider()
-					}
-					DropdownMenuItem(
-						text = { Text(stringResource(R.string.settings)) },
-						leadingIcon = { Icon(MindIcons.Settings, null) },
-						onClick = { optionsExpanded = false; onSettings() },
+			onToggleLayout?.let { toggle ->
+				IconButton(onClick = toggle, modifier = Modifier.size(48.dp)) {
+					Icon(
+						if (gridLayout) MindIcons.ViewList else MindIcons.GridView,
+						layoutLabel
 					)
 				}
+			}
+			IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
+				Icon(MindIcons.Settings, stringResource(R.string.settings))
 			}
 		},
 	)
