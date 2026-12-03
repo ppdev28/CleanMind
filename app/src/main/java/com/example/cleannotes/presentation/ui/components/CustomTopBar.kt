@@ -28,17 +28,19 @@ fun CustomTopBar(
 	onToggleLayout: (() -> Unit)? = null,
 	gridLayout: Boolean = true,
 	layoutLabel: String = "Cambiar vista",
+	noteFilter: String? = null,
+	onNoteFilter: (String) -> Unit = {},
 ) {
 	var optionsExpanded by remember { mutableStateOf(false) }
 	TopAppBar(
-		modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+		modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
 			.padding(horizontal = 4.dp),
 		expandedHeight = 64.dp,
 		windowInsets = windowInsets,
 		scrollBehavior = scrollBehavior,
 		colors = TopAppBarDefaults.topAppBarColors(
-			containerColor = MaterialTheme.colorScheme.background,
-			scrolledContainerColor = MaterialTheme.colorScheme.background,
+			containerColor = MaterialTheme.colorScheme.surface,
+			scrolledContainerColor = MaterialTheme.colorScheme.surface,
 			titleContentColor = MaterialTheme.colorScheme.onSurface,
 			actionIconContentColor = MaterialTheme.colorScheme.onSurface,
 		),
@@ -67,6 +69,17 @@ fun CustomTopBar(
 						leadingIcon = { Icon(if (gridLayout) MindIcons.ViewList else MindIcons.GridView, null) },
 						onClick = { optionsExpanded = false; onToggleLayout() },
 					)
+					if (noteFilter != null) {
+						HorizontalDivider()
+						listOf("Todas", "Fijadas", "Con imágenes").forEach { label ->
+							DropdownMenuItem(
+								text = { Text(label) },
+								trailingIcon = { if (label == noteFilter) Icon(MindIcons.Check, "Filtro activo") },
+								onClick = { optionsExpanded = false; onNoteFilter(label) },
+							)
+						}
+						HorizontalDivider()
+					}
 					DropdownMenuItem(
 						text = { Text(stringResource(R.string.settings)) },
 						leadingIcon = { Icon(MindIcons.Settings, null) },
