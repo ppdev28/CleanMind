@@ -71,7 +71,7 @@ private fun AgendaGroupDivider(label: String, noteCount: Int) {
 	}
 }
 
-/** The list groups by creation day. The grid packs cards across dates within each pin group. */
+/** Cards share a creation-day header. Grid lanes restart at each full-width header. */
 @Composable
 fun HomeAgenda(
 	notes: List<Note>,
@@ -88,11 +88,10 @@ fun HomeAgenda(
 		notes.sortedWith(compareByDescending<Note> { it.creationTimestamp() }.thenByDescending { it.id })
 	}
 	Crossfade(grid, animationSpec = tween(AppMotion.Short), label = "homeLayout") { gridMode ->
-		val groups = remember(sorted, gridMode) {
-			if (gridMode) {
-				val (pinned, others) = sorted.partition { it.document.pinned }
-				mapOf("Fijadas" to pinned, "Otras" to others).filterValues { it.isNotEmpty() }
-			} else sorted.groupBy { DateUtils.dayKey(it.creationTimestamp()) }
+		val sections = remember(sorted, gridMode) {
+			sorted.groupBy { gridMode && it.document.pinned }
+				.toSortedMap(reverseOrder())
+				.mapValues { (_, entries) -> entries.groupBy { DateUtils.dayKey(it.creationTimestamp()) } }
 		}
 		LazyVerticalStaggeredGrid(
 			columns = if (gridMode) StaggeredGridCells.Adaptive(128.dp) else StaggeredGridCells.Fixed(1),
@@ -101,22 +100,30 @@ fun HomeAgenda(
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 			verticalItemSpacing = 8.dp,
 		) {
-			groups.forEach { (group, entries) ->
-				if (!gridMode || group == "Fijadas" || groups.size > 1) {
-					item(key = "header-$group", span = StaggeredGridItemSpan.FullLine) {
-						val label = if (gridMode) group else agendaDate(entries.first().creationTimestamp())
-						AgendaGroupDivider(label, entries.size)
+			sections.forEach { (pinned, days) ->
+				if (pinned || sections.size > 1) {
+					item(key = "pin-section-$pinned", span = StaggeredGridItemSpan.FullLine) {
+						Text(
+							if (pinned) "Fijadas" else "Otras",
+							modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+							style = MaterialTheme.typography.titleSmall,
+						)
 					}
 				}
-				items(entries, key = { "note-${it.id}" }) { note ->
-					DesignNoteCard(
-						note,
-						Modifier.animateItem(),
-						{ onOpen(note) },
-						{ onSelect(note) },
-						compact = gridMode,
-						selectionMode = selectedIds.isNotEmpty(), selected = note.id in selectedIds
-					)
+				days.forEach { (day, entries) ->
+					item(key = "day-$pinned-$day", span = StaggeredGridItemSpan.FullLine) {
+						AgendaGroupDivider(agendaDate(entries.first().creationTimestamp()), entries.size)
+					}
+					items(entries, key = { "note-${it.id}" }) { note ->
+						DesignNoteCard(
+							note,
+							Modifier.animateItem(),
+							{ onOpen(note) },
+							{ onSelect(note) },
+							compact = gridMode,
+							selectionMode = selectedIds.isNotEmpty(), selected = note.id in selectedIds,
+						)
+					}
 				}
 			}
 			if (notes.isEmpty()) item(key = "empty", span = StaggeredGridItemSpan.FullLine) {

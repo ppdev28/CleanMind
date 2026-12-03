@@ -50,13 +50,13 @@ No se garantiza recuperar un borrador tras un cierre forzado o un borrado de dat
 
 ## Editar y consultar
 
-En la vista de lista de Cuaderno, las tarjetas se agrupan por día de creación. Encima de cada grupo aparecen la fecha completa, el número de notas y un separador. Las tarjetas muestran el título, el subtítulo si se ha escrito, la fecha de creación y el número de imágenes. Las notas de hoy y ayer muestran esas fechas en palabras. Para leer el cuerpo, abre la nota. La fecha de cada grupo se conserva al editar. Las notas antiguas utilizan la fecha que ya tenían almacenada. Puedes escribir su subtítulo en el editor.
+En la lista y la cuadrícula de Cuaderno, las tarjetas se agrupan por día de creación. Encima de cada grupo aparecen la fecha completa, el número de notas y un separador. Las tarjetas muestran el título, el subtítulo si se ha escrito, la fecha de creación y el número de imágenes. Las notas de hoy y ayer muestran esas fechas en palabras. Para leer el cuerpo, abre la nota. La fecha de cada grupo se conserva al editar. Las notas antiguas utilizan la fecha que ya tenían almacenada. Puedes escribir su subtítulo en el editor.
 
 Mantén pulsada una tarjeta para seleccionarla inmediatamente. Toca otras tarjetas para añadirlas o retirarlas de la selección. Con una sola seleccionada, **Más acciones de selección** ofrece **Compartir nota**, **Mover a carpeta** y fijar/desfijar. La pulsación normal fuera de la selección abre la nota.
 
 Toca una tarjeta para abrir su contenido. Los cambios se guardan en la misma nota, manteniendo su identificador. Las colecciones conservan la fecha de última escritura para su orden habitual. Cuaderno ordena las notas por fecha de creación.
 
-Cuaderno abre en una columna por defecto. El botón junto a **Ajustes** alterna entre **Ver en cuadrícula** y **Ver como lista**. En cuadrícula, las notas fijadas aparecen primero. Dentro de cada grupo, cada tarjeta ocupa la columna más corta, incluso al cambiar de fecha. Notas y Buscar también tienen este botón en la cabecera.
+Cuaderno abre en una columna por defecto. El botón junto a **Ajustes** alterna entre **Ver en cuadrícula** y **Ver como lista**. En cuadrícula, las notas fijadas aparecen primero. Tanto las fijadas como las demás se agrupan por fecha de creación, de más reciente a más antigua. Dentro de cada día, cada tarjeta ocupa la columna más corta. Notas y Buscar también tienen este botón en la cabecera.
 
 La elección de vista pertenece al estado de cada pestaña. No hay un ajuste global de vista persistido en las preferencias.
 
