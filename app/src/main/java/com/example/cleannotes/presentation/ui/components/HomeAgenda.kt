@@ -2,6 +2,7 @@ package com.example.cleannotes.presentation.ui.components
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.CircleShape
@@ -34,7 +35,7 @@ private fun AgendaDateDivider(at: Long, noteCount: Int) {
 		SimpleDateFormat(
 			if (locale.language == "es") "EEEE, d 'de' MMMM 'de' yyyy" else "EEEE, d MMMM yyyy",
 			locale,
-		).format(Date(at))
+		).format(Date(at)).replaceFirstChar { it.titlecase(locale) }
 	}
 	val countLabel = pluralStringResource(R.plurals.notebook_note_count, noteCount, noteCount)
 	val colors = MaterialTheme.colorScheme
@@ -48,20 +49,21 @@ private fun AgendaDateDivider(at: Long, noteCount: Int) {
 		) {
 			Text(
 				fullDate,
-				style = MaterialTheme.typography.titleSmall,
-				color = colors.onBackground,
-				modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+				style = MaterialTheme.typography.bodyMedium,
+				color = colors.onSurfaceVariant,
+				modifier = Modifier.weight(1f).semantics { heading() },
 			)
-			Surface(shape = CircleShape, color = colors.surfaceContainer, contentColor = colors.onSurfaceVariant) {
+			Surface(shape = CircleShape, color = colors.surfaceContainerLow, contentColor = colors.onSurface,
+				border = BorderStroke(1.dp, colors.surfaceVariant)) {
 				Text(
-					noteCount.toString(),
-					style = MaterialTheme.typography.labelSmall,
+					countLabel,
+					style = MaterialTheme.typography.bodySmall,
 					modifier = Modifier.clearAndSetSemantics { contentDescription = countLabel }
 						.padding(horizontal = 8.dp, vertical = 2.dp),
 				)
 			}
 		}
-		HorizontalDivider(color = colors.outlineVariant)
+		HorizontalDivider(color = colors.surfaceVariant)
 	}
 }
 
@@ -69,7 +71,6 @@ private fun AgendaDateDivider(at: Long, noteCount: Int) {
 @Composable
 fun HomeAgenda(
 	notes: List<Note>,
-	folderNames: Map<Int, String>,
 	grid: Boolean,
 	onOpen: (Note) -> Unit,
 	onSelect: (Note) -> Unit,
@@ -87,9 +88,9 @@ fun HomeAgenda(
 		LazyVerticalGrid(
 			columns = if (gridMode) GridCells.Adaptive(128.dp) else GridCells.Fixed(1),
 			state = if (gridMode) gridState else agendaState,
-			contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = bottomSpace),
+			contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomSpace),
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
-			verticalArrangement = Arrangement.spacedBy(12.dp),
+			verticalArrangement = Arrangement.spacedBy(8.dp),
 		) {
 			days.forEach { (day, notesOfDay) ->
 				item(key = "day-$day", span = { GridItemSpan(maxLineSpan) }) {
@@ -105,7 +106,6 @@ fun HomeAgenda(
 						{ onOpen(note) },
 						{ onSelect(note) },
 						compact = gridMode,
-						folderName = note.folderId?.let(folderNames::get),
 						selectionMode = selectedIds.isNotEmpty(), selected = note.id in selectedIds
 					)
 				}

@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
 import com.example.cleannotes.presentation.ui.theme.AccentBlue
-import com.example.cleannotes.presentation.ui.theme.AccentBlueLightDimmed
 import com.example.cleannotes.presentation.ui.theme.AccentViolet
 import com.example.cleannotes.presentation.ui.theme.Gray0
 import com.example.cleannotes.presentation.ui.theme.appColors
@@ -21,14 +20,13 @@ class AppColorsTest {
 	fun steelBlueKeepsTextAndActionsReadableInBothAppearances() {
 		for (dark in listOf(false, true)) {
 			val colors = appColors(dark)
-			val noteCard = if (dark) colors.surfaceContainerLow else AccentBlueLightDimmed
 			assertTrue(
 				"dark=$dark: inactive navigation icons",
-				ColorUtils.calculateContrast(colors.onSurface.toArgb(), colors.surfaceContainerHighest.toArgb()) >= 7.0,
+				ColorUtils.calculateContrast(colors.onSurfaceVariant.toArgb(), colors.surfaceContainerLow.toArgb()) >= 7.0,
 			)
 			assertTrue(
 				"dark=$dark: active navigation indicator",
-				ColorUtils.calculateContrast(colors.primary.toArgb(), colors.surfaceContainerHighest.toArgb()) >= 3.0,
+				ColorUtils.calculateContrast(colors.onSurface.toArgb(), colors.surfaceContainerLow.toArgb()) >= 3.0,
 			)
 			assertTrue(
 				"dark=$dark: control outline",
@@ -41,7 +39,7 @@ class AppColorsTest {
 				colors.onPrimaryContainer to colors.primaryContainer,
 				colors.primaryFixed to colors.onPrimaryFixed,
 				colors.onErrorContainer to colors.errorContainer,
-				colors.onSurface to noteCard, colors.onSurfaceVariant to noteCard,
+				colors.onSurfaceVariant to colors.surface, colors.surface to colors.onSurface,
 				Gray0 to AccentBlue, Gray0 to AccentViolet,
 				colors.primary to colors.surfaceContainer,
 			).forEach { (text, background) ->

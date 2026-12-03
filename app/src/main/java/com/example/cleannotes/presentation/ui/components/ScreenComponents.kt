@@ -64,7 +64,7 @@ fun ContentSheet(padding: PaddingValues, flat: Boolean = false, content: @Compos
 		Modifier.fillMaxSize()
 			.padding(top = padding.calculateTopPadding())
 			.clip(if (flat) RectangleShape else ContentSheetShape)
-			.background(if (flat) colors.background else colors.surface)
+			.background(colors.surface)
 			.padding(
 				start = padding.calculateStartPadding(direction),
 				end = padding.calculateEndPadding(direction),

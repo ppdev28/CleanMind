@@ -20,8 +20,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.example.cleannotes.R
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.creationTimestamp
-import com.example.cleannotes.presentation.ui.theme.LocalNoteCardContainer
+import androidx.compose.ui.text.font.FontStyle
 import com.example.cleannotes.presentation.util.DateUtils
 
 @Composable
@@ -101,7 +99,6 @@ fun DesignNoteCard(
 	onClick: () -> Unit,
 	onLongClick: () -> Unit,
 	compact: Boolean = false,
-	folderName: String? = null,
 	selectionMode: Boolean = false,
 	selected: Boolean = false,
 ) {
@@ -111,17 +108,22 @@ fun DesignNoteCard(
 	val selectionChecked = selected
 	val doc = note.document
 	val colors = MaterialTheme.colorScheme
-	val detailColor = colors.onSurfaceVariant
+	val createdAt = note.creationTimestamp()
+	val date = when {
+		DateUtils.isToday(createdAt) -> "Hoy"
+		DateUtils.isYesterday(createdAt) -> "Ayer"
+		else -> DateUtils.shortDate(createdAt)
+	}
+	val images = pluralStringResource(R.plurals.note_image_count, doc.imageCount, doc.imageCount)
 	Surface(
 		modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale },
-		shape = RoundedCornerShape(14.dp),
-		color = if (selected) colors.tertiaryContainer else LocalNoteCardContainer.current,
-		contentColor = if (selected) colors.onTertiaryContainer else colors.onSurface,
-		border = BorderStroke(1.dp, if (selected) colors.tertiary else colors.outlineVariant.copy(alpha = 0.72f)),
+		shape = RoundedCornerShape(16.dp),
+		color = if (selected) colors.surfaceContainerLow else colors.surface,
+		contentColor = colors.onSurface,
+		border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.surfaceVariant),
 	) {
-		Column(
-			Modifier.fillMaxWidth().heightIn(min = if (compact) 112.dp else 132.dp)
-				// Keep the indication inside Surface, whose rounded shape clips its drawing.
+		Row(
+			Modifier.fillMaxWidth()
 				.combinedClickable(
 					interactionSource = interactions, indication = LocalIndication.current,
 					onClick = onClick, onLongClick = onLongClick,
@@ -129,74 +131,34 @@ fun DesignNoteCard(
 				)
 				.semantics { if (selectionMode) this.selected = selectionChecked }
 				.padding(if (compact) 12.dp else 16.dp),
+			horizontalArrangement = Arrangement.spacedBy(8.dp),
+			verticalAlignment = Alignment.CenterVertically,
 		) {
-			Row(
-				Modifier.fillMaxWidth(),
-				horizontalArrangement = Arrangement.spacedBy(8.dp),
-				verticalAlignment = Alignment.Top,
-			) {
+			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+				val title = note.title.ifBlank { "Sin título" }
 				Text(
-					note.title,
-					Modifier.weight(1f),
+					title,
 					style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+					fontStyle = if (title == "Sin título") FontStyle.Italic else FontStyle.Normal,
 					maxLines = 2,
 					overflow = TextOverflow.Ellipsis,
 				)
-				if (selectionMode) Checkbox(selected, null, Modifier.size(24.dp))
-				else if (doc.pinned) Icon(
-					MindIcons.PushPin,
-					stringResource(R.string.note_pinned),
-					Modifier.size(16.dp),
-					tint = detailColor,
-				)
-			}
-			if (doc.subtitle.isNotBlank())
-				Text(
+				if (doc.subtitle.isNotBlank()) Text(
 					doc.subtitle,
-					Modifier.padding(top = 6.dp),
 					style = MaterialTheme.typography.bodyMedium,
-					color = detailColor,
-					maxLines = if (compact) 2 else 4,
+					color = colors.onSurfaceVariant,
+					maxLines = 2,
 					overflow = TextOverflow.Ellipsis,
 				)
-			Spacer(Modifier.weight(1f))
-			FlowRow(
-				Modifier.padding(top = 12.dp),
-				horizontalArrangement = Arrangement.spacedBy(10.dp),
-				verticalArrangement = Arrangement.spacedBy(4.dp),
-			) {
-				Text(
-					DateUtils.shortDate(note.creationTimestamp()),
-					style = MaterialTheme.typography.bodySmall,
-					color = detailColor,
-				)
-				if (!folderName.isNullOrBlank()) NoteCardMetadata(MindIcons.FolderOpen, folderName)
-				val images = doc.imageCount
-				if (images > 0) {
-					val label = pluralStringResource(R.plurals.note_image_count, images, images)
-					NoteCardMetadata(MindIcons.Image, images.toString(), label)
-				}
+				Text("$date · $images", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+			}
+			when {
+				selectionMode -> Checkbox(selected, null, Modifier.size(24.dp))
+				doc.pinned -> Icon(MindIcons.PushPin, stringResource(R.string.note_pinned),
+					Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+				!compact -> Icon(MindIcons.Arrow, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
 			}
 		}
-	}
-}
-
-@Composable
-private fun NoteCardMetadata(icon: ImageVector, text: String, description: String? = null) {
-	val color = MaterialTheme.colorScheme.onSurfaceVariant
-	val semantics = if (description == null) Modifier else Modifier.clearAndSetSemantics {
-		contentDescription = description
-	}
-	Row(
-		semantics,
-		horizontalArrangement = Arrangement.spacedBy(4.dp),
-		verticalAlignment = Alignment.CenterVertically,
-	) {
-		Icon(icon, null, Modifier.size(14.dp), tint = color)
-		Text(
-			text, style = MaterialTheme.typography.bodySmall, color = color,
-			maxLines = 1, overflow = TextOverflow.Ellipsis,
-		)
 	}
 }
 

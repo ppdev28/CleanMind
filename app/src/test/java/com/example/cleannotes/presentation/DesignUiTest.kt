@@ -90,12 +90,14 @@ class DesignUiTest {
 	) {
 		compose.setContent {
 			var tab by remember { mutableStateOf(initial) }
+			var folder by remember { mutableStateOf<Int?>(null) }
 			var query by remember { mutableStateOf("") }
 			CleanMindTheme(darkTheme = dark) {
 				NotebookScreen(
 					NotesUiState(
 						allNotes = sample,
-						folders = listOf(NoteFolder(1, "Projects")),
+						folders = listOf(NoteFolder(1, "Projects"), NoteFolder(2, "AWS"), NoteFolder(3, "Personal")),
+						selectedFolderId = folder,
 						selectedTab = tab,
 						query = query,
 						isLoading = false,
@@ -107,6 +109,8 @@ class DesignUiTest {
 					onOpenNote = {},
 					onCreate = onCreate,
 					onSettings = {},
+					onFolderSelected = { folder = it },
+					onAssistant = {},
 				)
 			}
 		}
@@ -213,7 +217,7 @@ class DesignUiTest {
 		screen()
 		compose.onNodeWithText("Cuaderno").assertIsDisplayed()
 		compose.onNodeWithContentDescription("3 notas").assertIsDisplayed()
-		compose.onNodeWithText("Projects", useUnmergedTree = true).assertIsDisplayed()
+		compose.onAllNodesWithText("Hoy · 0 imágenes").assertCountEquals(3)
 		compose.onNodeWithText("CONTENIDO PRIVADO").assertDoesNotExist()
 		compose
 			.onNodeWithText("Elegir solo el siguiente paso.\nLo demás puede esperar.")
@@ -674,7 +678,7 @@ class DesignUiTest {
 		compose.onNodeWithText("Mover a carpeta").performClick()
 		compose.onNodeWithContentDescription("Mover a Sin carpeta").performClick()
 		compose.onNodeWithText("Reunión del equipo").assertDoesNotExist()
-		compose.onNode(hasScrollToIndexAction()).performScrollToKey("folder-unfiled")
+		compose.onNode(hasScrollToIndexAction()).performScrollToKey("folder-filters")
 		compose.onNodeWithContentDescription("Abrir carpeta Sin carpeta").performClick()
 		compose.onNode(hasScrollToIndexAction()).performScrollToKey(302)
 		compose.onNodeWithText("Comprar café").assertExists()
@@ -711,23 +715,22 @@ class DesignUiTest {
 	}
 
 	@Test
-	fun notesShowsAFolderGridWithoutASearchField() {
-		screen(initial = NotesTab.NOTES)
+	fun folderChipsShowCountsAndKeepNoteFiltersAvailable() {
+		screen(dark = false, initial = NotesTab.NOTES)
 		compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
-		val all =
-			compose
-				.onNodeWithContentDescription("Abrir carpeta Todas las notas")
-				.fetchSemanticsNode()
-				.boundsInRoot
-		val unfiled =
-			compose
-				.onNodeWithContentDescription("Abrir carpeta Sin carpeta")
-				.fetchSemanticsNode()
-				.boundsInRoot
-		assertTrue(kotlin.math.abs(all.top - unfiled.top) < 1f)
-		assertTrue(all.right <= unfiled.left)
+		compose.onNodeWithContentDescription("Abrir carpeta Todas las notas").assertIsSelected()
+		compose.onNodeWithText("Projects  1").assertIsDisplayed()
+		compose.onNodeWithText("Sin carpeta  2").assertIsDisplayed()
+		compose.onNodeWithText("3 notas").assertIsDisplayed()
+		compose.onNodeWithContentDescription("Abrir carpeta Projects").performClick()
+		compose.onNodeWithText("1 nota").assertIsDisplayed()
+		compose.onNodeWithText("Paseo del sábado").assertDoesNotExist()
+		screenshot("folders-light")
+		compose.onNodeWithContentDescription("Abrir carpeta Todas las notas").performClick()
 		compose.onNodeWithContentDescription("Opciones del cuaderno").performClick()
-		compose.onNodeWithText("Ver en cuadrícula").performClick()
-		screenshot("notes-grid-dark")
+		compose.onNodeWithText("Fijadas").performClick()
+		compose.onNodeWithText("Todas las notas · Fijadas").assertIsDisplayed()
+		compose.onNodeWithText("1 nota").assertIsDisplayed()
+		compose.onNodeWithText("Paseo del sábado").assertDoesNotExist()
 	}
 }

@@ -311,8 +311,8 @@ class AIUiTest {
 		}
 		val assistant = bounds("Abrir asistente")
 		val create = bottomRow.last()
-		assertEquals(54f, assistant.width, 1f)
-		assertEquals(54f, assistant.height, 1f)
+		assertEquals(48f, assistant.width, 1f)
+		assertEquals(48f, assistant.height, 1f)
 		assertTrue(assistant.width < create.width)
 		assertEquals(create.center.x, assistant.center.x, 1f)
 		assertTrue(assistant.bottom < create.top)
