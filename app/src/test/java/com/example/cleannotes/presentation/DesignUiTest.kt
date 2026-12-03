@@ -255,13 +255,15 @@ class DesignUiTest {
 
 	@Test
 	@Config(qualifiers = "es-w360dp-h800dp-mdpi")
-	fun gridFillsTheShorterColumnAcrossDaysAndKeepsPinnedNotesFirst() {
-		val now = System.currentTimeMillis()
-		val yesterday = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DATE, -1) }.timeInMillis
+	fun gridFillsTheShorterColumnWithinEachCreationDayAndKeepsPinnedNotesFirst() {
+		val calendar = java.util.Calendar.getInstance().apply { set(2026, 11, 3, 12, 0, 0) }
+		val now = calendar.timeInMillis
+		val yesterday = calendar.apply { add(java.util.Calendar.DATE, -1) }.timeInMillis
 		screen(notes = listOf(
 			Note(4, "Plan de la semana", NoteDocument(createdAt = now, subtitle = "Primera línea\nSegunda línea").encode(), now),
 			Note(3, "Comprar pan", NoteDocument(createdAt = now).encode(), now),
-			Note(2, "Leer", NoteDocument(createdAt = yesterday).encode(), yesterday),
+			Note(2, "Leer", NoteDocument(createdAt = now).encode(), now),
+			Note(5, "Llamar", NoteDocument(createdAt = yesterday).encode(), now),
 			Note(1, "Pendiente", NoteDocument(createdAt = yesterday, pinned = true).encode(), yesterday),
 		))
 		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
@@ -275,6 +277,15 @@ class DesignUiTest {
 		assertEquals(short.left, next.left, 1f)
 		assertEquals(short.bottom + 8f, next.top, 1f)
 		assertTrue(next.top < tall.bottom)
+		val todayHeader = bounds("Jueves, 3 de diciembre de 2026")
+		assertTrue(bounds("Otras").bottom <= todayHeader.top && todayHeader.bottom <= tall.top)
+		compose.onNodeWithContentDescription("3 notas").assertIsDisplayed()
+		val previousDayHeaders = compose.onAllNodesWithText("Miércoles, 2 de diciembre de 2026")
+			.fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.top }
+		assertEquals(2, previousDayHeaders.size)
+		assertTrue(previousDayHeaders.first().bottom <= bounds("Pendiente").top)
+		assertTrue(previousDayHeaders.last().top >= maxOf(tall.bottom, next.bottom))
+		assertTrue(previousDayHeaders.last().bottom <= bounds("Llamar").top)
 		screenshot("staggered-notes-dark")
 	}
 
