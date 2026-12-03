@@ -31,11 +31,11 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -260,7 +260,7 @@ fun NotebookScreen(
 			state.selectedFolderId?.let(folderNames::get)
 		else null
 	val create = { if (active && !state.deletion.busy) creating = true }
-	val background = MaterialTheme.colorScheme.surfaceContainerLow
+	val background = MaterialTheme.colorScheme.surfaceContainerHighest
 	val gridLayout = if (state.selectedTab == NotesTab.HOME) homeGrid else grid
 	Scaffold(
 		modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
@@ -311,17 +311,6 @@ fun NotebookScreen(
 			val assistant = onAssistant.takeUnless { selecting }
 			if (!keyboardVisible) Box(
 				Modifier.fillMaxWidth()
-					.drawBehind {
-						// Keep the content behind the higher assistant button visible.
-						val fadeStart = if (assistant != null) (AssistantFabSize + BottomFabSpacing).toPx() else 0f
-						drawRect(
-							Brush.verticalGradient(
-								listOf(background.copy(alpha = 0f), background.copy(alpha = 0.4f)),
-								startY = fadeStart,
-								endY = fadeStart + BottomFade.toPx(),
-							)
-						)
-					}
 					.padding(top = BottomFade)
 					.windowInsetsPadding(
 						WindowInsets.safeDrawing.only(
@@ -427,12 +416,12 @@ fun NotebookScreen(
 								)
 
 								notesTab -> {
-									val listLayoutState = rememberLazyGridState()
-									val gridLayoutState = rememberLazyGridState()
+									val listLayoutState = rememberLazyStaggeredGridState()
+									val gridLayoutState = rememberLazyStaggeredGridState()
 									LaunchedEffect(searchFocusRequest) {
 										if (selectedTab == NotesTab.SEARCH && searchFocusRequest > 0) {
-											listLayoutState.scrollToItem(0)
-											gridLayoutState.scrollToItem(0)
+											listLayoutState.requestScrollToItem(0)
+											gridLayoutState.requestScrollToItem(0)
 										}
 									}
 									val filtered = visibleNotes
@@ -499,8 +488,8 @@ fun NotebookScreen(
 										animationSpec = tween(AppMotion.Short),
 										label = "noteCollectionLayout",
 									) { gridMode ->
-										LazyVerticalGrid(
-											columns = GridCells.Adaptive(128.dp),
+										LazyVerticalStaggeredGrid(
+											columns = if (gridMode) StaggeredGridCells.Adaptive(128.dp) else StaggeredGridCells.Fixed(1),
 											state = if (gridMode) gridLayoutState else listLayoutState,
 											contentPadding =
 												PaddingValues(
@@ -509,33 +498,30 @@ fun NotebookScreen(
 													top = if (folderView) 18.dp else 8.dp,
 													bottom = listEnd,
 												),
-											verticalArrangement = Arrangement.spacedBy(if (folderView) 8.dp else 16.dp),
+											verticalItemSpacing = if (folderView) 8.dp else 16.dp,
 											horizontalArrangement = Arrangement.spacedBy(16.dp),
 										) {
 											if (folderView) {
-												item(key = "folder-header", span = { GridItemSpan(maxLineSpan) }) {
+												item(key = "folder-header", span = StaggeredGridItemSpan.FullLine) {
 													FolderHeader {
 														managingFolders = true
 														onClearFolderError()
 													}
 												}
-												item(key = "folder-filters", span = { GridItemSpan(maxLineSpan) }) {
+												item(key = "folder-filters", span = StaggeredGridItemSpan.FullLine) {
 													FolderFilters(state.folders, notes.size, folderCounts, state.selectedFolderId, onFolderSelected)
 												}
-												item(key = "folder-section", span = { GridItemSpan(maxLineSpan) }) {
+												item(key = "folder-section", span = StaggeredGridItemSpan.FullLine) {
 													val name = folderName ?: if (state.selectedFolderId == 0) "Sin carpeta" else "Todas las notas"
 													FolderSection(name, filtered.size, filter, onFilter = { filter = it })
 												}
 											} else {
-												item(key = "collection-tools", span = { GridItemSpan(maxLineSpan) }) { searchHeader() }
+												item(key = "collection-tools", span = StaggeredGridItemSpan.FullLine) { searchHeader() }
 											}
 
 											items(
 												filtered,
 												key = { requireNotNull(it.id) },
-												span = {
-													GridItemSpan(if (gridMode) 1 else maxLineSpan)
-												},
 											) { note ->
 												DesignNoteCard(
 													note,
@@ -547,7 +533,7 @@ fun NotebookScreen(
 												)
 											}
 											if (filtered.isEmpty())
-												item(span = { GridItemSpan(maxLineSpan) }) {
+												item(span = StaggeredGridItemSpan.FullLine) {
 													EmptyDesignState(
 														"Sin notas aquí",
 														"Prueba otra búsqueda o guarda una nueva idea.",

@@ -4,7 +4,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.lazy.staggeredgrid.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -29,14 +29,18 @@ import java.text.SimpleDateFormat
 import java.util.Date
 
 @Composable
-private fun AgendaDateDivider(at: Long, noteCount: Int) {
+private fun agendaDate(at: Long): String {
 	val locale = LocalConfiguration.current.locales[0]
-	val fullDate = remember(at, locale) {
+	return remember(at, locale) {
 		SimpleDateFormat(
 			if (locale.language == "es") "EEEE, d 'de' MMMM 'de' yyyy" else "EEEE, d MMMM yyyy",
 			locale,
 		).format(Date(at)).replaceFirstChar { it.titlecase(locale) }
 	}
+}
+
+@Composable
+private fun AgendaGroupDivider(label: String, noteCount: Int) {
 	val countLabel = pluralStringResource(R.plurals.notebook_note_count, noteCount, noteCount)
 	val colors = MaterialTheme.colorScheme
 	Column(
@@ -48,7 +52,7 @@ private fun AgendaDateDivider(at: Long, noteCount: Int) {
 			horizontalArrangement = Arrangement.spacedBy(8.dp),
 		) {
 			Text(
-				fullDate,
+				label,
 				style = MaterialTheme.typography.bodyMedium,
 				color = colors.onSurfaceVariant,
 				modifier = Modifier.weight(1f).semantics { heading() },
@@ -67,7 +71,7 @@ private fun AgendaDateDivider(at: Long, noteCount: Int) {
 	}
 }
 
-/** Both layouts retain creation-day dividers and expose only preview metadata. */
+/** The list groups by creation day. The grid packs cards across dates within each pin group. */
 @Composable
 fun HomeAgenda(
 	notes: List<Note>,
@@ -78,28 +82,33 @@ fun HomeAgenda(
 	selectedIds: Set<Int> = emptySet(),
 	bottomSpace: Dp = ListEndSpace,
 ) {
-	val gridState = rememberLazyGridState()
-	val agendaState = rememberLazyGridState()
-	val days = remember(notes) {
+	val gridState = rememberLazyStaggeredGridState()
+	val agendaState = rememberLazyStaggeredGridState()
+	val sorted = remember(notes) {
 		notes.sortedWith(compareByDescending<Note> { it.creationTimestamp() }.thenByDescending { it.id })
-			.groupBy { DateUtils.dayKey(it.creationTimestamp()) }
 	}
 	Crossfade(grid, animationSpec = tween(AppMotion.Short), label = "homeLayout") { gridMode ->
-		LazyVerticalGrid(
-			columns = if (gridMode) GridCells.Adaptive(128.dp) else GridCells.Fixed(1),
+		val groups = remember(sorted, gridMode) {
+			if (gridMode) {
+				val (pinned, others) = sorted.partition { it.document.pinned }
+				mapOf("Fijadas" to pinned, "Otras" to others).filterValues { it.isNotEmpty() }
+			} else sorted.groupBy { DateUtils.dayKey(it.creationTimestamp()) }
+		}
+		LazyVerticalStaggeredGrid(
+			columns = if (gridMode) StaggeredGridCells.Adaptive(128.dp) else StaggeredGridCells.Fixed(1),
 			state = if (gridMode) gridState else agendaState,
 			contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomSpace),
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
-			verticalArrangement = Arrangement.spacedBy(8.dp),
+			verticalItemSpacing = 8.dp,
 		) {
-			days.forEach { (day, notesOfDay) ->
-				item(key = "day-$day", span = { GridItemSpan(maxLineSpan) }) {
-					AgendaDateDivider(notesOfDay.first().creationTimestamp(), notesOfDay.size)
+			groups.forEach { (group, entries) ->
+				if (!gridMode || group == "Fijadas" || groups.size > 1) {
+					item(key = "header-$group", span = StaggeredGridItemSpan.FullLine) {
+						val label = if (gridMode) group else agendaDate(entries.first().creationTimestamp())
+						AgendaGroupDivider(label, entries.size)
+					}
 				}
-				items(
-					notesOfDay,
-					key = { "note-${it.id}" },
-					span = { GridItemSpan(if (gridMode) 1 else maxLineSpan) }) { note ->
+				items(entries, key = { "note-${it.id}" }) { note ->
 					DesignNoteCard(
 						note,
 						Modifier.animateItem(),
@@ -110,7 +119,7 @@ fun HomeAgenda(
 					)
 				}
 			}
-			if (notes.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+			if (notes.isEmpty()) item(key = "empty", span = StaggeredGridItemSpan.FullLine) {
 				Column(
 					Modifier.padding(vertical = 32.dp),
 					verticalArrangement = Arrangement.spacedBy(16.dp)

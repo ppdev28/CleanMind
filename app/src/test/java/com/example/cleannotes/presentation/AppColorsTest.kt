@@ -22,11 +22,11 @@ class AppColorsTest {
 			val colors = appColors(dark)
 			assertTrue(
 				"dark=$dark: inactive navigation icons",
-				ColorUtils.calculateContrast(colors.onSurfaceVariant.toArgb(), colors.surfaceContainerLow.toArgb()) >= 7.0,
+				ColorUtils.calculateContrast(colors.onSurface.toArgb(), colors.surfaceContainerHighest.toArgb()) >= 7.0,
 			)
 			assertTrue(
-				"dark=$dark: active navigation indicator",
-				ColorUtils.calculateContrast(colors.onSurface.toArgb(), colors.surfaceContainerLow.toArgb()) >= 3.0,
+				"dark=$dark: selected navigation icon",
+				ColorUtils.calculateContrast(colors.surface.toArgb(), colors.onSurface.toArgb()) >= 7.0,
 			)
 			assertTrue(
 				"dark=$dark: control outline",

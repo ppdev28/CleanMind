@@ -86,6 +86,7 @@ class DesignUiTest {
 	private fun screen(
 		dark: Boolean = true,
 		initial: NotesTab = NotesTab.HOME,
+		notes: List<Note> = sample,
 		onSettings: () -> Unit = {},
 		onCreate: (Boolean) -> Unit = {},
 	) {
@@ -96,7 +97,7 @@ class DesignUiTest {
 			CleanMindTheme(darkTheme = dark) {
 				NotebookScreen(
 					NotesUiState(
-						allNotes = sample,
+						allNotes = notes,
 						folders = listOf(NoteFolder(1, "Projects"), NoteFolder(2, "AWS"), NoteFolder(3, "Personal")),
 						selectedFolderId = folder,
 						selectedTab = tab,
@@ -250,6 +251,31 @@ class DesignUiTest {
 		compose.onNodeWithContentDescription("Ver como lista").performClick()
 		assertTrue(compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot.top > agendaFirst.bottom)
 		screenshot("home-agenda-dark")
+	}
+
+	@Test
+	@Config(qualifiers = "es-w360dp-h800dp-mdpi")
+	fun gridFillsTheShorterColumnAcrossDaysAndKeepsPinnedNotesFirst() {
+		val now = System.currentTimeMillis()
+		val yesterday = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DATE, -1) }.timeInMillis
+		screen(notes = listOf(
+			Note(4, "Plan de la semana", NoteDocument(createdAt = now, subtitle = "Primera línea\nSegunda línea").encode(), now),
+			Note(3, "Comprar pan", NoteDocument(createdAt = now).encode(), now),
+			Note(2, "Leer", NoteDocument(createdAt = yesterday).encode(), yesterday),
+			Note(1, "Pendiente", NoteDocument(createdAt = yesterday, pinned = true).encode(), yesterday),
+		))
+		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
+		fun bounds(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
+		assertTrue(bounds("Fijadas").bottom <= bounds("Pendiente").top)
+		assertTrue(bounds("Pendiente").bottom <= bounds("Otras").top)
+		val tall = bounds("Plan de la semana")
+		val short = bounds("Comprar pan")
+		val next = bounds("Leer")
+		assertEquals(tall.top, short.top, 1f)
+		assertEquals(short.left, next.left, 1f)
+		assertEquals(short.bottom + 8f, next.top, 1f)
+		assertTrue(next.top < tall.bottom)
+		screenshot("staggered-notes-dark")
 	}
 
 	@Test
