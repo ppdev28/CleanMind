@@ -34,9 +34,9 @@ fun NotebookBottomBar(
 	Surface(
 		modifier = modifier,
 		shape = CircleShape,
-		color = colors.surfaceContainerLow,
+		color = colors.surfaceContainerHighest,
 		contentColor = colors.onSurface,
-		border = BorderStroke(1.dp, colors.surfaceVariant),
+		border = BorderStroke(1.dp, colors.outline),
 	) {
 		Row(
 			Modifier.widthIn(max = 300.dp).fillMaxWidth().padding(4.dp).selectableGroup(),
@@ -81,7 +81,7 @@ fun NotebookBottomBar(
 					Icon(
 						icon,
 						null,
-						tint = (if (selected) colors.surface else colors.onSurfaceVariant)
+						tint = (if (selected) colors.surface else colors.onSurface)
 							.copy(alpha = if (enabled) 1f else 0.38f),
 					)
 				}
