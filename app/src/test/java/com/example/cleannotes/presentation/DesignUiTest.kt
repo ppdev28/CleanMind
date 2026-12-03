@@ -1,5 +1,6 @@
 package com.example.cleannotes.presentation
 
+import com.example.cleannotes.R
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.model.NoteFolder
 import com.example.cleannotes.model.ReminderConfig
 import com.example.cleannotes.presentation.notebook.*
 import com.example.cleannotes.presentation.ui.edit_note.EditNoteUiState
@@ -34,6 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 class DesignUiTest {
 	@get:Rule
 	val compose = createAndroidComposeRule<ComponentActivity>()
+	private val homeLabel get() = compose.activity.getString(R.string.notebook)
 	private val sample =
 		listOf(
 			Note(
@@ -46,6 +49,7 @@ class DesignUiTest {
 				)
 					.encode(),
 				System.currentTimeMillis(),
+				folderId = 1,
 			),
 			Note(
 				2,
@@ -84,15 +88,20 @@ class DesignUiTest {
 	private fun screen(
 		dark: Boolean = true,
 		initial: NotesTab = NotesTab.HOME,
+		notes: List<Note> = sample,
+		onSettings: () -> Unit = {},
 		onCreate: (Boolean) -> Unit = {},
 	) {
 		compose.setContent {
 			var tab by remember { mutableStateOf(initial) }
+			var folder by remember { mutableStateOf<Int?>(null) }
 			var query by remember { mutableStateOf("") }
 			CleanMindTheme(darkTheme = dark) {
 				NotebookScreen(
 					NotesUiState(
-						allNotes = sample,
+						allNotes = notes,
+						folders = listOf(NoteFolder(1, "Projects"), NoteFolder(2, "AWS"), NoteFolder(3, "Personal")),
+						selectedFolderId = folder,
 						selectedTab = tab,
 						query = query,
 						isLoading = false,
@@ -103,7 +112,9 @@ class DesignUiTest {
 					onDismissError = {},
 					onOpenNote = {},
 					onCreate = onCreate,
-					onSettings = {},
+					onSettings = onSettings,
+					onFolderSelected = { folder = it },
+					onAssistant = {},
 				)
 			}
 		}
@@ -208,6 +219,9 @@ class DesignUiTest {
 	@Test
 	fun homeHidesBodyAndLongPressOffersSharing() {
 		screen()
+		compose.onNodeWithText(homeLabel).assertIsDisplayed()
+		compose.onNodeWithContentDescription("3 notas").assertIsDisplayed()
+		compose.onAllNodesWithText("Hoy · 0 imágenes").assertCountEquals(3)
 		compose.onNodeWithText("CONTENIDO PRIVADO").assertDoesNotExist()
 		compose
 			.onNodeWithText("Elegir solo el siguiente paso.\nLo demás puede esperar.")
@@ -224,31 +238,63 @@ class DesignUiTest {
 
 	@Test
 	@Config(qualifiers = "es-w360dp-h800dp-mdpi")
-	fun homeGridCanReturnToTheAgendaWithoutRevealingContent() {
+	fun homeOpensAsAListAndCanSwitchToGridWithoutRevealingContent() {
 		screen()
+		val agendaFirst = compose.onNodeWithText("Idea para el salón").fetchSemanticsNode().boundsInRoot
+		val agendaSecond = compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot
+		assertTrue(agendaSecond.top > agendaFirst.bottom)
+		compose.onNodeWithContentDescription("Ajustes").assertIsDisplayed()
+		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
 		val first = compose.onNodeWithText("Idea para el salón").fetchSemanticsNode().boundsInRoot
 		val second = compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot
 		assertEquals(first.top, second.top, 1f)
 		assertTrue(first.right < second.left)
-		val toggle =
-			compose.onNodeWithContentDescription("Ver en agenda").fetchSemanticsNode().boundsInRoot
-		val settings = compose.onNodeWithContentDescription("Ajustes").fetchSemanticsNode().boundsInRoot
-		assertEquals(settings.top, toggle.top, 1f)
-		assertTrue(toggle.right <= settings.left)
-		compose.onNodeWithContentDescription("Ver en agenda").performClick()
-		val agendaFirst = compose.onNodeWithText("Idea para el salón").fetchSemanticsNode().boundsInRoot
-		val agendaSecond = compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot
-		assertTrue(agendaSecond.top > agendaFirst.bottom)
 		compose.onNodeWithText("CONTENIDO PRIVADO").assertDoesNotExist()
+		compose.onNodeWithContentDescription("Ver como lista").performClick()
+		assertTrue(compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot.top > agendaFirst.bottom)
 		screenshot("home-agenda-dark")
+	}
+
+	@Test
+	@Config(qualifiers = "es-w360dp-h800dp-mdpi")
+	fun gridFillsTheShorterColumnWithinEachCreationDayAndKeepsPinnedNotesFirst() {
+		val calendar = java.util.Calendar.getInstance().apply { set(2026, 11, 3, 12, 0, 0) }
+		val now = calendar.timeInMillis
+		val yesterday = calendar.apply { add(java.util.Calendar.DATE, -1) }.timeInMillis
+		screen(notes = listOf(
+			Note(4, "Plan de la semana", NoteDocument(createdAt = now, subtitle = "Primera línea\nSegunda línea").encode(), now),
+			Note(3, "Comprar pan", NoteDocument(createdAt = now).encode(), now),
+			Note(2, "Leer", NoteDocument(createdAt = now).encode(), now),
+			Note(5, "Llamar", NoteDocument(createdAt = yesterday).encode(), now),
+			Note(1, "Pendiente", NoteDocument(createdAt = yesterday, pinned = true).encode(), yesterday),
+		))
 		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
-		compose.onNodeWithContentDescription("Ver en agenda").assertIsDisplayed()
+		fun bounds(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
+		assertTrue(bounds("Fijadas").bottom <= bounds("Pendiente").top)
+		assertTrue(bounds("Pendiente").bottom <= bounds("Otras").top)
+		val tall = bounds("Plan de la semana")
+		val short = bounds("Comprar pan")
+		val next = bounds("Leer")
+		assertEquals(tall.top, short.top, 1f)
+		assertEquals(short.left, next.left, 1f)
+		assertEquals(short.bottom + 8f, next.top, 1f)
+		assertTrue(next.top < tall.bottom)
+		val todayHeader = bounds("Jueves, 3 de diciembre de 2026")
+		assertTrue(bounds("Otras").bottom <= todayHeader.top && todayHeader.bottom <= tall.top)
+		compose.onNodeWithContentDescription("3 notas").assertIsDisplayed()
+		val previousDayHeaders = compose.onAllNodesWithText("Miércoles, 2 de diciembre de 2026")
+			.fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.top }
+		assertEquals(2, previousDayHeaders.size)
+		assertTrue(previousDayHeaders.first().bottom <= bounds("Pendiente").top)
+		assertTrue(previousDayHeaders.last().top >= maxOf(tall.bottom, next.bottom))
+		assertTrue(previousDayHeaders.last().bottom <= bounds("Llamar").top)
+		screenshot("staggered-notes-dark")
 	}
 
 	@Test
 	fun searchCanFilterAndSwitchToGrid() {
 		screen(initial = NotesTab.SEARCH)
-		compose.onNodeWithContentDescription("Cambiar vista").performClick()
+		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
 		screenshot("search-grid-dark")
 		compose.onNode(hasSetTextAction()).performTextInput("Lámpara")
 		compose.onNodeWithText("Idea para el salón").assertExists()
@@ -289,15 +335,15 @@ class DesignUiTest {
 				)
 			}
 		}
-		compose.onNodeWithText("Clean Mind").assertIsDisplayed()
-		fun assertViewportBetweenBars(title: String = "Clean Mind") {
+		compose.onNodeWithText(homeLabel).assertIsDisplayed()
+		fun assertViewportBetweenBars(title: String = homeLabel) {
 			val header = compose.onAllNodesWithText(title).fetchSemanticsNodes()
 				.minBy { it.boundsInRoot.top }.boundsInRoot
 			val viewport = compose.onNode(verticalScroll).fetchSemanticsNode().boundsInRoot
 
 			assertTrue("The list must start below the header", viewport.top >= header.bottom)
 			val bottomBar =
-				compose.onNodeWithContentDescription("Inicio").fetchSemanticsNode().boundsInRoot
+				compose.onNodeWithContentDescription(homeLabel).fetchSemanticsNode().boundsInRoot
 			assertTrue("The list must run behind navigation", viewport.bottom >= bottomBar.bottom)
 
 		}
@@ -310,21 +356,21 @@ class DesignUiTest {
 			}
 		}
 		screenshot("agenda-scroll-dark")
-		compose.onNodeWithText("Clean Mind").assertIsNotDisplayed()
+		compose.onNodeWithText(homeLabel).assertIsNotDisplayed()
 		assertTrue(scrollPosition() > 0f)
 		compose.onNodeWithContentDescription("Nueva nota").assertIsDisplayed()
 		compose.onNode(verticalScroll).performTouchInput {
 			swipe(Offset(centerX, height * 0.4f), Offset(centerX, height * 0.5f), 500)
 		}
 		assertTrue("A short upward return must stay away from the start", scrollPosition() > 0f)
-		compose.onNodeWithText("Clean Mind").assertIsNotDisplayed()
+		compose.onNodeWithText(homeLabel).assertIsNotDisplayed()
 		repeat(8) {
 			compose.onNode(verticalScroll).performTouchInput {
 				swipe(Offset(centerX, height * 0.25f), Offset(centerX, height * 0.75f), 500)
 			}
 		}
 		assertEquals(0f, scrollPosition(), 0.001f)
-		compose.onNodeWithText("Clean Mind").assertIsDisplayed()
+		compose.onNodeWithText(homeLabel).assertIsDisplayed()
 		assertViewportBetweenBars()
 		compose.onNodeWithContentDescription("Notas").performClick()
 		assertViewportBetweenBars("Notas")
@@ -465,9 +511,7 @@ class DesignUiTest {
 		compose.onNodeWithText("Ayer", substring = false).assertDoesNotExist()
 		compose
 			.onAllNodes(
-				SemanticsMatcher.keyIsDefined(
-					androidx.compose.ui.semantics.SemanticsProperties.Heading
-				)
+				SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and !hasText(homeLabel)
 			)
 			.assertCountEquals(2)
 		compose.onNodeWithText("Creada ayer y editada hoy").assertExists()
@@ -488,7 +532,7 @@ class DesignUiTest {
 				}
 			}
 		}
-		val labels = listOf("Inicio", "Notas", "Recordar", "Buscar", "Nueva nota")
+		val labels = listOf(homeLabel, "Notas", "Recordar", "Buscar", "Nueva nota")
 		val bounds = labels.map {
 			compose.onNodeWithContentDescription(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 		}
@@ -502,10 +546,13 @@ class DesignUiTest {
 			assertTrue(left.right <= right.left)
 		}
 		// The five icons retain accessible names.
-		listOf("Inicio", "Notas", "Recordar", "Buscar").forEach {
-			compose.onNodeWithText(it, useUnmergedTree = true).assertDoesNotExist()
+		listOf(homeLabel, "Notas", "Recordar", "Buscar").forEach {
+			compose.onNode(
+				hasText(it) and SemanticsMatcher.keyNotDefined(SemanticsProperties.Heading),
+				useUnmergedTree = true,
+			).assertDoesNotExist()
 		}
-		compose.onNodeWithContentDescription("Inicio").assertIsSelected()
+		compose.onNodeWithContentDescription(homeLabel).assertIsSelected()
 		compose.onAllNodes(isDialog()).assertCountEquals(0)
 		screenshot("bottom-bar-compact-dark")
 	}
@@ -530,12 +577,12 @@ class DesignUiTest {
 		fun bounds(name: String) =
 			compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
 		assertEquals(
-			bounds("Inicio").left - 4f - root.left,
+			bounds(homeLabel).left - 4f - root.left,
 			root.right - bounds("Nueva nota").right,
 			1f,
 		)
-		assertTrue(bounds("Inicio").left > 16f)
-		assertTrue(root.bottom - bounds("Inicio").bottom >= 8f)
+		assertTrue(bounds(homeLabel).left > 16f)
+		assertTrue(root.bottom - bounds(homeLabel).bottom >= 8f)
 		val list =
 			compose.onNode(
 				hasScrollAction() and
@@ -568,7 +615,7 @@ class DesignUiTest {
 		compose.onNodeWithContentDescription("Recordar").performClick()
 		compose.onNodeWithContentDescription("Nuevo recordatorio").performClick()
 		assertEquals(true, reminder)
-		compose.onNodeWithContentDescription("Inicio").performClick()
+		compose.onNodeWithContentDescription(homeLabel).performClick()
 		compose.onNode(hasSetTextAction()).assertDoesNotExist()
 		compose.onNodeWithText("Buscar en tus notas").assertDoesNotExist()
 		screenshot("bottom-navigation-dark")
@@ -668,7 +715,7 @@ class DesignUiTest {
 		compose.onNodeWithText("Mover a carpeta").performClick()
 		compose.onNodeWithContentDescription("Mover a Sin carpeta").performClick()
 		compose.onNodeWithText("Reunión del equipo").assertDoesNotExist()
-		compose.onNode(hasScrollToIndexAction()).performScrollToKey("folder-unfiled")
+		compose.onNode(hasScrollToIndexAction()).performScrollToKey("folder-filters")
 		compose.onNodeWithContentDescription("Abrir carpeta Sin carpeta").performClick()
 		compose.onNode(hasScrollToIndexAction()).performScrollToKey(302)
 		compose.onNodeWithText("Comprar café").assertExists()
@@ -705,22 +752,27 @@ class DesignUiTest {
 	}
 
 	@Test
-	fun notesShowsAFolderGridWithoutASearchField() {
-		screen(initial = NotesTab.NOTES)
+	fun folderChipsShowCountsAndKeepNoteFiltersAvailable() {
+		var settingsOpened = false
+		screen(dark = false, initial = NotesTab.NOTES, onSettings = { settingsOpened = true })
+		compose.onNodeWithContentDescription("Ajustes").assertIsDisplayed().performClick()
+		assertTrue(settingsOpened)
+		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
+		compose.onNodeWithContentDescription("Ver como lista").performClick()
 		compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
-		val all =
-			compose
-				.onNodeWithContentDescription("Abrir carpeta Todas las notas")
-				.fetchSemanticsNode()
-				.boundsInRoot
-		val unfiled =
-			compose
-				.onNodeWithContentDescription("Abrir carpeta Sin carpeta")
-				.fetchSemanticsNode()
-				.boundsInRoot
-		assertTrue(kotlin.math.abs(all.top - unfiled.top) < 1f)
-		assertTrue(all.right <= unfiled.left)
-		compose.onNodeWithContentDescription("Cambiar vista").performClick()
-		screenshot("notes-grid-dark")
+		compose.onNodeWithContentDescription("Abrir carpeta Todas las notas").assertIsSelected()
+		compose.onNodeWithText("Projects  1").assertIsDisplayed()
+		compose.onNodeWithText("Sin carpeta  2").assertIsDisplayed()
+		compose.onNodeWithText("3 notas").assertIsDisplayed()
+		compose.onNodeWithContentDescription("Abrir carpeta Projects").performClick()
+		compose.onNodeWithText("1 nota").assertIsDisplayed()
+		compose.onNodeWithText("Paseo del sábado").assertDoesNotExist()
+		screenshot("folders-light")
+		compose.onNodeWithContentDescription("Abrir carpeta Todas las notas").performClick()
+		compose.onNodeWithContentDescription("Filtrar notas").performClick()
+		compose.onNodeWithText("Fijadas").performClick()
+		compose.onNodeWithText("Todas las notas · Fijadas").assertIsDisplayed()
+		compose.onNodeWithText("1 nota").assertIsDisplayed()
+		compose.onNodeWithText("Paseo del sábado").assertDoesNotExist()
 	}
 }

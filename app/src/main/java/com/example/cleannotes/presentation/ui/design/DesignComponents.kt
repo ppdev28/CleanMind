@@ -2,6 +2,7 @@ package com.example.cleannotes.presentation.ui.design
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,15 +15,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.cleannotes.R
 import com.example.cleannotes.model.Note
-import com.example.cleannotes.presentation.ui.theme.LocalNoteCardContainer
+import com.example.cleannotes.model.creationTimestamp
+import androidx.compose.ui.text.font.FontStyle
 import com.example.cleannotes.presentation.util.DateUtils
 
 @Composable
@@ -94,7 +99,6 @@ fun DesignNoteCard(
 	onClick: () -> Unit,
 	onLongClick: () -> Unit,
 	compact: Boolean = false,
-	dateTimestamp: Long = note.timestamp,
 	selectionMode: Boolean = false,
 	selected: Boolean = false,
 ) {
@@ -103,60 +107,57 @@ fun DesignNoteCard(
 	val scale by animateFloatAsState(if (pressed) 0.985f else 1f, tween(120), label = "notePress")
 	val selectionChecked = selected
 	val doc = note.document
-	val images = doc.imageCount
-	val detail = buildList {
-		if (doc.pinned) add("Fijada")
-		add(
-			if (DateUtils.isToday(dateTimestamp)) "Hoy"
-			else if (DateUtils.isYesterday(dateTimestamp)) "Ayer"
-			else DateUtils.shortDate(dateTimestamp)
-		)
-		add("$images ${if (images == 1) "imagen" else "imágenes"}")
+	val colors = MaterialTheme.colorScheme
+	val createdAt = note.creationTimestamp()
+	val date = when {
+		DateUtils.isToday(createdAt) -> "Hoy"
+		DateUtils.isYesterday(createdAt) -> "Ayer"
+		else -> DateUtils.shortDate(createdAt)
 	}
-		.joinToString(" · ")
+	val images = pluralStringResource(R.plurals.note_image_count, doc.imageCount, doc.imageCount)
 	Surface(
-		modifier =
-			modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-				.appSurface(
-					RoundedCornerShape(22.dp),
-					selected = selected,
-					containerColor = LocalNoteCardContainer.current,
-				),
-		shape = RoundedCornerShape(22.dp),
-		color = Color.Transparent,
+		modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale },
+		shape = RoundedCornerShape(16.dp),
+		color = if (selected) colors.surfaceContainerLow else colors.surface,
+		contentColor = colors.onSurface,
+		border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.surfaceVariant),
 	) {
-		Column(
-			Modifier.fillMaxWidth().heightIn(min = 112.dp)
-				// Keep the indication inside Surface, whose rounded shape clips its drawing.
+		Row(
+			Modifier.fillMaxWidth()
 				.combinedClickable(
 					interactionSource = interactions, indication = LocalIndication.current,
 					onClick = onClick, onLongClick = onLongClick,
 					onLongClickLabel = if (selectionMode) "Alternar selección" else "Seleccionar nota"
 				)
 				.semantics { if (selectionMode) this.selected = selectionChecked }
-				.padding(16.dp),
-			verticalArrangement = Arrangement.spacedBy(4.dp),
+				.padding(if (compact) 12.dp else 16.dp),
+			horizontalArrangement = Arrangement.spacedBy(8.dp),
+			verticalAlignment = Alignment.CenterVertically,
 		) {
-			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+				val title = note.title.ifBlank { "Sin título" }
 				Text(
-					note.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
-					maxLines = 3, overflow = TextOverflow.Ellipsis
-				)
-				if (selectionMode) Checkbox(selected, null, Modifier.size(24.dp))
-			}
-			if (doc.subtitle.isNotBlank())
-				Text(
-					doc.subtitle,
-					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-					maxLines = if (compact) 3 else 2,
+					title,
+					style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+					fontStyle = if (title == "Sin título") FontStyle.Italic else FontStyle.Normal,
+					maxLines = 2,
 					overflow = TextOverflow.Ellipsis,
 				)
-			Text(
-				detail,
-				style = MaterialTheme.typography.bodySmall,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-			)
+				if (doc.subtitle.isNotBlank()) Text(
+					doc.subtitle,
+					style = MaterialTheme.typography.bodyMedium,
+					color = colors.onSurfaceVariant,
+					maxLines = 2,
+					overflow = TextOverflow.Ellipsis,
+				)
+				Text("$date · $images", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+			}
+			when {
+				selectionMode -> Checkbox(selected, null, Modifier.size(24.dp))
+				doc.pinned -> Icon(MindIcons.PushPin, stringResource(R.string.note_pinned),
+					Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+				!compact -> Icon(MindIcons.Arrow, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+			}
 		}
 	}
 }

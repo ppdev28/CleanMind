@@ -2,7 +2,6 @@ package com.example.cleannotes.presentation.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -37,8 +36,7 @@ fun NotebookBottomBar(
 		shape = CircleShape,
 		color = colors.surfaceContainerHighest,
 		contentColor = colors.onSurface,
-		border = BorderStroke(1.dp, colors.outlineVariant),
-		shadowElevation = 4.dp,
+		border = BorderStroke(1.dp, colors.outline),
 	) {
 		Row(
 			Modifier.widthIn(max = 300.dp).fillMaxWidth().padding(4.dp).selectableGroup(),
@@ -48,7 +46,7 @@ fun NotebookBottomBar(
 				val label =
 					stringResource(
 						when (tab) {
-							NotesTab.HOME -> R.string.home
+							NotesTab.HOME -> R.string.notebook
 							NotesTab.NOTES -> R.string.notes
 							NotesTab.REMINDERS -> R.string.nav_reminders
 							NotesTab.SEARCH -> R.string.search
@@ -63,7 +61,7 @@ fun NotebookBottomBar(
 					}
 				val selected = selectedTab == tab
 				Box(
-					Modifier.weight(1f, fill = false).size(56.dp)
+					Modifier.weight(1f).height(48.dp)
 						.clip(CircleShape)
 						.selectable(
 							selected,
@@ -76,15 +74,14 @@ fun NotebookBottomBar(
 				) {
 					if (selected) {
 						Box(
-							Modifier.fillMaxWidth().aspectRatio(1f)
-								.background(colors.onPrimaryFixed, CircleShape)
-								.border(1.dp, colors.primary, CircleShape),
+							Modifier.matchParentSize()
+								.background(colors.onSurface, CircleShape),
 						)
 					}
 					Icon(
 						icon,
 						null,
-						tint = (if (selected) colors.primaryFixed else LocalContentColor.current)
+						tint = (if (selected) colors.surface else colors.onSurface)
 							.copy(alpha = if (enabled) 1f else 0.38f),
 					)
 				}

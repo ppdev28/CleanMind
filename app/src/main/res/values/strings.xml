@@ -1,6 +1,15 @@
 <resources>
     <string name="app_name">Clean Mind</string>
-    <string name="home">Inicio</string>
+    <string name="notebook">Inicio</string>
+    <string name="note_pinned">Nota fijada</string>
+    <plurals name="notebook_note_count">
+        <item quantity="one">%d nota</item>
+        <item quantity="other">%d notas</item>
+    </plurals>
+    <plurals name="note_image_count">
+        <item quantity="one">%d imagen</item>
+        <item quantity="other">%d imágenes</item>
+    </plurals>
     <string name="notes">Notas</string>
     <string name="nav_reminders">Recordar</string>
     <string name="search">Buscar</string>

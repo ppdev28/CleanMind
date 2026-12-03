@@ -31,11 +31,11 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -79,11 +79,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.cleannotes.R
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.presentation.ui.ai.AIIcons
@@ -101,12 +103,13 @@ import com.example.cleannotes.presentation.ui.design.DesignSnackbarHost
 import com.example.cleannotes.presentation.ui.design.MindIcons
 import com.example.cleannotes.presentation.ui.design.appSurface
 import com.example.cleannotes.presentation.ui.edit_note.ExportMenu
-import com.example.cleannotes.presentation.ui.folders.FolderGridHeader
+import com.example.cleannotes.presentation.ui.folders.FolderFilters
+import com.example.cleannotes.presentation.ui.folders.FolderHeader
 import com.example.cleannotes.presentation.ui.folders.FolderManager
-import com.example.cleannotes.presentation.ui.folders.FolderTile
+import com.example.cleannotes.presentation.ui.folders.FolderSection
 import com.example.cleannotes.presentation.ui.folders.MoveNoteSheet
 import com.example.cleannotes.presentation.ui.motion.AppMotion
-import com.example.cleannotes.presentation.ui.theme.Gray600
+import androidx.compose.foundation.BorderStroke
 import com.example.cleannotes.presentation.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -115,7 +118,7 @@ typealias NoteChange = (Note, (NoteDocument) -> NoteDocument) -> Unit
 
 /** The strip above the navigation row where scrolled content fades away. */
 private val BottomFade = 4.dp
-private val AssistantFabSize = 54.dp
+private val AssistantFabSize = 48.dp
 private val BottomFabSpacing = 8.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -155,7 +158,7 @@ fun NotebookScreen(
 	}
 	var filter by rememberSaveable { mutableStateOf("Todas") }
 	var grid by rememberSaveable { mutableStateOf(false) }
-	var homeGrid by rememberSaveable { mutableStateOf(true) }
+	var homeGrid by rememberSaveable { mutableStateOf(false) }
 	var selectedIds by rememberSaveable { mutableStateOf(listOf<Int>()) }
 	var confirmSelectionDelete by rememberSaveable { mutableStateOf(false) }
 	var deletionRevision by rememberSaveable { mutableIntStateOf(state.deletion.revision) }
@@ -235,6 +238,7 @@ fun NotebookScreen(
 	val tabStates = rememberSaveableStateHolder()
 	val notes = remember(state.allNotes) { state.allNotes.filterNot { it.isReminder } }
 	val folderCounts = remember(notes) { notes.groupingBy { it.folderId }.eachCount() }
+	val folderNames = remember(state.folders) { state.folders.associate { it.id to it.name } }
 	if (confirmSelectionDelete && selecting) BatchDeleteDialog(
 		selectedIds.size,
 		state.deletion,
@@ -253,10 +257,11 @@ fun NotebookScreen(
 		WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
 	val folderName =
 		if (state.selectedTab == NotesTab.NOTES)
-			state.folders.firstOrNull { it.id == state.selectedFolderId }?.name
+			state.selectedFolderId?.let(folderNames::get)
 		else null
 	val create = { if (active && !state.deletion.busy) creating = true }
-	val surface = MaterialTheme.colorScheme.surface
+	val background = MaterialTheme.colorScheme.surfaceContainerHighest
+	val gridLayout = if (state.selectedTab == NotesTab.HOME) homeGrid else grid
 	Scaffold(
 		modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
 		containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -266,7 +271,7 @@ fun NotebookScreen(
 			Column {
 				Box(
 					Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
-						.background(MaterialTheme.colorScheme.background)
+						.background(background)
 				)
 				CustomTopBar(
 					onSettings,
@@ -277,18 +282,17 @@ fun NotebookScreen(
 						NotesTab.NOTES, NotesTab.SEARCH -> ({ grid = !grid })
 						NotesTab.REMINDERS -> null
 					},
-					gridLayout = if (state.selectedTab == NotesTab.HOME) homeGrid else grid,
-					layoutLabel = if (state.selectedTab == NotesTab.HOME) {
-						if (homeGrid) "Ver en agenda" else "Ver en cuadrícula"
-					} else "Cambiar vista",
+					gridLayout = gridLayout,
+					layoutLabel = if (gridLayout) "Ver como lista" else "Ver en cuadrícula",
 					title =
 						when (state.selectedTab) {
-							NotesTab.HOME -> null
-							NotesTab.NOTES -> "Notas"
+							NotesTab.HOME -> stringResource(R.string.notebook)
+							NotesTab.NOTES -> stringResource(R.string.notes)
 							NotesTab.REMINDERS -> "Recordatorios"
-							NotesTab.SEARCH -> "Buscar"
+							NotesTab.SEARCH -> stringResource(R.string.search)
 						},
 				)
+				HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
 				if (selecting) NoteSelectionBar(
 					selectedIds.size, !state.deletion.busy,
 					onClose = { selectedIds = emptyList() },
@@ -307,17 +311,6 @@ fun NotebookScreen(
 			val assistant = onAssistant.takeUnless { selecting }
 			if (!keyboardVisible) Box(
 				Modifier.fillMaxWidth()
-					.drawBehind {
-						// Keep the content behind the higher assistant button visible.
-						val fadeStart = if (assistant != null) (AssistantFabSize + BottomFabSpacing).toPx() else 0f
-						drawRect(
-							Brush.verticalGradient(
-								listOf(surface.copy(alpha = 0f), surface.copy(alpha = 0.4f)),
-								startY = fadeStart,
-								endY = fadeStart + BottomFade.toPx(),
-							)
-						)
-					}
 					.padding(top = BottomFade)
 					.windowInsetsPadding(
 						WindowInsets.safeDrawing.only(
@@ -327,8 +320,8 @@ fun NotebookScreen(
 				contentAlignment = Alignment.TopCenter,
 			) {
 				Row(
-					Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-					horizontalArrangement = Arrangement.spacedBy(8.dp),
+					Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+					horizontalArrangement = Arrangement.spacedBy(12.dp),
 					verticalAlignment = Alignment.Bottom,
 				) {
 					NotebookBottomBar(
@@ -350,7 +343,9 @@ fun NotebookScreen(
 								label = "Abrir asistente",
 								onClick = assistant,
 								size = AssistantFabSize,
-								containerColor = Gray600,
+								containerColor = background,
+								contentColor = MaterialTheme.colorScheme.onSurface,
+								border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
 								iconOffsetX = (-0.5).dp,
 								enabled = active && !state.deletion.busy,
 							)
@@ -373,7 +368,7 @@ fun NotebookScreen(
 		val listEnd =
 			if (keyboardVisible) ListEndSpace
 			else padding.calculateBottomPadding() + ListEndSpace
-		ContentSheet(behindBar) {
+		ContentSheet(behindBar, flat = true) {
 			Column(Modifier.fillMaxSize().imePadding()) {
 				if (state.error != null)
 					Row(
@@ -421,19 +416,20 @@ fun NotebookScreen(
 								)
 
 								notesTab -> {
-									val listLayoutState = rememberLazyGridState()
-									val gridLayoutState = rememberLazyGridState()
+									val listLayoutState = rememberLazyStaggeredGridState()
+									val gridLayoutState = rememberLazyStaggeredGridState()
 									LaunchedEffect(searchFocusRequest) {
 										if (selectedTab == NotesTab.SEARCH && searchFocusRequest > 0) {
-											listLayoutState.scrollToItem(0)
-											gridLayoutState.scrollToItem(0)
+											listLayoutState.requestScrollToItem(0)
+											gridLayoutState.requestScrollToItem(0)
 										}
 									}
 									val filtered = visibleNotes
-									val header: @Composable () -> Unit = {
+									val folderView = selectedTab == NotesTab.NOTES
+									val sidePadding = if (folderView) 20.dp else 24.dp
+									val searchHeader: @Composable () -> Unit = {
 										Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-											if (selectedTab == NotesTab.SEARCH)
-												SearchEntry(state.query, onQueryChange, focusRequest = searchFocusRequest)
+											SearchEntry(state.query, onQueryChange, focusRequest = searchFocusRequest)
 											Row(
 												Modifier.fillMaxWidth()
 													.horizontalScroll(rememberScrollState())
@@ -480,29 +476,11 @@ fun NotebookScreen(
 														}
 													}
 											}
-											Row(
-												Modifier.fillMaxWidth(),
-												verticalAlignment = Alignment.CenterVertically,
-											) {
-												Text(
-													if (selectedTab == NotesTab.SEARCH) {
-														if (state.query.isBlank()) "Busca en tu libreta"
-														else "Coincidencias en título y contenido"
-													} else
-														state.folders
-															.firstOrNull {
-																it.id == state.selectedFolderId
-															}
-															?.name
-															?: if (state.selectedFolderId == 0)
-																"Sin carpeta"
-															else "Todas las notas",
-													Modifier.weight(1f),
-													style = MaterialTheme.typography.bodyMedium,
-													color = MaterialTheme.colorScheme.onSurfaceVariant,
-												)
-
-											}
+											Text(
+												if (state.query.isBlank()) "Busca en tu libreta" else "Coincidencias en título y contenido",
+												style = MaterialTheme.typography.bodyMedium,
+												color = MaterialTheme.colorScheme.onSurfaceVariant,
+											)
 										}
 									}
 									Crossfade(
@@ -510,70 +488,40 @@ fun NotebookScreen(
 										animationSpec = tween(AppMotion.Short),
 										label = "noteCollectionLayout",
 									) { gridMode ->
-										LazyVerticalGrid(
-											columns = GridCells.Adaptive(128.dp),
+										LazyVerticalStaggeredGrid(
+											columns = if (gridMode) StaggeredGridCells.Adaptive(128.dp) else StaggeredGridCells.Fixed(1),
 											state = if (gridMode) gridLayoutState else listLayoutState,
 											contentPadding =
 												PaddingValues(
-													start = 24.dp,
-													end = 24.dp,
-													top = if (selectedTab == NotesTab.NOTES) 24.dp else 8.dp,
+													start = sidePadding,
+													end = sidePadding,
+													top = if (folderView) 18.dp else 8.dp,
 													bottom = listEnd,
 												),
-											verticalArrangement = Arrangement.spacedBy(16.dp),
+											verticalItemSpacing = if (folderView) 8.dp else 16.dp,
 											horizontalArrangement = Arrangement.spacedBy(16.dp),
 										) {
-											if (selectedTab == NotesTab.NOTES) {
-												item(
-													key = "folder-header",
-													span = { GridItemSpan(maxLineSpan) },
-												) {
-													FolderGridHeader {
+											if (folderView) {
+												item(key = "folder-header", span = StaggeredGridItemSpan.FullLine) {
+													FolderHeader {
 														managingFolders = true
 														onClearFolderError()
 													}
 												}
-												item(key = "folder-all") {
-													FolderTile(
-														"Todas las notas",
-														notes.size,
-														state.selectedFolderId == null,
-														{ onFolderSelected(null) },
-														Modifier.animateItem(),
-													)
+												item(key = "folder-filters", span = StaggeredGridItemSpan.FullLine) {
+													FolderFilters(state.folders, notes.size, folderCounts, state.selectedFolderId, onFolderSelected)
 												}
-												item(key = "folder-unfiled") {
-													FolderTile(
-														"Sin carpeta",
-														folderCounts[null] ?: 0,
-														state.selectedFolderId == 0,
-														{ onFolderSelected(0) },
-														Modifier.animateItem(),
-													)
+												item(key = "folder-section", span = StaggeredGridItemSpan.FullLine) {
+													val name = folderName ?: if (state.selectedFolderId == 0) "Sin carpeta" else "Todas las notas"
+													FolderSection(name, filtered.size, filter, onFilter = { filter = it })
 												}
-												items(state.folders, key = { "folder-${it.id}" }) { folder ->
-													FolderTile(
-														folder.name,
-														folderCounts[folder.id] ?: 0,
-														state.selectedFolderId == folder.id,
-														{ onFolderSelected(folder.id) },
-														Modifier.animateItem(),
-													)
-												}
-											}
-											item(
-												key = "collection-tools",
-												span = { GridItemSpan(maxLineSpan) },
-											) {
-												header()
+											} else {
+												item(key = "collection-tools", span = StaggeredGridItemSpan.FullLine) { searchHeader() }
 											}
 
 											items(
 												filtered,
 												key = { requireNotNull(it.id) },
-												span = {
-													GridItemSpan(if (gridMode) 1 else maxLineSpan)
-												},
 											) { note ->
 												DesignNoteCard(
 													note,
@@ -585,7 +533,7 @@ fun NotebookScreen(
 												)
 											}
 											if (filtered.isEmpty())
-												item(span = { GridItemSpan(maxLineSpan) }) {
+												item(span = StaggeredGridItemSpan.FullLine) {
 													EmptyDesignState(
 														"Sin notas aquí",
 														"Prueba otra búsqueda o guarda una nueva idea.",
