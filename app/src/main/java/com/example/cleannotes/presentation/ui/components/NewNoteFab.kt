@@ -18,8 +18,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.presentation.ui.design.MindIcons
-import com.example.cleannotes.presentation.ui.theme.AccentBlue
-import com.example.cleannotes.presentation.ui.theme.Gray0
+import androidx.compose.foundation.BorderStroke
 
 /** Space a list leaves, besides the bottom bar, after its last item. */
 val ListEndSpace = 16.dp
@@ -35,10 +34,11 @@ fun NewNoteFab(
 		icon = MindIcons.EditNote,
 		label = "Nueva nota",
 		onClick = onClick,
-		size = 64.dp,
-		containerColor = AccentBlue,
-		shape = RoundedCornerShape(20.dp),
-		iconSize = 36.dp,
+		size = 56.dp,
+		containerColor = MaterialTheme.colorScheme.onSurface,
+		contentColor = MaterialTheme.colorScheme.surface,
+		shape = RoundedCornerShape(16.dp),
+		iconSize = 30.dp,
 		iconOffsetX = (-1.5).dp,
 		modifier = modifier.semantics {
 			if (folderName != null) stateDescription = "Notas nuevas en $folderName"
@@ -53,6 +53,8 @@ internal fun NotebookActionFab(
 	onClick: () -> Unit,
 	size: Dp,
 	containerColor: Color,
+	contentColor: Color,
+	border: BorderStroke? = null,
 	modifier: Modifier = Modifier,
 	enabled: Boolean = true,
 	iconSize: Dp = 24.dp,
@@ -64,9 +66,9 @@ internal fun NotebookActionFab(
 		onClick = onClick,
 		enabled = enabled,
 		color = if (enabled) containerColor else colors.onSurface.copy(alpha = 0.12f),
-		contentColor = if (enabled) Gray0 else colors.onSurface.copy(alpha = 0.38f),
+		contentColor = if (enabled) contentColor else colors.onSurface.copy(alpha = 0.38f),
 		shape = shape,
-		shadowElevation = 12.dp,
+		border = border,
 		modifier =
 			modifier.size(size).semantics {
 				contentDescription = label

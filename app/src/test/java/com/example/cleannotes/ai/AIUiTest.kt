@@ -303,7 +303,7 @@ class AIUiTest {
 		notebook {}
 		fun bounds(label: String) =
 			compose.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-		val bottomRow = listOf("Inicio", "Notas", "Recordar", "Buscar", "Nueva nota").map(::bounds)
+		val bottomRow = listOf("Cuaderno", "Notas", "Recordar", "Buscar", "Nueva nota").map(::bounds)
 		bottomRow.forEach { assertTrue(it.width >= 48f && it.height >= 48f) }
 		bottomRow.zipWithNext().forEach { (left, right) ->
 			assertEquals(left.center.y, right.center.y, 1f)
@@ -311,8 +311,8 @@ class AIUiTest {
 		}
 		val assistant = bounds("Abrir asistente")
 		val create = bottomRow.last()
-		assertEquals(54f, assistant.width, 1f)
-		assertEquals(54f, assistant.height, 1f)
+		assertEquals(48f, assistant.width, 1f)
+		assertEquals(48f, assistant.height, 1f)
 		assertTrue(assistant.width < create.width)
 		assertEquals(create.center.x, assistant.center.x, 1f)
 		assertTrue(assistant.bottom < create.top)

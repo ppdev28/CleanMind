@@ -79,11 +79,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.cleannotes.R
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.presentation.ui.ai.AIIcons
@@ -106,7 +108,7 @@ import com.example.cleannotes.presentation.ui.folders.FolderManager
 import com.example.cleannotes.presentation.ui.folders.FolderTile
 import com.example.cleannotes.presentation.ui.folders.MoveNoteSheet
 import com.example.cleannotes.presentation.ui.motion.AppMotion
-import com.example.cleannotes.presentation.ui.theme.Gray600
+import androidx.compose.foundation.BorderStroke
 import com.example.cleannotes.presentation.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -115,7 +117,7 @@ typealias NoteChange = (Note, (NoteDocument) -> NoteDocument) -> Unit
 
 /** The strip above the navigation row where scrolled content fades away. */
 private val BottomFade = 4.dp
-private val AssistantFabSize = 54.dp
+private val AssistantFabSize = 48.dp
 private val BottomFabSpacing = 8.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -155,7 +157,7 @@ fun NotebookScreen(
 	}
 	var filter by rememberSaveable { mutableStateOf("Todas") }
 	var grid by rememberSaveable { mutableStateOf(false) }
-	var homeGrid by rememberSaveable { mutableStateOf(true) }
+	var homeGrid by rememberSaveable { mutableStateOf(false) }
 	var selectedIds by rememberSaveable { mutableStateOf(listOf<Int>()) }
 	var confirmSelectionDelete by rememberSaveable { mutableStateOf(false) }
 	var deletionRevision by rememberSaveable { mutableIntStateOf(state.deletion.revision) }
@@ -235,6 +237,7 @@ fun NotebookScreen(
 	val tabStates = rememberSaveableStateHolder()
 	val notes = remember(state.allNotes) { state.allNotes.filterNot { it.isReminder } }
 	val folderCounts = remember(notes) { notes.groupingBy { it.folderId }.eachCount() }
+	val folderNames = remember(state.folders) { state.folders.associate { it.id to it.name } }
 	if (confirmSelectionDelete && selecting) BatchDeleteDialog(
 		selectedIds.size,
 		state.deletion,
@@ -253,10 +256,11 @@ fun NotebookScreen(
 		WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
 	val folderName =
 		if (state.selectedTab == NotesTab.NOTES)
-			state.folders.firstOrNull { it.id == state.selectedFolderId }?.name
+			state.selectedFolderId?.let(folderNames::get)
 		else null
 	val create = { if (active && !state.deletion.busy) creating = true }
-	val surface = MaterialTheme.colorScheme.surface
+	val background = MaterialTheme.colorScheme.surface
+	val gridLayout = if (state.selectedTab == NotesTab.HOME) homeGrid else grid
 	Scaffold(
 		modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
 		containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -266,7 +270,7 @@ fun NotebookScreen(
 			Column {
 				Box(
 					Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
-						.background(MaterialTheme.colorScheme.background)
+						.background(background)
 				)
 				CustomTopBar(
 					onSettings,
@@ -277,18 +281,17 @@ fun NotebookScreen(
 						NotesTab.NOTES, NotesTab.SEARCH -> ({ grid = !grid })
 						NotesTab.REMINDERS -> null
 					},
-					gridLayout = if (state.selectedTab == NotesTab.HOME) homeGrid else grid,
-					layoutLabel = if (state.selectedTab == NotesTab.HOME) {
-						if (homeGrid) "Ver en agenda" else "Ver en cuadrícula"
-					} else "Cambiar vista",
+					gridLayout = gridLayout,
+					layoutLabel = if (gridLayout) "Ver como lista" else "Ver en cuadrícula",
 					title =
 						when (state.selectedTab) {
-							NotesTab.HOME -> null
-							NotesTab.NOTES -> "Notas"
+							NotesTab.HOME -> stringResource(R.string.notebook)
+							NotesTab.NOTES -> stringResource(R.string.notes)
 							NotesTab.REMINDERS -> "Recordatorios"
-							NotesTab.SEARCH -> "Buscar"
+							NotesTab.SEARCH -> stringResource(R.string.search)
 						},
 				)
+				HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
 				if (selecting) NoteSelectionBar(
 					selectedIds.size, !state.deletion.busy,
 					onClose = { selectedIds = emptyList() },
@@ -312,7 +315,7 @@ fun NotebookScreen(
 						val fadeStart = if (assistant != null) (AssistantFabSize + BottomFabSpacing).toPx() else 0f
 						drawRect(
 							Brush.verticalGradient(
-								listOf(surface.copy(alpha = 0f), surface.copy(alpha = 0.4f)),
+								listOf(background.copy(alpha = 0f), background.copy(alpha = 0.4f)),
 								startY = fadeStart,
 								endY = fadeStart + BottomFade.toPx(),
 							)
@@ -327,8 +330,8 @@ fun NotebookScreen(
 				contentAlignment = Alignment.TopCenter,
 			) {
 				Row(
-					Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-					horizontalArrangement = Arrangement.spacedBy(8.dp),
+					Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+					horizontalArrangement = Arrangement.spacedBy(12.dp),
 					verticalAlignment = Alignment.Bottom,
 				) {
 					NotebookBottomBar(
@@ -350,7 +353,9 @@ fun NotebookScreen(
 								label = "Abrir asistente",
 								onClick = assistant,
 								size = AssistantFabSize,
-								containerColor = Gray600,
+								containerColor = background,
+								contentColor = MaterialTheme.colorScheme.onSurface,
+								border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
 								iconOffsetX = (-0.5).dp,
 								enabled = active && !state.deletion.busy,
 							)
@@ -373,7 +378,7 @@ fun NotebookScreen(
 		val listEnd =
 			if (keyboardVisible) ListEndSpace
 			else padding.calculateBottomPadding() + ListEndSpace
-		ContentSheet(behindBar) {
+		ContentSheet(behindBar, flat = true) {
 			Column(Modifier.fillMaxSize().imePadding()) {
 				if (state.error != null)
 					Row(
@@ -489,11 +494,7 @@ fun NotebookScreen(
 														if (state.query.isBlank()) "Busca en tu libreta"
 														else "Coincidencias en título y contenido"
 													} else
-														state.folders
-															.firstOrNull {
-																it.id == state.selectedFolderId
-															}
-															?.name
+														folderName
 															?: if (state.selectedFolderId == 0)
 																"Sin carpeta"
 															else "Todas las notas",
