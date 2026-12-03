@@ -676,7 +676,7 @@ class DesignUiTest {
 		compose.onNodeWithText("Mover a carpeta").performClick()
 		compose.onNodeWithContentDescription("Mover a Sin carpeta").performClick()
 		compose.onNodeWithText("Reunión del equipo").assertDoesNotExist()
-		compose.onNode(hasScrollToIndexAction()).performScrollToKey("folder-unfiled")
+		compose.onNode(hasScrollToIndexAction()).performScrollToKey("folder-filters")
 		compose.onNodeWithContentDescription("Abrir carpeta Sin carpeta").performClick()
 		compose.onNode(hasScrollToIndexAction()).performScrollToKey(302)
 		compose.onNodeWithText("Comprar café").assertExists()
@@ -713,31 +713,27 @@ class DesignUiTest {
 	}
 
 	@Test
-	fun notesShowsAFolderGridWithoutASearchField() {
+	fun folderChipsShowCountsAndKeepNoteFiltersAvailable() {
 		var settingsOpened = false
-		screen(initial = NotesTab.NOTES, onSettings = { settingsOpened = true })
-		compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
-		val all =
-			compose
-				.onNodeWithContentDescription("Abrir carpeta Todas las notas")
-				.fetchSemanticsNode()
-				.boundsInRoot
-		val unfiled =
-			compose
-				.onNodeWithContentDescription("Abrir carpeta Sin carpeta")
-				.fetchSemanticsNode()
-				.boundsInRoot
-		assertTrue(kotlin.math.abs(all.top - unfiled.top) < 1f)
-		assertTrue(all.right <= unfiled.left)
+		screen(dark = false, initial = NotesTab.NOTES, onSettings = { settingsOpened = true })
 		compose.onNodeWithContentDescription("Ajustes").assertIsDisplayed().performClick()
 		assertTrue(settingsOpened)
 		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
-		screenshot("notes-grid-dark")
-		compose.onNode(hasScrollToIndexAction()).performScrollToKey("collection-tools")
-		compose.onNodeWithText("Fijadas").performClick()
-		compose.onNodeWithText("Con imágenes").assertIsDisplayed()
+		compose.onNodeWithContentDescription("Ver como lista").performClick()
+		compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+		compose.onNodeWithContentDescription("Abrir carpeta Todas las notas").assertIsSelected()
+		compose.onNodeWithText("Projects  1").assertIsDisplayed()
+		compose.onNodeWithText("Sin carpeta  2").assertIsDisplayed()
+		compose.onNodeWithText("3 notas").assertIsDisplayed()
+		compose.onNodeWithContentDescription("Abrir carpeta Projects").performClick()
+		compose.onNodeWithText("1 nota").assertIsDisplayed()
 		compose.onNodeWithText("Paseo del sábado").assertDoesNotExist()
-		compose.onNode(hasScrollToIndexAction()).performScrollToKey(1)
-		compose.onNodeWithText("Para cuando me bloquee").assertIsDisplayed()
+		screenshot("folders-light")
+		compose.onNodeWithContentDescription("Abrir carpeta Todas las notas").performClick()
+		compose.onNodeWithContentDescription("Filtrar notas").performClick()
+		compose.onNodeWithText("Fijadas").performClick()
+		compose.onNodeWithText("Todas las notas · Fijadas").assertIsDisplayed()
+		compose.onNodeWithText("1 nota").assertIsDisplayed()
+		compose.onNodeWithText("Paseo del sábado").assertDoesNotExist()
 	}
 }

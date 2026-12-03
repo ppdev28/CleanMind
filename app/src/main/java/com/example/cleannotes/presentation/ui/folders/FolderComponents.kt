@@ -1,6 +1,9 @@
 package com.example.cleannotes.presentation.ui.folders
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,9 +12,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.heading
+import com.example.cleannotes.R
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -20,16 +24,15 @@ import com.example.cleannotes.model.NoteFolder
 import com.example.cleannotes.presentation.notebook.FolderOperation
 import com.example.cleannotes.presentation.ui.design.AppBottomSheet
 import com.example.cleannotes.presentation.ui.design.MindIcons
-import com.example.cleannotes.presentation.ui.design.appSurface
 
 @Composable
-fun FolderGridHeader(onManage: () -> Unit) {
+fun FolderHeader(onManage: () -> Unit) {
 	Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 		Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-			Text("Carpetas", style = MaterialTheme.typography.titleLarge)
+			Text("Carpetas", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
 			Text(
-				"Un espacio para cada idea",
-				style = MaterialTheme.typography.bodySmall,
+				"Filtra tus notas por espacio",
+				style = MaterialTheme.typography.bodyMedium,
 				color = MaterialTheme.colorScheme.onSurfaceVariant,
 			)
 		}
@@ -38,57 +41,81 @@ fun FolderGridHeader(onManage: () -> Unit) {
 }
 
 @Composable
-fun FolderTile(
-	name: String,
-	count: Int,
-	selected: Boolean,
-	onSelect: () -> Unit,
-	modifier: Modifier = Modifier,
+fun FolderFilters(
+	folders: List<NoteFolder>,
+	total: Int,
+	counts: Map<Int?, Int>,
+	selectedId: Int?,
+	onSelect: (Int?) -> Unit,
 ) {
-	Surface(
-		onClick = onSelect,
-		modifier =
-			modifier
-				.fillMaxWidth()
-				.heightIn(min = 140.dp)
-				.semantics {
-					contentDescription = "Abrir carpeta $name"
-					this.selected = selected
-				}
-				.appSurface(RoundedCornerShape(24.dp), selected = selected),
-		shape = RoundedCornerShape(24.dp),
-		color = Color.Transparent,
-		contentColor = MaterialTheme.colorScheme.onSurface,
+	FlowRow(
+		Modifier.fillMaxWidth().selectableGroup(),
+		horizontalArrangement = Arrangement.spacedBy(8.dp),
 	) {
-		Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-			Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-				Icon(
-					MindIcons.FolderOpen,
-					null,
-					Modifier.size(28.dp),
-					tint = MaterialTheme.colorScheme.tertiary,
-				)
-				Spacer(Modifier.weight(1f))
-				if (selected)
-					Icon(
-						MindIcons.Check,
-						"Carpeta seleccionada",
-						Modifier.size(18.dp),
-						tint = MaterialTheme.colorScheme.tertiary,
-					)
+		FolderChip("Todas", total, selectedId == null, { onSelect(null) }, "Todas las notas")
+		folders.forEach { folder ->
+			FolderChip(folder.name, counts[folder.id] ?: 0, selectedId == folder.id, { onSelect(folder.id) })
+		}
+		FolderChip("Sin carpeta", counts[null] ?: 0, selectedId == 0, { onSelect(0) })
+	}
+}
+
+@Composable
+private fun FolderChip(name: String, count: Int, selected: Boolean, onClick: () -> Unit, label: String = name) {
+	val colors = MaterialTheme.colorScheme
+	FilterChip(
+		selected = selected,
+		onClick = onClick,
+		modifier = Modifier.semantics { contentDescription = "Abrir carpeta $label" },
+		label = { Text("$name  $count", style = MaterialTheme.typography.bodyMedium) },
+		shape = CircleShape,
+		colors = FilterChipDefaults.filterChipColors(
+			containerColor = colors.surface,
+			labelColor = colors.onSurfaceVariant,
+			selectedContainerColor = colors.onSurface,
+			selectedLabelColor = colors.surface,
+		),
+		border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.surfaceVariant),
+	)
+}
+
+@Composable
+fun FolderSection(name: String, count: Int, filter: String, onFilter: (String) -> Unit) {
+	var expanded by remember { mutableStateOf(false) }
+	val colors = MaterialTheme.colorScheme
+	Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+		HorizontalDivider(color = colors.surfaceVariant)
+		Row(
+			Modifier.fillMaxWidth().padding(bottom = 6.dp),
+			horizontalArrangement = Arrangement.spacedBy(10.dp),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			Surface(shape = RoundedCornerShape(8.dp), color = colors.surfaceContainerLow,
+				border = BorderStroke(1.dp, colors.surfaceVariant)) {
+				Icon(MindIcons.FolderOpen, null, Modifier.padding(7.dp).size(18.dp))
 			}
-			Spacer(Modifier.height(12.dp))
-			Text(
-				name,
-				style = MaterialTheme.typography.titleSmall,
-				maxLines = 2,
-				overflow = TextOverflow.Ellipsis,
-			)
-			Text(
-				"$count ${if (count == 1) "nota" else "notas"}",
-				style = MaterialTheme.typography.bodySmall,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-			)
+			Text(if (filter == "Todas") name else "$name · $filter", Modifier.weight(1f).semantics { heading() },
+				style = MaterialTheme.typography.titleMedium)
+			Box {
+				TextButton(
+					onClick = { expanded = true },
+					modifier = Modifier.semantics { contentDescription = "Filtrar notas" },
+					colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+				) {
+					Text(pluralStringResource(R.plurals.notebook_note_count, count, count),
+						style = MaterialTheme.typography.bodySmall)
+					Icon(MindIcons.ExpandMore, null, Modifier.size(16.dp))
+				}
+				DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+					listOf("Todas", "Fijadas", "Con imágenes").forEach { label ->
+						DropdownMenuItem(
+							text = { Text(label) },
+							trailingIcon = { if (label == filter) Icon(MindIcons.Check, "Filtro activo") },
+							onClick = { onFilter(label); expanded = false },
+						)
+					}
+				}
+			}
 		}
 	}
 }
