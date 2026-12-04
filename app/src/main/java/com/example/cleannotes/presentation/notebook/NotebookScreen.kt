@@ -550,10 +550,7 @@ fun NotebookScreen(
 													onClick = { openOrSelect(note) },
 													onLongClick = { toggleSelection(note); onClearDeletionError() },
 													selectionMode = selecting, selected = note.id in selection,
-													containerColor = if (selectedTab == NotesTab.SEARCH)
-														MaterialTheme.colorScheme.surfaceContainerLowest
-													else
-														MaterialTheme.colorScheme.surface,
+													containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
 													compact = gridMode,
 												)
 											}
