@@ -101,11 +101,11 @@ fun DesignNoteCard(
 	compact: Boolean = false,
 	selectionMode: Boolean = false,
 	selected: Boolean = false,
+	containerColor: Color = MaterialTheme.colorScheme.surface,
 ) {
 	val interactions = remember { MutableInteractionSource() }
 	val pressed by interactions.collectIsPressedAsState()
 	val scale by animateFloatAsState(if (pressed) 0.985f else 1f, tween(120), label = "notePress")
-	val selectionChecked = selected
 	val doc = note.document
 	val colors = MaterialTheme.colorScheme
 	val createdAt = note.creationTimestamp()
@@ -118,7 +118,7 @@ fun DesignNoteCard(
 	Surface(
 		modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale },
 		shape = RoundedCornerShape(16.dp),
-		color = if (selected) colors.surfaceContainerLow else colors.surface,
+		color = if (selected) colors.surfaceContainerLow else containerColor,
 		contentColor = colors.onSurface,
 		border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.surfaceVariant),
 	) {
@@ -129,7 +129,7 @@ fun DesignNoteCard(
 					onClick = onClick, onLongClick = onLongClick,
 					onLongClickLabel = if (selectionMode) "Alternar selección" else "Seleccionar nota"
 				)
-				.semantics { if (selectionMode) this.selected = selectionChecked }
+				.semantics { if (selectionMode) this.selected = selected }
 				.padding(if (compact) 12.dp else 16.dp),
 			horizontalArrangement = Arrangement.spacedBy(8.dp),
 			verticalAlignment = Alignment.CenterVertically,

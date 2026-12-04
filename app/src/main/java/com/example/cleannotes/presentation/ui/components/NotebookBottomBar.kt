@@ -1,6 +1,5 @@
 package com.example.cleannotes.presentation.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -36,7 +35,6 @@ fun NotebookBottomBar(
 		shape = CircleShape,
 		color = colors.surfaceContainerHighest,
 		contentColor = colors.onSurface,
-		border = BorderStroke(1.dp, colors.outline),
 	) {
 		Row(
 			Modifier.widthIn(max = 300.dp).fillMaxWidth().padding(4.dp).selectableGroup(),
