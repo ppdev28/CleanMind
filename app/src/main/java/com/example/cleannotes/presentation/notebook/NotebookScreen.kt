@@ -72,10 +72,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -270,7 +268,9 @@ fun NotebookScreen(
 		topBar = {
 			Column {
 				Box(
-					Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+					Modifier
+						.fillMaxWidth()
+						.windowInsetsTopHeight(WindowInsets.statusBars)
 						.background(background)
 				)
 				CustomTopBar(
@@ -304,13 +304,15 @@ fun NotebookScreen(
 					onMove = selectedNote?.takeUnless { it.isReminder }
 						?.let { note -> ({ moving = note; onClearFolderError() }) },
 					onPin = selectedNote?.let { note -> ({ onUpdateNote(note) { it.copy(pinned = !it.pinned) } }) },
-					pinned = selectedNote?.document?.pinned ?: false)
+					pinned = selectedNote?.document?.pinned ?: false
+				)
 			}
 		},
 		bottomBar = {
 			val assistant = onAssistant.takeUnless { selecting }
 			if (!keyboardVisible) Box(
-				Modifier.fillMaxWidth()
+				Modifier
+					.fillMaxWidth()
 					.padding(top = BottomFade)
 					.windowInsetsPadding(
 						WindowInsets.safeDrawing.only(
@@ -343,8 +345,8 @@ fun NotebookScreen(
 								label = "Abrir asistente",
 								onClick = assistant,
 								size = AssistantFabSize,
-								containerColor = background,
-								contentColor = MaterialTheme.colorScheme.onSurface,
+								containerColor = MaterialTheme.colorScheme.primary,
+								contentColor = MaterialTheme.colorScheme.onPrimary,
 								border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
 								iconOffsetX = (-0.5).dp,
 								enabled = active && !state.deletion.busy,
@@ -369,7 +371,11 @@ fun NotebookScreen(
 			if (keyboardVisible) ListEndSpace
 			else padding.calculateBottomPadding() + ListEndSpace
 		ContentSheet(behindBar, flat = true) {
-			Column(Modifier.fillMaxSize().imePadding()) {
+			Column(
+				Modifier
+					.fillMaxSize()
+					.imePadding()
+			) {
 				if (state.error != null)
 					Row(
 						Modifier.padding(horizontal = 24.dp),
@@ -424,14 +430,14 @@ fun NotebookScreen(
 											gridLayoutState.requestScrollToItem(0)
 										}
 									}
-									val filtered = visibleNotes
 									val folderView = selectedTab == NotesTab.NOTES
 									val sidePadding = if (folderView) 20.dp else 24.dp
 									val searchHeader: @Composable () -> Unit = {
 										Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
 											SearchEntry(state.query, onQueryChange, focusRequest = searchFocusRequest)
 											Row(
-												Modifier.fillMaxWidth()
+												Modifier
+													.fillMaxWidth()
 													.horizontalScroll(rememberScrollState())
 													.selectableGroup(),
 												horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -440,11 +446,13 @@ fun NotebookScreen(
 													.forEach { label ->
 														Surface(
 															modifier =
-																Modifier.clip(RoundedCornerShape(12.dp)).selectable(
-																	filter == label,
-																	role = Role.Tab,
-																	onClick = { filter = label },
-																),
+																Modifier
+																	.clip(RoundedCornerShape(12.dp))
+																	.selectable(
+																		filter == label,
+																		role = Role.Tab,
+																		onClick = { filter = label },
+																	),
 															color =
 																if (filter == label)
 																	MaterialTheme.colorScheme
@@ -453,7 +461,8 @@ fun NotebookScreen(
 															shape = RoundedCornerShape(12.dp),
 														) {
 															Row(
-																Modifier.heightIn(min = 48.dp)
+																Modifier
+																	.heightIn(min = 48.dp)
 																	.padding(horizontal = 10.dp),
 																verticalAlignment =
 																	Alignment.CenterVertically,
@@ -489,7 +498,9 @@ fun NotebookScreen(
 										label = "noteCollectionLayout",
 									) { gridMode ->
 										LazyVerticalStaggeredGrid(
-											columns = if (gridMode) StaggeredGridCells.Adaptive(128.dp) else StaggeredGridCells.Fixed(1),
+											columns = if (gridMode) StaggeredGridCells.Adaptive(128.dp) else StaggeredGridCells.Fixed(
+												1
+											),
 											state = if (gridMode) gridLayoutState else listLayoutState,
 											contentPadding =
 												PaddingValues(
@@ -509,18 +520,28 @@ fun NotebookScreen(
 													}
 												}
 												item(key = "folder-filters", span = StaggeredGridItemSpan.FullLine) {
-													FolderFilters(state.folders, notes.size, folderCounts, state.selectedFolderId, onFolderSelected)
+													FolderFilters(
+														state.folders,
+														notes.size,
+														folderCounts,
+														state.selectedFolderId,
+														onFolderSelected
+													)
 												}
 												item(key = "folder-section", span = StaggeredGridItemSpan.FullLine) {
-													val name = folderName ?: if (state.selectedFolderId == 0) "Sin carpeta" else "Todas las notas"
-													FolderSection(name, filtered.size, filter, onFilter = { filter = it })
+													val name = folderName
+														?: if (state.selectedFolderId == 0) "Sin carpeta" else "Todas las notas"
+													FolderSection(name, visibleNotes.size, filter, onFilter = { filter = it })
 												}
 											} else {
-												item(key = "collection-tools", span = StaggeredGridItemSpan.FullLine) { searchHeader() }
+												item(
+													key = "collection-tools",
+													span = StaggeredGridItemSpan.FullLine
+												) { searchHeader() }
 											}
 
 											items(
-												filtered,
+												visibleNotes,
 												key = { requireNotNull(it.id) },
 											) { note ->
 												DesignNoteCard(
@@ -529,10 +550,14 @@ fun NotebookScreen(
 													onClick = { openOrSelect(note) },
 													onLongClick = { toggleSelection(note); onClearDeletionError() },
 													selectionMode = selecting, selected = note.id in selection,
+													containerColor = if (selectedTab == NotesTab.SEARCH)
+														MaterialTheme.colorScheme.surfaceContainerLowest
+													else
+														MaterialTheme.colorScheme.surface,
 													compact = gridMode,
 												)
 											}
-											if (filtered.isEmpty())
+											if (visibleNotes.isEmpty())
 												item(span = StaggeredGridItemSpan.FullLine) {
 													EmptyDesignState(
 														"Sin notas aquí",
@@ -582,7 +607,8 @@ private fun SearchEntry(
 		color = androidx.compose.ui.graphics.Color.Transparent,
 	) {
 		Row(
-			Modifier.fillMaxWidth()
+			Modifier
+				.fillMaxWidth()
 				.heightIn(min = 48.dp)
 				.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
 				.padding(horizontal = 12.dp),
@@ -596,7 +622,9 @@ private fun SearchEntry(
 				BasicTextField(
 					value,
 					onChange,
-					modifier = Modifier.weight(1f).focusRequester(requester),
+					modifier = Modifier
+						.weight(1f)
+						.focusRequester(requester),
 					singleLine = true,
 					textStyle =
 						MaterialTheme.typography.bodyMedium.copy(
@@ -622,7 +650,10 @@ private fun SearchEntry(
 @Composable
 private fun EmptyDesignState(title: String, body: String, action: String, onAction: () -> Unit) {
 	Column(
-		Modifier.fillMaxWidth().animateContentSize().padding(vertical = 32.dp),
+		Modifier
+			.fillMaxWidth()
+			.animateContentSize()
+			.padding(vertical = 32.dp),
 		verticalArrangement = Arrangement.spacedBy(16.dp),
 	) {
 		Text(title, style = MaterialTheme.typography.titleLarge)
@@ -712,7 +743,10 @@ private fun ReminderCollection(
 			items(group, key = { requireNotNull(it.id) }) { note ->
 				val doc = note.document
 				Row(
-					Modifier.fillMaxWidth().heightIn(min = 72.dp).animateItem(),
+					Modifier
+						.fillMaxWidth()
+						.heightIn(min = 72.dp)
+						.animateItem(),
 					verticalAlignment = Alignment.CenterVertically,
 					horizontalArrangement = Arrangement.spacedBy(8.dp),
 				) {
@@ -726,7 +760,8 @@ private fun ReminderCollection(
 							},
 					)
 					Column(
-						Modifier.weight(1f)
+						Modifier
+							.weight(1f)
 							.clip(RoundedCornerShape(12.dp))
 							.combinedClickable(
 								onClick = {
