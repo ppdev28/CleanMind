@@ -101,6 +101,7 @@ fun DesignNoteCard(
 	compact: Boolean = false,
 	selectionMode: Boolean = false,
 	selected: Boolean = false,
+	containerColor: Color = MaterialTheme.colorScheme.surface,
 ) {
 	val interactions = remember { MutableInteractionSource() }
 	val pressed by interactions.collectIsPressedAsState()
@@ -118,7 +119,7 @@ fun DesignNoteCard(
 	Surface(
 		modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale },
 		shape = RoundedCornerShape(16.dp),
-		color = if (selected) colors.surfaceContainerLow else colors.surface,
+		color = if (selected) colors.surfaceContainerLow else containerColor,
 		contentColor = colors.onSurface,
 		border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.surfaceVariant),
 	) {

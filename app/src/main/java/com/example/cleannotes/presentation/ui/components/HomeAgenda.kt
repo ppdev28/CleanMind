@@ -121,6 +121,7 @@ fun HomeAgenda(
 							{ onOpen(note) },
 							{ onSelect(note) },
 							compact = gridMode,
+							containerColor = MaterialTheme.colorScheme.surfaceContainer,
 							selectionMode = selectedIds.isNotEmpty(), selected = note.id in selectedIds,
 						)
 					}
