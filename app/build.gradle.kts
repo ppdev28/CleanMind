@@ -48,6 +48,7 @@ android {
 
 dependencies {
 	implementation(libs.jsoup)
+	implementation(libs.zxing.android)
 	implementation(libs.okhttp)
 	testImplementation(libs.okhttp.mockwebserver)
 	implementation(libs.commonmark)

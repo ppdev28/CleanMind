@@ -179,7 +179,7 @@ object SyncEngine {
     fun fingerprint(n: NoteEntity, folder: String) =
         hash(JSONArray().put(n.title).put(n.content).put(n.isReminder).put(folder).toString())
 
-    fun privateUrl(value: String): String {
+    internal fun serverUri(value: String): URI {
         val uri = URI(value.trim().trimEnd('/'))
         require(
             uri.scheme in listOf("http", "https") &&
@@ -191,6 +191,11 @@ object SyncEngine {
         ) {
             "Introduce la dirección del servidor, sin ruta ni credenciales."
         }
+        return uri
+    }
+
+    fun privateUrl(value: String): String {
+        val uri = serverUri(value)
         val addresses = InetAddress.getAllByName(uri.host)
         require(
             addresses.isNotEmpty() &&
