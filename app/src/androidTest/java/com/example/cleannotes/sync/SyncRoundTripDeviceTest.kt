@@ -23,7 +23,6 @@ class SyncRoundTripDeviceTest {
             val fixtureFile = File(context.noBackupFilesDir, "sync-test.json")
             assumeTrue("Requiere el servidor temporal de la prueba de red", fixtureFile.isFile)
             val fixture = JSONObject(fixtureFile.readText())
-            val fixture = JSONObject(File(context.noBackupFilesDir, "sync-test.json").readText())
             val title = fixture.getString("title")
             require(title.startsWith("CleanMind sync verification "))
             val db =
