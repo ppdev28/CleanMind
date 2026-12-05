@@ -532,7 +532,7 @@ class DesignUiTest {
 				}
 			}
 		}
-		val labels = listOf(homeLabel, "Notas", "Recordar", "Buscar", "Nueva nota")
+		val labels = listOf(homeLabel, "Notas", "Recordar", "Buscar", "Estudio", "Nueva nota")
 		val bounds = labels.map {
 			compose.onNodeWithContentDescription(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 		}
@@ -545,8 +545,8 @@ class DesignUiTest {
 			assertEquals(left.center.y, right.center.y, 1f)
 			assertTrue(left.right <= right.left)
 		}
-		// The five icons retain accessible names.
-		listOf(homeLabel, "Notas", "Recordar", "Buscar").forEach {
+		// Navigation icons retain accessible names without visible labels.
+		labels.dropLast(1).forEach {
 			compose.onNode(
 				hasText(it) and SemanticsMatcher.keyNotDefined(SemanticsProperties.Heading),
 				useUnmergedTree = true,

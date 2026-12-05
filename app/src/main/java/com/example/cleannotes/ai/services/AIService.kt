@@ -39,6 +39,7 @@ constructor(
 		var usage = AIUsage()
 		var notice: String? = null
 		var draft: EditorDraft? = null
+		var studyDraft: com.example.cleannotes.study.StudyOutline? = null
 
 		fun outcome() =
 			AIOutcome(
@@ -48,6 +49,7 @@ constructor(
 				usage,
 				notice,
 				draft,
+				studyDraft,
 			)
 	}
 
@@ -172,7 +174,9 @@ constructor(
 		session: Session,
 	) {
 		val settings = target.settings
-		val workspace = workspace(settings)
+		val study = command.mode == AIMode.STUDY_OUTLINE
+		val workspace = if (study) Workspace(emptyList(), emptyList(), settings, clock.now())
+			else workspace(settings)
 		val plan = smart.plan(command, workspace)
 		if (plan is SmartPlan.Local) {
 			session.text.append(plan.text)
@@ -204,7 +208,9 @@ constructor(
 				showText = plan.schema == null,
 			)
 		// The workspace is loaded again so that proposals describe the current data.
-		val current = workspace(settings)
+		if (study && settingsRepository.settings.first() != settings)
+			throw AIException(AIErrorKind.PERMISSION_REQUIRED)
+		val current = if (study) workspace else workspace(settings)
 		val result = plan.read(response.message.text, current)
 		if (plan.schema != null) session.text.append(result.text)
 		result.proposals.forEach { (action, selected) ->
@@ -216,6 +222,7 @@ constructor(
 		}
 		session.notice = result.notice
 		session.draft = result.draft
+		session.studyDraft = result.studyDraft
 		if (!plan.isolated) remember(settings, prompt.ifEmpty { plan.defaultPrompt }, session)
 	}
 

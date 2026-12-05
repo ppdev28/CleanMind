@@ -20,7 +20,7 @@ import com.example.cleannotes.presentation.notebook.NotesTab
 import com.example.cleannotes.presentation.ui.design.MindIcons
 
 /**
- * Four icon destinations in a floating pill that can narrow alongside the creation button.
+ * Icon destinations in a floating pill that can narrow alongside the creation button.
  */
 @Composable
 fun NotebookBottomBar(
@@ -48,6 +48,7 @@ fun NotebookBottomBar(
 							NotesTab.NOTES -> R.string.notes
 							NotesTab.REMINDERS -> R.string.nav_reminders
 							NotesTab.SEARCH -> R.string.search
+							NotesTab.STUDY -> R.string.study
 						}
 					)
 				val icon =
@@ -56,6 +57,7 @@ fun NotebookBottomBar(
 						NotesTab.NOTES -> MindIcons.StickyNote2
 						NotesTab.REMINDERS -> MindIcons.Notifications
 						NotesTab.SEARCH -> MindIcons.Search
+						NotesTab.STUDY -> MindIcons.School
 					}
 				val selected = selectedTab == tab
 				Box(

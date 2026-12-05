@@ -6,6 +6,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 
 class FakeNoteRepository : NoteRepository {
+	override suspend fun saveStudyNote(note: Note, topicId: String, requestId: String): Int =
+		error("Use the Room-backed Study fixture for transactional note creation")
 	val notes = linkedMapOf<Int, Note>()
 	val folders = MutableStateFlow<List<com.example.cleannotes.model.NoteFolder>>(emptyList())
 	private val updates = MutableStateFlow<List<Note>>(emptyList())

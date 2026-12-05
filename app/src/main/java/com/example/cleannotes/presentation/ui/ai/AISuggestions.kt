@@ -73,6 +73,7 @@ fun placeholderFor(screen: AIScreen, mode: AIMode = AIMode.ASK): String =
 		AIMode.PLAN_DAY -> "Algo a tener en cuenta (opcional)"
 		AIMode.PRIORITIZE -> "Algo a tener en cuenta (opcional)"
 		AIMode.SUMMARIZE -> "Pega el texto que quieres resumir…"
+		AIMode.STUDY_OUTLINE -> "¿Qué quieres estudiar?"
 		// Editor actions have no free text field.
 		AIMode.ASK,
 		AIMode.EDIT ->
