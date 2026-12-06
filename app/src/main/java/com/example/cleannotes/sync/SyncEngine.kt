@@ -481,6 +481,7 @@ object SyncEngine {
                                 token,
                                 JSONObject()
                                     .put("protocol", 1)
+                                    .put("studyProtocol", 1)
                                     .put("changes", changes)
                                     .put("identities", identities)
                                     .toString()
@@ -643,8 +644,17 @@ object SyncEngine {
                     )
                 }
                 ReminderScheduler.cancel(context, deleted)
+                val studyScope = result.optString("studyScope")
+                val studyConflicts = if (studyScope.isNotBlank() && !editing) {
+                    StudySync(database, studyScope, bindings).exchange(
+                        request = { request(urls, "/api/sync/study", "POST", token, it) },
+                        canApply = { !editing && epoch == editingEpoch },
+                    )
+                } else 0
                 status.value =
-                    if (conflicts > 0)
+                    if (studyConflicts > 0)
+                        "Sincronizado. Revisa los conflictos de Estudio."
+                    else if (conflicts > 0)
                         "Sincronizado. Se conservaron $conflicts copias de conflicto."
                     else
                         "Sincronizado · " +

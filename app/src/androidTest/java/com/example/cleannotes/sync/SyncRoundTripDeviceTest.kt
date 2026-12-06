@@ -1,6 +1,9 @@
 package com.example.cleannotes.sync
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.cleannotes.study.StudyOutline
+import com.example.cleannotes.study.StudyRepository
+import com.example.cleannotes.study.StudyStatus
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
@@ -23,7 +26,6 @@ class SyncRoundTripDeviceTest {
             val fixtureFile = File(context.noBackupFilesDir, "sync-test.json")
             assumeTrue("Requiere el servidor temporal de la prueba de red", fixtureFile.isFile)
             val fixture = JSONObject(fixtureFile.readText())
-            val fixture = JSONObject(File(context.noBackupFilesDir, "sync-test.json").readText())
             val title = fixture.getString("title")
             require(title.startsWith("CleanMind sync verification "))
             val db =
@@ -42,6 +44,17 @@ class SyncRoundTripDeviceTest {
                 note,
             )
             assertEquals("web-to-phone", note!!.content)
+            val studyId = fixture.optString("studyId")
+            if (studyId.isNotBlank()) {
+                val study = StudyRepository(db)
+                val book = study.observeNotebooks().first().single { it.id == studyId }
+                val topic = book.topics.single()
+                assertEquals(note.id, topic.notes.single().noteId)
+                study.setStatus(topic.id, StudyStatus.REVIEWED)
+                val local = study.saveOutline(null, StudyOutline("Cuaderno desde Android", topics = listOf("Tema local")))
+                val localTopic = study.observeNotebooks().first().single { it.id == local }.topics.single()
+                study.linkNote(localTopic.id, note.id!!)
+            }
             db.noteDao.insertNote(
                 note.copy(
                     content =
