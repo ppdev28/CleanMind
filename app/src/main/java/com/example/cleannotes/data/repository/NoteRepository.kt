@@ -12,6 +12,9 @@ interface NoteRepository {
 	/** Inserts or updates, returning the stable database ID. A title is required. */
 	suspend fun saveNote(note: Note): Int
 
+	/** First editor save and its Study link commit together, with a stable retry identifier. */
+	suspend fun saveStudyNote(note: Note, topicId: String, requestId: String): Int
+
 	/** Deletes the selection atomically and cancels its scheduled notifications. */
 	suspend fun deleteNotes(ids: Set<Int>)
 

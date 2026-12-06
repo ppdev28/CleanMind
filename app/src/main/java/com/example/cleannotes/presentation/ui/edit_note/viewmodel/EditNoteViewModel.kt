@@ -45,10 +45,11 @@ constructor(
 	private val savedStateHandle: SavedStateHandle,
 	@Assisted private val noteId: Int?,
 	@Assisted private val reminder: Boolean,
+	@Assisted private val studyTopicId: String? = null,
 ) : ViewModel() {
 	@AssistedFactory
 	interface Factory {
-		fun create(noteId: Int?, reminder: Boolean): EditNoteViewModel
+		fun create(noteId: Int?, reminder: Boolean, studyTopicId: String?): EditNoteViewModel
 	}
 
 	private val _uiState =
@@ -81,6 +82,12 @@ constructor(
 	val history = EditorHistoryStore()
 	/** The note was deleted or its draft discarded: nothing may write it again. */
 	private var abandoned = false
+
+	private val studyRequestId = studyTopicId?.let {
+		savedStateHandle.get<String>("studyRequestId") ?: java.util.UUID.randomUUID().toString().also { id ->
+			savedStateHandle["studyRequestId"] = id
+		}
+	}
 
 	/** Collected only while the editor is on screen. */
 	val context =
@@ -369,17 +376,17 @@ constructor(
 				val id = currentNoteId
 				if (id != null && repository.getNote(id) == null) return@withContext leaveDeleted()
 				val name = state.title.ifBlank { document.fallbackTitle() }
-				currentNoteId =
-					repository.saveNote(
-						Note(
-							currentNoteId,
-							name,
-							state.content,
-							System.currentTimeMillis(),
-							state.isReminder,
-							folderId = initialFolder.value.takeIf { it > 0 },
-						)
-					)
+				val note = Note(
+					id,
+					name,
+					state.content,
+					System.currentTimeMillis(),
+					state.isReminder,
+					folderId = initialFolder.value.takeIf { it > 0 },
+				)
+				currentNoteId = if (id == null && studyTopicId != null)
+					repository.saveStudyNote(note, studyTopicId, requireNotNull(studyRequestId))
+				else repository.saveNote(note)
 				savedStateHandle["savedNoteId"] = currentNoteId
 				savedTitle = state.title
 				storedTitle = name

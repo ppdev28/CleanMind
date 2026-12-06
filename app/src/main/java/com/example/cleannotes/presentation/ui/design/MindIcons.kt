@@ -8,6 +8,14 @@ import androidx.compose.ui.unit.dp
 
 /** Material Symbols Outlined: weight 500, grade 0, optical size 24, fill 0. */
 object MindIcons {
+	val School: ImageVector by lazy {
+		symbol(
+			"School",
+			"M12 3 1 9l4 2.18v5.5L12 21l7-4.32v-5.5l2-1.09V17h2V9L12 3Zm0 2.28L18.82 9 12 12.72 5.18 9 12 5.28Zm5 10.28-5 3.09-5-3.09v-3.29L12 15l5-2.73v3.29Z",
+			false,
+		)
+	}
+
 	val Add: ImageVector by lazy {
 		symbol(
 			"Add",
