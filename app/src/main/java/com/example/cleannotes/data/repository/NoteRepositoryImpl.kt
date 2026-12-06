@@ -32,7 +32,14 @@ constructor(
 
 	override suspend fun getNote(id: Int): Note? = dao.getNoteById(id)?.toNote()
 
-	override suspend fun saveNote(note: Note): Int {
+	override suspend fun saveNote(note: Note): Int = save(note)
+
+	override suspend fun saveStudyNote(note: Note, topicId: String, requestId: String): Int {
+		require(requestId.isNotBlank())
+		return save(note, topicId, requestId)
+	}
+
+	private suspend fun save(note: Note, topicId: String? = null, requestId: String? = null): Int {
 		require(note.title.isNotBlank()) { "A note must have a title" }
 		val previous = note.id?.let { dao.getNoteById(it)?.toNote() }
 		// A document this version cannot read is only ever stored back exactly as it was.
@@ -54,7 +61,9 @@ constructor(
 			kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
 				NoteBackups.keep(context, previous)
 			}
-		val id = dao.savePreservingFolder(note.copy(content = content).toNoteEntity()).toInt()
+		val entity = note.copy(content = content).toNoteEntity()
+		val id = if (topicId == null) dao.savePreservingFolder(entity).toInt()
+			else dao.saveStudyNote(entity, topicId, requireNotNull(requestId)).toInt()
 		kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
 			com.example.cleannotes.data.reminders.ReminderScheduler.update(
 				context,

@@ -8,6 +8,7 @@ enum class NotesTab {
 	NOTES,
 	REMINDERS,
 	SEARCH,
+	STUDY,
 }
 
 enum class NotesError {

@@ -14,6 +14,7 @@ data class SmartResult(
 	val noteIds: List<Int> = emptyList(),
 	val notice: String? = null,
 	val draft: EditorDraft? = null,
+	val studyDraft: com.example.cleannotes.study.StudyOutline? = null,
 )
 
 sealed interface SmartPlan {
@@ -46,6 +47,7 @@ class SmartFeatures @Inject constructor() {
 			AIMode.PRIORITIZE -> prioritize(workspace)
 			AIMode.SUMMARIZE -> summarize(command, workspace)
 			AIMode.EDIT -> edit(command, workspace)
+			AIMode.STUDY_OUTLINE -> StudyOutlinePlan.build(command, workspace.settings)
 		}
 
 	private fun edit(command: AICommand, workspace: Workspace): SmartPlan {

@@ -21,5 +21,6 @@ sealed interface Destination : NavKey {
 		val isReminder: Boolean = false,
 		val quickCapture: Boolean = false,
 		val folderId: Int? = null,
+		val studyTopicId: String? = null,
 	) : Destination
 }
