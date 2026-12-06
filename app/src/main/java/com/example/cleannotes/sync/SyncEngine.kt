@@ -179,23 +179,21 @@ object SyncEngine {
     fun fingerprint(n: NoteEntity, folder: String) =
         hash(JSONArray().put(n.title).put(n.content).put(n.isReminder).put(folder).toString())
 
-    internal fun serverUri(value: String): URI {
-        val uri = URI(value.trim().trimEnd('/'))
+    fun privateUrl(value: String): String {
+        val uri = URI(value.trim())
         require(
-            uri.scheme in listOf("http", "https") &&
+            (uri.scheme.equals("http", ignoreCase = true) ||
+                uri.scheme.equals("https", ignoreCase = true)) &&
                 uri.host != null &&
-                uri.userInfo == null &&
-                uri.query == null &&
-                uri.fragment == null &&
-                uri.path.orEmpty().isEmpty()
+                uri.rawUserInfo == null &&
+                uri.rawQuery == null &&
+                uri.rawFragment == null &&
+                uri.rawPath in listOf("", "/") &&
+                !uri.rawAuthority.endsWith(':') &&
+                (uri.port == -1 || uri.port in 1..65535)
         ) {
             "Introduce la dirección del servidor, sin ruta ni credenciales."
         }
-        return uri
-    }
-
-    fun privateUrl(value: String): String {
-        val uri = serverUri(value)
         val addresses = InetAddress.getAllByName(uri.host)
         require(
             addresses.isNotEmpty() &&
@@ -211,7 +209,7 @@ object SyncEngine {
         ) {
             "Usa una dirección privada de LAN o Tailscale."
         }
-        return uri.toString()
+        return uri.toString().removeSuffix("/")
     }
 
     private fun request(

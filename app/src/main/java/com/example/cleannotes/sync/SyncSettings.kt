@@ -9,6 +9,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 
@@ -19,10 +22,11 @@ fun SyncSettings() {
     var code by rememberSaveable { mutableStateOf("") }
     var scanMessage by rememberSaveable { mutableStateOf("") }
     var scanFailed by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
         val raw = result.contents
-        if (raw != null) {
-            runCatching { decodePairingQr(raw) }
+        if (raw != null) scope.launch {
+            withContext(Dispatchers.IO) { runCatching { decodePairingQr(raw) } }
                 .onSuccess { pairing ->
                     urls = pairing.urls.joinToString("\n")
                     code = pairing.code
@@ -67,7 +71,7 @@ fun SyncSettings() {
             value = urls,
             onValueChange = { urls = it },
             label = { Text("Dirección del servidor") },
-            placeholder = { Text("http://100.x.x.x:5174") },
+            placeholder = { Text("http://100.x.x.x:8086") },
             supportingText = {
                 Text("Puedes añadir la dirección LAN en una segunda línea como alternativa.")
             },
@@ -86,7 +90,7 @@ fun SyncSettings() {
                     scanMessage = ""
                     SyncEngine.pair(context, urls, code)
                 },
-                enabled = code.length == 8 && urls.isNotBlank(),
+                enabled = code.matches(Regex("[0-9]{8}")) && urls.isNotBlank(),
             ) {
                 Text("Vincular")
             }
