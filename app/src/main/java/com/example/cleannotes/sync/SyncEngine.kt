@@ -180,14 +180,17 @@ object SyncEngine {
         hash(JSONArray().put(n.title).put(n.content).put(n.isReminder).put(folder).toString())
 
     fun privateUrl(value: String): String {
-        val uri = URI(value.trim().trimEnd('/'))
+        val uri = URI(value.trim())
         require(
-            uri.scheme in listOf("http", "https") &&
+            (uri.scheme.equals("http", ignoreCase = true) ||
+                uri.scheme.equals("https", ignoreCase = true)) &&
                 uri.host != null &&
-                uri.userInfo == null &&
-                uri.query == null &&
-                uri.fragment == null &&
-                uri.path.orEmpty().isEmpty()
+                uri.rawUserInfo == null &&
+                uri.rawQuery == null &&
+                uri.rawFragment == null &&
+                uri.rawPath in listOf("", "/") &&
+                !uri.rawAuthority.endsWith(':') &&
+                (uri.port == -1 || uri.port in 1..65535)
         ) {
             "Introduce la dirección del servidor, sin ruta ni credenciales."
         }
@@ -206,7 +209,7 @@ object SyncEngine {
         ) {
             "Usa una dirección privada de LAN o Tailscale."
         }
-        return uri.toString()
+        return uri.toString().removeSuffix("/")
     }
 
     private fun request(
@@ -478,6 +481,7 @@ object SyncEngine {
                                 token,
                                 JSONObject()
                                     .put("protocol", 1)
+                                    .put("studyProtocol", 1)
                                     .put("changes", changes)
                                     .put("identities", identities)
                                     .toString()
@@ -640,8 +644,17 @@ object SyncEngine {
                     )
                 }
                 ReminderScheduler.cancel(context, deleted)
+                val studyScope = result.optString("studyScope")
+                val studyConflicts = if (studyScope.isNotBlank() && !editing) {
+                    StudySync(database, studyScope, bindings).exchange(
+                        request = { request(urls, "/api/sync/study", "POST", token, it) },
+                        canApply = { !editing && epoch == editingEpoch },
+                    )
+                } else 0
                 status.value =
-                    if (conflicts > 0)
+                    if (studyConflicts > 0)
+                        "Sincronizado. Revisa los conflictos de Estudio."
+                    else if (conflicts > 0)
                         "Sincronizado. Se conservaron $conflicts copias de conflicto."
                     else
                         "Sincronizado · " +

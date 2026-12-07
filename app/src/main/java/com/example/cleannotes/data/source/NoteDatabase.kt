@@ -8,15 +8,24 @@ import com.example.cleannotes.study.StudyDao
 import com.example.cleannotes.study.StudyNotebookEntity
 import com.example.cleannotes.study.StudyTopicEntity
 import com.example.cleannotes.study.StudyNoteLinkEntity
+import com.example.cleannotes.study.StudySyncRevision
 
 @Database(entities = [NoteEntity::class, FolderEntity::class, StudyNotebookEntity::class,
-	StudyTopicEntity::class, StudyNoteLinkEntity::class], version = 5, exportSchema = true)
+	StudyTopicEntity::class, StudyNoteLinkEntity::class, StudySyncRevision::class], version = 6, exportSchema = true)
 abstract class NoteDatabase : RoomDatabase() {
 	abstract val noteDao: NoteDao
 	abstract val studyDao: StudyDao
 
 	companion object {
 		const val DATABASE_NAME = "notes_db"
+		val MIGRATION_5_6 = object : Migration(5, 6) {
+			override fun migrate(db: SupportSQLiteDatabase) {
+				db.execSQL("ALTER TABLE study_topic ADD COLUMN syncId TEXT")
+				db.execSQL("ALTER TABLE study_note_link ADD COLUMN serverId INTEGER")
+				db.execSQL("ALTER TABLE study_note_link ADD COLUMN serverScope TEXT")
+				db.execSQL("CREATE TABLE study_sync_revision (scope TEXT NOT NULL, notebookId TEXT NOT NULL, revision INTEGER NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY(scope, notebookId))")
+			}
+		}
 		val MIGRATION_4_5 = object : Migration(4, 5) {
 			override fun migrate(db: SupportSQLiteDatabase) {
 				db.execSQL("CREATE TABLE IF NOT EXISTS study_notebook (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, objective TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
