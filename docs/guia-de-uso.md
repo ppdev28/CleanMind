@@ -27,7 +27,7 @@ Con el bloqueo activo se oculta la vista previa en Recientes. En Android 12L y a
 1. Pulsa el botón flotante **Nueva nota**, abajo a la derecha.
 2. Elige **Nueva nota** en la hoja de creación. El cursor ya está en el cuerpo: empieza a escribir.
 3. El título es opcional; si lo dejas vacío, la app utiliza la primera línea legible al guardar.
-4. Pulsa **+** o escribe `/` para añadir títulos, listas, tareas u otros bloques. **Propiedades** reúne subtítulo, icono, carpeta, etiquetas y aviso.
+4. Escribe `/` o abre **Más opciones → Añadir bloque** para insertar títulos, listas o tareas. El mismo menú da acceso a los detalles de la nota, la carpeta y el recordatorio.
 5. Comprueba el estado de guardado en la barra superior o pulsa la flecha de volver, que guarda y cierra.
 
 También puedes crear la primera nota desde el botón del estado vacío.
@@ -155,10 +155,10 @@ El historial de pruebas físicas está en [Pruebas](pruebas.md). Consulta la rev
 
 Cada párrafo, título, elemento de lista, imagen o separador es un bloque. Escribir se comporta como en un documento: Intro crea el siguiente, Retroceso al principio quita el formato o une líneas, e Intro sobre un elemento vacío termina la lista.
 
-- **Insertar:** **+** o `/`. **Referenciar otra nota:** `@` o el botón **@**.
-- **Dar formato:** selecciona texto y usa la barra, o abre **Formato y tipo de bloque** para convertir el bloque, alinear y ajustar el espaciado de la nota.
+- Escribe `/` para insertar un bloque o `@` para referenciar otra nota. Ambas acciones están en **Más opciones**.
+- Selecciona texto y abre **Más opciones → Formato y espaciado** para aplicar un estilo. Desde ahí también puedes convertir el bloque, alinearlo o ajustar el espaciado de la nota.
 - **Ordenar:** toca el asa junto al bloque para ver sus acciones, o mantenla pulsada para arrastrarlo. **Más opciones → Seleccionar bloques** permite actuar sobre varios.
-- **Recuperar:** **Deshacer** y **Rehacer**; tras eliminar un bloque aparece **Deshacer** en el aviso.
+- Usa **Deshacer** y **Rehacer** desde **Más opciones**. Al eliminar un bloque también puedes deshacerlo desde el aviso.
 - **Atajos:** `# `, `- `, `1. `, `[] `, `> ` y `---`. Retroceso justo después recupera los caracteres.
 
 La lista completa de bloques, gestos y teclas está en [Editor por bloques](editor.md).

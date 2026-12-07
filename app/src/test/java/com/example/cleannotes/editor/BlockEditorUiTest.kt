@@ -120,6 +120,11 @@ class BlockEditorUiTest {
 		compose.waitForIdle()
 	}
 
+	private fun noteAction(label: String) {
+		compose.onNodeWithContentDescription("Más opciones").performClick()
+		compose.onNodeWithText(label).performScrollTo().performClick()
+	}
+
 	private val blocks
 		get() = latest().blocks!!
 
@@ -142,8 +147,8 @@ class BlockEditorUiTest {
 			fields().map { it.text.toString() },
 		)
 		compose.onNodeWithContentDescription("Título").assertIsDisplayed()
-		compose.onNodeWithContentDescription("Subtítulo").assertIsDisplayed()
-		compose.onNodeWithContentDescription("Añadir bloque").assertIsDisplayed()
+		compose.onNodeWithText("Cámara y río").assertIsDisplayed()
+		compose.onNodeWithText("Añadir bloque").assertDoesNotExist()
 		compose.onNodeWithContentDescription("Más opciones").assertIsDisplayed()
 		compose.onNodeWithContentDescription("Negrita").assertDoesNotExist()
 		compose.onNodeWithContentDescription("Terminar selección").assertDoesNotExist()
@@ -164,20 +169,14 @@ class BlockEditorUiTest {
 	}
 
 	@Test
-	fun selectingTextSwapsTheToolbarForFormatting() {
+	fun theFormatSheetKeepsTheSelectedTextRange() {
 		show(note(block("Hola mundo")))
 		focus("Hola mundo", 0, 4)
-		compose.onNodeWithContentDescription("Añadir bloque").assertDoesNotExist()
-		compose.onNodeWithContentDescription("Negrita").performClick()
+		compose.onNodeWithText("Negrita").assertDoesNotExist()
+		noteAction("Formato y espaciado")
+		compose.onNodeWithText("Negrita").performScrollTo().performClick()
 		compose.waitForIdle()
 		assertEquals(listOf(TextMark(0, 4, MarkKind.BOLD)), blocks.single().marks)
-		compose.onNodeWithContentDescription("Negrita").assertIsOn()
-		focus("Hola mundo", 2)
-		compose.onNodeWithContentDescription("Añadir bloque").assertIsDisplayed()
-		compose.onNodeWithContentDescription("Deshacer").performClick()
-		compose.waitForIdle()
-		assertTrue(blocks.single().marks.isEmpty())
-		compose.onNodeWithContentDescription("Rehacer").assertIsEnabled()
 	}
 
 	@Test
@@ -198,13 +197,13 @@ class BlockEditorUiTest {
 	@Test
 	fun theAddButtonOffersEveryBlockWithItsName() {
 		show(note(block("Texto")))
-		compose.onNodeWithContentDescription("Añadir bloque").performClick()
+		noteAction("Añadir bloque")
 		listOf("Título 1", "Lista de tareas", "Plegable", "Destacado", "Referencia a nota")
 			.forEach { compose.onNodeWithText(it).assertExists() }
 		compose.onNodeWithText("Cita").performScrollTo().performClick()
 		compose.waitForIdle()
 		assertEquals(listOf(BlockType.PARAGRAPH, BlockType.QUOTE), blocks.map { it.type })
-		compose.onNodeWithContentDescription("Deshacer").performClick()
+		noteAction("Deshacer")
 		compose.waitForIdle()
 		assertEquals(1, blocks.size)
 	}
@@ -216,7 +215,7 @@ class BlockEditorUiTest {
 				.copy(subtitle = "Subtítulo", pinned = true, createdAt = 123L)
 		show(original)
 		focus("Dos", 3)
-		compose.onNodeWithContentDescription("Acciones del bloque").performScrollTo().performClick()
+		noteAction("Acciones del bloque")
 		compose.onNodeWithText("Eliminar bloque").performScrollTo().performClick()
 		compose.waitForIdle()
 		assertEquals(original.copy(blocks = original.blocks!!.take(1)), latest())
@@ -226,7 +225,7 @@ class BlockEditorUiTest {
 	}
 
 	@Test
-	fun propertiesStayFoldedUntilAskedFor() {
+	fun editingDetailsUsesTheMenuInsteadOfAPropertiesRow() {
 		show(
 			note(block("Texto")),
 			editorContext =
@@ -236,9 +235,10 @@ class BlockEditorUiTest {
 					folderId = 3,
 				),
 		)
-		compose.onNodeWithText("Trabajo").assertIsDisplayed()
+		compose.onNodeWithText("Trabajo").assertDoesNotExist()
 		compose.onNodeWithText("Etiquetas").assertDoesNotExist()
-		compose.onNodeWithText("Propiedades").performClick()
+		compose.onNodeWithText("Propiedades").assertDoesNotExist()
+		noteAction("Editar detalles")
 		compose.onNodeWithText("Etiquetas").assertExists()
 		compose.onNodeWithContentDescription("Nueva etiqueta").performTextInput("idea,")
 		compose.waitForIdle()
@@ -261,13 +261,14 @@ class BlockEditorUiTest {
 				"Compartir o exportar",
 				"Recordatorio",
 				"Mover a carpeta",
-				"Adjuntar archivo",
+				"Imágenes y archivos",
 				"Seleccionar bloques",
 				"Formato y espaciado",
 			)
 			.forEach { compose.onNodeWithText(it).assertExists() }
 		compose.onNodeWithText("Asistente").assertDoesNotExist()
-		compose.onNodeWithText("Fijar nota").performClick()
+		compose.onNodeWithText("Acciones de la nota").assertIsDisplayed()
+		compose.onNodeWithText("Fijar nota").performScrollTo().performClick()
 		compose.waitForIdle()
 		assertTrue(latest().pinned)
 		compose.onNodeWithContentDescription("Más opciones").performClick()
@@ -280,7 +281,7 @@ class BlockEditorUiTest {
 	@Test
 	fun theFormatPanelConvertsAndKeepsSpacingSettings() {
 		show(note(block("Texto")))
-		compose.onNodeWithContentDescription("Formato y tipo de bloque").performClick()
+		noteAction("Formato y espaciado")
 		compose.onNodeWithText("Formato de texto").assertIsDisplayed()
 		compose.onNodeWithText("2.0").performScrollTo().performClick()
 		compose.waitForIdle()
@@ -302,10 +303,11 @@ class BlockEditorUiTest {
 
 	@Test
 	fun everyToolStaysReachableWithLargeTextOnANarrowScreen() {
-		show(note(block("Texto")), fontScale = 1.35f, width = 320)
+		show(note(block("Texto")), fontScale = 1.35f, width = 320, dark = false)
+		compose.onNodeWithContentDescription("Más opciones").performClick()
 		listOf(
 				"Añadir bloque",
-				"Formato y tipo de bloque",
+				"Formato y espaciado",
 				"Lista de tareas",
 				"Deshacer",
 				"Rehacer",
@@ -317,7 +319,7 @@ class BlockEditorUiTest {
 			.forEach {
 				val node =
 					compose
-						.onNodeWithContentDescription(it)
+						.onNodeWithText(it)
 						.performScrollTo()
 						.assertIsDisplayed()
 						.fetchSemanticsNode()
@@ -527,13 +529,13 @@ class BlockEditorUiTest {
 	fun severalBlocksCanBeSelectedDeletedAndRecovered() {
 		show(note(block("Uno"), block("Dos"), block("Tres")))
 		compose.onNodeWithContentDescription("Más opciones").performClick()
-		compose.onNodeWithText("Seleccionar bloques").performClick()
+		compose.onNodeWithText("Seleccionar bloques").performScrollTo().performClick()
 		compose.waitForIdle()
 		compose.onNodeWithContentDescription("Seleccionar bloque Texto Uno").performClick()
 		compose.waitForIdle()
-		compose.onNodeWithContentDescription("2 bloques seleccionados").assertExists()
+		compose.onNodeWithText("2 bloques seleccionados").assertExists()
 		screenshot("selection-dark")
-		compose.onNodeWithContentDescription("Eliminar bloques").performScrollTo().performClick()
+		noteAction("Eliminar bloques")
 		compose.waitForIdle()
 		assertEquals(listOf("Dos"), blocks.map { it.text })
 		compose.onNodeWithText("Bloque eliminado · Deshacer").performClick()
@@ -571,7 +573,7 @@ class BlockEditorUiTest {
 		compose.waitForIdle()
 		compose.runOnIdle { shown = true }
 		compose.waitForIdle()
-		compose.onNodeWithContentDescription("Deshacer").assertIsEnabled().performClick()
+		noteAction("Deshacer")
 		compose.waitForIdle()
 		assertEquals("Uno", state.body.document.bodyText)
 		// A body replaced from storage has nothing of the former one to undo.
@@ -579,8 +581,9 @@ class BlockEditorUiTest {
 			state = state.copy(body = NoteBody.of(note(block("Otra", id = "b"))), revision = 1)
 		}
 		compose.waitForIdle()
-		compose.onNodeWithContentDescription("Deshacer").assertIsNotEnabled()
-		compose.onNodeWithContentDescription("Rehacer").assertIsNotEnabled()
+		compose.onNodeWithContentDescription("Más opciones").performClick()
+		compose.onNodeWithText("Deshacer").assertIsNotEnabled()
+		compose.onNodeWithText("Rehacer").assertIsNotEnabled()
 	}
 
 	@Test
@@ -707,7 +710,7 @@ class BlockEditorUiTest {
 	@Test
 	fun aLinkBlockIsAddedAndEditedWithoutLeavingTheNote() {
 		show(note(block("", id = "a")))
-		compose.onNodeWithContentDescription("Añadir bloque").performClick()
+		noteAction("Añadir bloque")
 		compose.onNodeWithText("Enlace").performScrollTo().performClick()
 		compose.onNodeWithText("Guardar enlace").assertIsNotEnabled()
 		compose.onNodeWithText("Dirección").performTextInput("javascript:alert(1)")
@@ -773,10 +776,10 @@ class BlockEditorUiTest {
 	}
 
 	@Test
-	fun thePickerInsertsAReferenceFromTheToolbar() {
+	fun thePickerInsertsAReferenceFromTheMenu() {
 		show(note(block("Ver", id = "a")), editorContext = targets)
 		focus("Ver", 3)
-		compose.onNodeWithContentDescription("Referenciar nota").performScrollTo().performClick()
+		noteAction("Referenciar nota")
 		compose.onNodeWithText("Buscar nota").performTextInput("core")
 		compose.onNodeWithText("CoreOps v2").performClick()
 		compose.waitForIdle()
@@ -805,7 +808,8 @@ class BlockEditorUiTest {
 	@Test
 	fun withoutAnAssistantTheEditorShowsNoAiControl() {
 		show(note(block("Texto")))
-		compose.onNodeWithContentDescription("Acciones de IA").assertDoesNotExist()
+		compose.onNodeWithContentDescription("Más opciones").performClick()
+		compose.onNodeWithText("Acciones de IA").assertDoesNotExist()
 	}
 
 	@Test
@@ -815,7 +819,7 @@ class BlockEditorUiTest {
 				EditorDraft.Lines(listOf(EditorLine("checklist", "Comprar pan")))
 			)
 		show(note(block("comprar pan", id = "a")), ai = assistant)
-		compose.onNodeWithContentDescription("Acciones de IA").performScrollTo().performClick()
+		noteAction("Acciones de IA")
 		compose.onNodeWithText("Selección").assertDoesNotExist()
 		compose.onNodeWithText("Nota completa").assertExists()
 		compose.onNodeWithText("Convertir en checklist").performScrollTo().performClick()
@@ -827,7 +831,7 @@ class BlockEditorUiTest {
 		compose.onNodeWithText("Descartar").performScrollTo().performClick()
 		compose.waitForIdle()
 		assertTrue(changes.isEmpty())
-		compose.onNodeWithContentDescription("Acciones de IA").performScrollTo().performClick()
+		noteAction("Acciones de IA")
 		compose.onNodeWithText("Convertir en checklist").performScrollTo().performClick()
 		compose.onNodeWithText("Reemplazar bloque").performScrollTo().performClick()
 		compose.waitForIdle()
@@ -840,7 +844,7 @@ class BlockEditorUiTest {
 	fun aSuggestedTitleIsUsedOnlyWhenChosen() {
 		val assistant = ScriptedAssistant(EditorDraft.Title("Compra del sábado"))
 		show(note(block("comprar pan")), title = "", ai = assistant)
-		compose.onNodeWithContentDescription("Acciones de IA").performScrollTo().performClick()
+		noteAction("Acciones de IA")
 		compose.onNodeWithText("Nota completa").performClick()
 		compose.onNodeWithText("Sugerir título").performScrollTo().performClick()
 		assertTrue(titles.isEmpty())

@@ -52,7 +52,7 @@ internal fun blockIcon(type: BlockType) =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorSheet(
+internal fun EditorSheet(
 	title: String,
 	onDismiss: () -> Unit,
 	content: @Composable ColumnScope.() -> Unit,
