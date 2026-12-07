@@ -29,6 +29,7 @@ data class StudyTopicEntity(
 	val title: String,
 	val position: Int,
 	val status: StudyStatus = StudyStatus.PENDING,
+	val syncId: String? = null,
 )
 
 // No foreign key to note: a remotely deleted note remains visible as an unavailable link.
@@ -47,6 +48,17 @@ data class StudyNoteLinkEntity(
 	/** Prevent a recycled SQLite note ID from linking to an unrelated note. */
 	val createdAt: Long,
 	val requestId: String? = null,
+	val serverId: Int? = null,
+	val serverScope: String? = null,
+)
+
+// Kept independently of the notebook so a local deletion can be sent after restart.
+@Entity(tableName = "study_sync_revision", primaryKeys = ["scope", "notebookId"])
+data class StudySyncRevision(
+	val scope: String,
+	val notebookId: String,
+	val revision: Long,
+	val fingerprint: String,
 )
 
 data class StudyTopicWithLinks(

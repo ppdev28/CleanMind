@@ -7,7 +7,7 @@ import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.flow.map
 
-/** Study metadata stays in this database; only library notes enter the existing sync engine. */
+/** Stores study edits locally, including when the app is offline. */
 class StudyRepository @Inject constructor(private val database: NoteDatabase) {
 	private val dao get() = database.studyDao
 	fun observeNotebooks() = dao.observeNotebooks().map { books -> books.map { it.toNotebook() } }

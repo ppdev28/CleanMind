@@ -1,17 +1,44 @@
 package com.example.cleannotes.sync
 
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 
 @Composable
 fun SyncSettings() {
     val context = LocalContext.current
-    var urls by remember { mutableStateOf(SyncEngine.configuredUrls(context)) }
-    var code by remember { mutableStateOf("") }
+    var urls by rememberSaveable { mutableStateOf(SyncEngine.configuredUrls(context)) }
+    var code by rememberSaveable { mutableStateOf("") }
+    var scanMessage by rememberSaveable { mutableStateOf("") }
+    var scanFailed by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val raw = result.contents
+        if (raw != null) scope.launch {
+            withContext(Dispatchers.IO) { runCatching { decodePairingQr(raw) } }
+                .onSuccess { pairing ->
+                    urls = pairing.urls.joinToString("\n")
+                    code = pairing.code
+                    scanFailed = false
+                    scanMessage = "QR leído. Revisa las direcciones y pulsa Vincular."
+                }
+                .onFailure {
+                    scanFailed = true
+                    scanMessage = it.message ?: "El QR de vinculación no es válido."
+                }
+        }
+    }
     val status by SyncEngine.status.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Sincronización web", style = MaterialTheme.typography.titleLarge)
@@ -19,6 +46,27 @@ fun SyncSettings() {
             "Conecta tus notas al servidor por Tailscale o Wi-Fi local. Si hay cambios simultáneos, se conserva una copia del conflicto.",
             style = MaterialTheme.typography.bodyMedium,
         )
+        if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+            OutlinedButton(
+                onClick = {
+                    scanMessage = ""
+                    scanner.launch(
+                        ScanOptions()
+                            .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                            .setPrompt("Escanea el QR de Clean Mind Web")
+                            .setBeepEnabled(false),
+                    )
+                },
+            ) {
+                Text("Escanear QR")
+            }
+        }
+        if (scanMessage.isNotEmpty())
+            Text(
+                scanMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (scanFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            )
         OutlinedTextField(
             value = urls,
             onValueChange = { urls = it },
@@ -38,8 +86,11 @@ fun SyncSettings() {
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = { SyncEngine.pair(context, urls, code) },
-                enabled = code.length == 8 && urls.isNotBlank(),
+                onClick = {
+                    scanMessage = ""
+                    SyncEngine.pair(context, urls, code)
+                },
+                enabled = code.matches(Regex("[0-9]{8}")) && urls.isNotBlank(),
             ) {
                 Text("Vincular")
             }

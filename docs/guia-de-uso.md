@@ -105,7 +105,7 @@ En cada tema puedes buscar y vincular notas de la biblioteca o escribir un **Nue
 
 Con Gemini configurado, **Crear cuaderno con IA** y **Añadir temas con IA** preparan un temario editable. Para ampliar uno existente, activa el permiso para consultar notas en Ajustes de IA. Gemini recibe tu petición y, en ese caso, el nombre, el objetivo y los títulos del cuaderno. Los temas nuevos empiezan como **Pendiente**.
 
-Los cuadernos, el progreso y los vínculos se guardan en este dispositivo. Los apuntes de la biblioteca usan la sincronización de notas habitual.
+Cuando Android está vinculado a un servidor compatible, los cuadernos, el temario, el progreso y los vínculos se sincronizan en ambos sentidos. Puedes seguir editándolos sin conexión. Si el mismo cuaderno cambia a la vez en Web y Android, se conserva una copia del conflicto. Los apuntes siguen formando parte de la biblioteca.
 
 ## Eliminar
 
@@ -143,7 +143,7 @@ Las notas se guardan localmente y se pueden consultar sin conexión. Android pue
 
 1. En Clean Mind Web, abre **Ajustes → Dispositivos y sincronización → Vincular dispositivo** para generar un código temporal.
 2. En Android, abre **Ajustes → Sincronización web** e introduce la dirección de tu servidor. Puedes añadir una segunda dirección en otra línea para alternar entre Tailscale y Wi-Fi local.
-3. Introduce el código y pulsa **Vincular**. El estado muestra cuándo terminó el primer intercambio. Puedes pulsar **Sincronizar** para pedir otro.
+3. Pulsa **Escanear QR** para rellenar los campos con el QR de la web. También puedes escribir las direcciones y el código manualmente. Revisa los campos y pulsa **Vincular** para iniciar el intercambio. El estado muestra cuándo terminó. Puedes pulsar **Sincronizar** para pedir otro.
 
 Las notas y recordatorios se guardan primero en el dispositivo y se intercambian en ambos sentidos cuando hay conexión. La app busca cambios cada 20 segundos en primer plano con el editor cerrado. En segundo plano, Android decide cuándo ejecutar el trabajo periódico. Si se edita la misma nota en ambos lados, el servidor conserva una copia del conflicto. Puedes desvincular el dispositivo desde Android conservando sus notas locales o revocar su acceso desde la web.
 
