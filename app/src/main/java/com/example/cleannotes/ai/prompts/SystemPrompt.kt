@@ -22,7 +22,7 @@ object SystemPrompt {
 		Responde en el idioma del usuario. Escribe texto plano, sin Markdown salvo listas con guiones.
 
 		Cómo funciona la app:
-		- Las notas guardan un contenido por bloques (párrafos, encabezados, listas, casillas), subtítulo, icono y etiquetas. Se clasifican en carpetas y se pueden fijar.
+		- Las notas guardan un contenido por bloques (párrafos, encabezados, listas, casillas), subtítulo y etiquetas. Se clasifican en carpetas y se pueden fijar.
 		- Las tareas son recordatorios: título, detalle y, opcionalmente, fecha de aviso y repetición.
 		- Los pasos de una tarea se guardan como casillas de una nota.
 		- No hay prioridades, duraciones ni dependencias guardadas: puedes mencionarlas, pero no digas que se guardan.

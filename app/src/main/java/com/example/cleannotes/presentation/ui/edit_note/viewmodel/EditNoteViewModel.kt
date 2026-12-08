@@ -114,8 +114,6 @@ constructor(
 							},
 					folders = folders,
 					folderId = if (current != null) current.folderId else chosen.takeIf { it > 0 },
-					createdAt = current?.creationTimestamp(),
-					updatedAt = current?.timestamp,
 				)
 			}
 			.catch { emit(EditorContext()) }

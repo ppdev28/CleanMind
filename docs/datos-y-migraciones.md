@@ -179,7 +179,7 @@ No cambian el esquema de Room. Preferences DataStore guarda las claves `ai_*`: a
 
 ## Documentos por bloques · 29 de noviembre de 2026
 
-`NoteDocument` añade `blocks`, `icon` y `tags`, todos opcionales. Con `blocks` presente, el contenido se escribe con el prefijo `CleanMind:document:2` y los campos `text`, `marks`, `images`, `checklist`, `markdown` y `textAlignment` quedan vacíos; `files` sigue siendo la lista de adjuntos. `TextMark` añade `url` y `target` para enlaces y referencias. Room permanece en versión 4.
+`NoteDocument` admite `blocks` y `tags` como campos opcionales. Al leer documentos antiguos se ignora su campo `icon`. Con `blocks` presente, el contenido se escribe con el prefijo `CleanMind:document:2` y los campos `text`, `marks`, `images`, `checklist`, `markdown` y `textAlignment` quedan vacíos; `files` sigue siendo la lista de adjuntos. `TextMark` añade `url` y `target` para enlaces y referencias. Room permanece en versión 4.
 
 La conversión es perezosa, determinista e idempotente. Antes del primer guardado en bloques se copia el contenido anterior a `filesDir/note_backups/note-<id>.txt`; la copia no se actualiza y se borra con la nota. Los documentos ilegibles no se sobrescriben. El procedimiento de recuperación y la advertencia sobre volver a versiones anteriores están en [Editor por bloques](editor.md#migración-y-recuperación).
 

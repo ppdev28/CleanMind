@@ -135,7 +135,6 @@ internal fun describe(proposal: ActionProposal): Pair<String, List<String>> {
 					action.tags?.let {
 						if (it.isEmpty()) "Quitar todas las etiquetas" else "Etiquetas: ${tagList(it)}"
 					},
-					action.icon?.let { if (it.isEmpty()) "Quitar el icono" else "Icono: $it" },
 				)
 		is AIAction.UpdateTask ->
 			"Cambiar $target" to
@@ -468,9 +467,6 @@ internal fun AIProposalEditor(
 						}
 						current.tags?.let {
 							Field("Etiquetas, una por línea", list, 2) { list = it }
-						}
-						current.icon?.let { value ->
-							Field("Icono", value) { draft = current.copy(icon = it.take(8)) }
 						}
 					}
 					is AIAction.UpdateTask -> {

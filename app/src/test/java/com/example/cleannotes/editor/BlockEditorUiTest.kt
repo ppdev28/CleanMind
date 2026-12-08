@@ -120,6 +120,11 @@ class BlockEditorUiTest {
 		compose.waitForIdle()
 	}
 
+	private fun noteAction(label: String) {
+		compose.onNodeWithContentDescription("Más opciones").performClick()
+		compose.onNodeWithText(label).performScrollTo().performClick()
+	}
+
 	private val blocks
 		get() = latest().blocks!!
 
@@ -142,7 +147,7 @@ class BlockEditorUiTest {
 			fields().map { it.text.toString() },
 		)
 		compose.onNodeWithContentDescription("Título").assertIsDisplayed()
-		compose.onNodeWithContentDescription("Subtítulo").assertIsDisplayed()
+		compose.onNodeWithText("Cámara y río").assertIsDisplayed()
 		compose.onNodeWithContentDescription("Añadir bloque").assertIsDisplayed()
 		compose.onNodeWithContentDescription("Más opciones").assertIsDisplayed()
 		compose.onNodeWithContentDescription("Negrita").assertDoesNotExist()
@@ -226,34 +231,26 @@ class BlockEditorUiTest {
 	}
 
 	@Test
-	fun propertiesStayFoldedUntilAskedFor() {
-		show(
-			note(block("Texto")),
-			editorContext =
-				EditorContext(
-					loaded = true,
-					folders = listOf(NoteFolder(3, "Trabajo")),
-					folderId = 3,
-				),
-		)
-		compose.onNodeWithText("Trabajo").assertIsDisplayed()
+	fun theTagSheetOnlyEditsTags() {
+		show(note(block("Texto")).copy(subtitle = "Resumen", tags = listOf("previa")))
+		compose.onNodeWithText("Propiedades").assertDoesNotExist()
 		compose.onNodeWithText("Etiquetas").assertDoesNotExist()
-		compose.onNodeWithText("Propiedades").performClick()
-		compose.onNodeWithText("Etiquetas").assertExists()
+		noteAction("Tag")
+		compose.onNodeWithText("Etiquetas").assertIsDisplayed()
+		compose.onNodeWithText("Icono").assertDoesNotExist()
+		compose.onNodeWithContentDescription("Subtítulo").assertDoesNotExist()
 		compose.onNodeWithContentDescription("Nueva etiqueta").performTextInput("idea,")
 		compose.waitForIdle()
+		assertEquals(listOf("previa", "idea"), latest().tags)
+		compose.onNodeWithText("#previa").performClick()
+		compose.waitForIdle()
 		assertEquals(listOf("idea"), latest().tags)
-		compose.onNodeWithText("🌱").performScrollTo().performClick()
-		compose.waitForIdle()
-		assertEquals("🌱", latest().icon)
-		compose.onNodeWithContentDescription("Subtítulo").performTextInput("Resumen")
-		compose.waitForIdle()
 		assertEquals("Resumen", latest().subtitle)
 		assertEquals(listOf("Texto"), blocks.map { it.text })
 	}
 
 	@Test
-	fun theNoteMenuKeepsTheExistingActionsAndConfirmsDeletion() {
+	fun theNoteMenuOffersOnlyNoteActionsAndConfirmsDeletion() {
 		var deleted = false
 		show(note(block("Texto")), actions = EditorActions(delete = { deleted = true }))
 		compose.onNodeWithContentDescription("Más opciones").performClick()
@@ -261,13 +258,15 @@ class BlockEditorUiTest {
 				"Compartir o exportar",
 				"Recordatorio",
 				"Mover a carpeta",
-				"Adjuntar archivo",
+				"Tag",
 				"Seleccionar bloques",
-				"Formato y espaciado",
 			)
 			.forEach { compose.onNodeWithText(it).assertExists() }
 		compose.onNodeWithText("Asistente").assertDoesNotExist()
-		compose.onNodeWithText("Fijar nota").performClick()
+		compose.onNodeWithText("Acciones de la nota").assertIsDisplayed()
+		listOf("Añadir bloque", "Formato y espaciado", "Deshacer", "Referenciar nota", "Imágenes y archivos")
+			.forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+		compose.onNodeWithText("Fijar nota").performScrollTo().performClick()
 		compose.waitForIdle()
 		assertTrue(latest().pinned)
 		compose.onNodeWithContentDescription("Más opciones").performClick()

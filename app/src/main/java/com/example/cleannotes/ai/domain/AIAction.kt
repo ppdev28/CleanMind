@@ -36,7 +36,7 @@ sealed interface AIAction {
 	) : AIAction
 
 	/**
-	 * Null leaves a field as it is; an empty subtitle, icon or tag list clears it. Body text is only
+	 * Null leaves a field as it is; an empty subtitle or tag list clears it. Body text is only
 	 * appended here: [EditContent] changes what is already written.
 	 */
 	data class UpdateNote(
@@ -45,7 +45,6 @@ sealed interface AIAction {
 		val subtitle: String? = null,
 		val appendText: String? = null,
 		val tags: List<String>? = null,
-		val icon: String? = null,
 	) : AIAction
 
 	/** Rewrites, adds, moves or removes blocks of a note. */

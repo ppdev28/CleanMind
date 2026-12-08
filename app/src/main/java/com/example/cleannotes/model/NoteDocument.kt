@@ -9,6 +9,9 @@ import com.example.cleannotes.model.blocks.textBlock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 
 /** A formatting range. [url] and [target] are only used by links and note references. */
 @Serializable
@@ -46,7 +49,6 @@ data class NoteDocument(
 	 * Null identifies the older format, still used by reminders.
 	 */
 	val blocks: List<Block>? = null,
-	val icon: String = "",
 	val tags: List<String> = emptyList(),
 ) {
 	fun completeReminder(now: Long): NoteDocument {
@@ -94,7 +96,6 @@ data class NoteDocument(
 				images.isEmpty() &&
 				checklist.isEmpty() &&
 				files.isEmpty() &&
-				icon.isEmpty() &&
 				tags.isEmpty() &&
 				blocks.orEmpty().all { it.isBlank }
 
@@ -190,7 +191,10 @@ data class NoteDocument(
 					Result.failure(IllegalArgumentException("Unknown document version"))
 				else null
 			return runCatching {
-				Json.decodeFromString<NoteDocument>(content.removePrefix(prefix)).also {
+				val fields = Json.parseToJsonElement(content.removePrefix(prefix)).jsonObject
+				// Skip this retired field in old notes while still rejecting unknown fields.
+				val document = if ("icon" in fields) JsonObject(fields - "icon") else fields
+				Json.decodeFromJsonElement<NoteDocument>(document).also {
 					require((it.blocks != null) == (prefix == BLOCK_PREFIX))
 				}
 			}

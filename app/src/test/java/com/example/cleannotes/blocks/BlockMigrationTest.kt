@@ -226,12 +226,29 @@ class BlockMigrationTest {
 				}
 			}
 		val document =
-			NoteDocument(blocks = blocks, icon = "🌱", tags = listOf("idea"), createdAt = 1)
+			NoteDocument(blocks = blocks, tags = listOf("idea"), createdAt = 1)
 		val stored = document.encode()
 		assertTrue(stored.startsWith("\u001eCleanMind:document:2\n"))
 		assertEquals(document, NoteDocument.decode(stored))
 		assertTrue(document.plainText().contains("#idea"))
 		assertTrue(NoteDocument().encode().startsWith("\u001eCleanMind:document:1\n"))
+	}
+
+	@Test
+	fun legacyIconsDoNotPreventReadingOrSavingTheRestOfTheNote() {
+		val note = NoteDocument(
+			subtitle = "Resumen",
+			tags = listOf("idea"),
+			blocks = listOf(textBlock("Texto", id = "a")),
+		)
+		val oldBlocks = note.encode().replaceFirst("{", """{"icon":"🌱",""")
+		val oldPlain = "\u001eCleanMind:document:1\n" + """{"icon":"🌱","text":"Texto"}"""
+
+		assertFalse(NoteDocument.isUnreadable(oldBlocks))
+		assertEquals(note, NoteDocument.decode(oldBlocks))
+		assertEquals(note.encode(), NoteDocument.decode(oldBlocks).encode())
+		assertEquals("Texto", NoteDocument.decode(oldPlain).bodyText)
+		assertTrue(NoteDocument.isUnreadable(oldBlocks.replaceFirst("{", """{"futureField":1,""")))
 	}
 
 	@Test
