@@ -3,6 +3,7 @@ package com.example.cleannotes.presentation.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cleannotes.data.preferences.UserPreferencesRepository
+import com.example.cleannotes.model.BiometricLockDelay
 import com.example.cleannotes.model.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
@@ -16,6 +17,7 @@ data class SettingsUiState(
 	val isLoading: Boolean = true,
 	val hasError: Boolean = false,
 	val biometricLockEnabled: Boolean? = null,
+	val biometricLockDelay: BiometricLockDelay = BiometricLockDelay.FIVE_MINUTES,
 	val isAuthenticated: Boolean = false,
 	val isAuthenticating: Boolean = false,
 	val authenticationError: String? = null,
@@ -26,10 +28,12 @@ data class SettingsUiState(
 enum class BiometricAction { UNLOCK, ENABLE, DISABLE }
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val repository: UserPreferencesRepository) :
-	ViewModel() {
+class SettingsViewModel @Inject constructor(
+	private val repository: UserPreferencesRepository,
+	private val session: BiometricSession,
+) : ViewModel() {
 	private val reload = MutableStateFlow(0)
-	private val state = MutableStateFlow(SettingsUiState())
+	private val state = MutableStateFlow(SettingsUiState(isAuthenticated = session.isAuthenticated))
 	private var pendingAuthentication: BiometricAction? = null
 	val uiState = state.asStateFlow()
 
@@ -39,6 +43,7 @@ class SettingsViewModel @Inject constructor(private val repository: UserPreferen
 				repository.preferences
 					.catch { error ->
 						if (error !is IOException) throw error
+						session.clear()
 						state.update {
 							it.copy(
 								biometricLockEnabled = null,
@@ -49,10 +54,16 @@ class SettingsViewModel @Inject constructor(private val repository: UserPreferen
 						}
 					}
 					.collect { preferences ->
+						session.lockDelay = preferences.biometricLockDelay
+						if (state.value.biometricLockEnabled == true && !preferences.biometricLockEnabled) {
+							session.clear()
+						}
 						state.update {
 							it.copy(
 								themeMode = preferences.themeMode,
 								biometricLockEnabled = preferences.biometricLockEnabled,
+								biometricLockDelay = preferences.biometricLockDelay,
+								isAuthenticated = session.isAuthenticated,
 								isLoading = false,
 								hasError = false,
 							)
@@ -63,9 +74,17 @@ class SettingsViewModel @Inject constructor(private val repository: UserPreferen
 	}
 
 	fun setThemeMode(mode: ThemeMode) {
+		writePreference { repository.setThemeMode(mode) }
+	}
+
+	fun setBiometricLockDelay(delay: BiometricLockDelay) {
+		writePreference { repository.setBiometricLockDelay(delay) }
+	}
+
+	private fun writePreference(write: suspend () -> Unit) {
 		viewModelScope.launch {
 			try {
-				repository.setThemeMode(mode)
+				write()
 				state.update { it.copy(hasError = it.biometricLockEnabled == null) }
 			} catch (e: CancellationException) {
 				throw e
@@ -98,6 +117,7 @@ class SettingsViewModel @Inject constructor(private val repository: UserPreferen
 	fun authenticationSucceeded() {
 		val action = pendingAuthentication ?: return
 		pendingAuthentication = null
+		session.authenticate()
 		state.update { it.copy(isAuthenticated = true, isAuthenticating = action != BiometricAction.UNLOCK) }
 		if (action == BiometricAction.UNLOCK) return
 
@@ -115,8 +135,19 @@ class SettingsViewModel @Inject constructor(private val repository: UserPreferen
 		}
 	}
 
-	fun lock() {
-		state.update { it.copy(isAuthenticated = false, authenticationError = null) }
+	fun onBackground(elapsedMillis: Long) {
+		session.onBackground(elapsedMillis)
+	}
+
+	fun onForeground(elapsedMillis: Long) {
+		session.onForeground(elapsedMillis)
+		state.update {
+			if (it.isAuthenticated != session.isAuthenticated) {
+				it.copy(isAuthenticated = session.isAuthenticated, authenticationError = null)
+			} else {
+				it
+			}
+		}
 	}
 
 	fun retry() {

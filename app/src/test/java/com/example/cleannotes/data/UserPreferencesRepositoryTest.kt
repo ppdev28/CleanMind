@@ -6,6 +6,7 @@ import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import com.example.cleannotes.data.preferences.DataStoreUserPreferencesRepository
+import com.example.cleannotes.model.BiometricLockDelay
 import com.example.cleannotes.model.ThemeMode
 import java.io.File
 import kotlinx.coroutines.*
@@ -88,8 +89,10 @@ class UserPreferencesRepositoryTest {
 			val repository = DataStoreUserPreferencesRepository(store)
 			assertEquals(ThemeMode.DARK, repository.preferences.first().themeMode)
 			assertFalse(repository.preferences.first().biometricLockEnabled)
+			assertEquals(BiometricLockDelay.FIVE_MINUTES, repository.preferences.first().biometricLockDelay)
 			repository.setThemeMode(ThemeMode.LIGHT)
 			repository.setBiometricLockEnabled(true)
+			repository.setBiometricLockDelay(BiometricLockDelay.TEN_MINUTES)
 		} finally {
 			scope.cancel()
 			scope.coroutineContext[Job]!!.join()
@@ -101,6 +104,7 @@ class UserPreferencesRepositoryTest {
 			val repository = DataStoreUserPreferencesRepository(reopened)
 			assertEquals(ThemeMode.LIGHT, repository.preferences.first().themeMode)
 			assertTrue(repository.preferences.first().biometricLockEnabled)
+			assertEquals(BiometricLockDelay.TEN_MINUTES, repository.preferences.first().biometricLockDelay)
 			repository.setBiometricLockEnabled(false)
 			assertFalse(repository.preferences.first().biometricLockEnabled)
 		} finally {

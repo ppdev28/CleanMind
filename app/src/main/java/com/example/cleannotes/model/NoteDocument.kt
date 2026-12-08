@@ -273,4 +273,8 @@ data class ReminderConfig(
 }
 
 @Serializable
-data class NoteFile(val name: String, val displayName: String, val mimeType: String, val size: Long)
+data class NoteFile(val name: String, val displayName: String, val mimeType: String, val size: Long) {
+	val isPdf: Boolean
+		get() = mimeType.substringBefore(';').trim().equals("application/pdf", ignoreCase = true) ||
+			displayName.endsWith(".pdf", ignoreCase = true)
+}

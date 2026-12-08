@@ -1,5 +1,7 @@
 package com.example.cleannotes.presentation.ui.edit_note
 
+import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -11,7 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.cleannotes.R
 import com.example.cleannotes.data.attachments.NoteFiles
 import com.example.cleannotes.data.links.LinkPreviews
 import com.example.cleannotes.model.NoteFile
@@ -49,29 +53,19 @@ fun NoteFileList(
 	files: List<NoteFile>,
 	enabled: Boolean,
 	onError: (String) -> Unit,
+	onOpenPdf: (NoteFile) -> Unit,
 	onRemove: (NoteFile) -> Unit,
 ) {
 	val context = LocalContext.current
+	val openError = stringResource(R.string.attachment_open_error)
 	files.forEach { attachment ->
 		key(attachment.name) {
 			Surface(
 				onClick = {
-					try {
-						val uri = NoteFiles.uri(context, attachment)
-						val intent =
-							Intent(Intent.ACTION_VIEW)
-								.setDataAndType(uri, attachment.mimeType)
-								.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-								.apply {
-									clipData =
-										android.content.ClipData.newRawUri(
-											attachment.displayName,
-											uri,
-										)
-								}
-						context.startActivity(Intent.createChooser(intent, "Abrir archivo"))
-					} catch (_: Exception) {
-						onError("No se pudo abrir el archivo. Instala una aplicación compatible.")
+					if (attachment.isPdf) {
+						onOpenPdf(attachment)
+					} else if (!openAttachmentExternally(context, attachment)) {
+						onError(openError)
 					}
 				},
 				shape = MaterialTheme.shapes.medium,
@@ -100,6 +94,18 @@ fun NoteFileList(
 			}
 		}
 	}
+}
+
+internal fun openAttachmentExternally(context: Context, attachment: NoteFile): Boolean = try {
+	val uri = NoteFiles.uri(context, attachment)
+	val intent = Intent(Intent.ACTION_VIEW)
+		.setDataAndType(uri, if (attachment.isPdf) "application/pdf" else attachment.mimeType)
+		.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+		.apply { clipData = ClipData.newRawUri(attachment.displayName, uri) }
+	context.startActivity(Intent.createChooser(intent, context.getString(R.string.attachment_open)))
+	true
+} catch (_: Exception) {
+	false
 }
 
 /** Previews of the addresses written in the note. Link blocks show their own card. */

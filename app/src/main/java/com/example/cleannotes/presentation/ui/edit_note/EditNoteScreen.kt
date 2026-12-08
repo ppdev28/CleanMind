@@ -106,6 +106,7 @@ fun EditNoteScreen(
 	var linkDialog by rememberSaveable { mutableStateOf(false) }
 	var folderMenu by rememberSaveable { mutableStateOf(false) }
 	var confirmDelete by rememberSaveable { mutableStateOf(false) }
+	var openPdfName by rememberSaveable { mutableStateOf<String?>(null) }
 	var discard by remember { mutableStateOf(false) }
 	/** What the assistant may receive, captured before its sheet takes the focus. */
 	var aiTargets by remember(controller) { mutableStateOf<Map<AIScope, AITarget>?>(null) }
@@ -240,6 +241,11 @@ fun EditNoteScreen(
 		LocalConfiguration.current.screenHeightDp < 480 &&
 			WindowInsets.ime.getBottom(LocalDensity.current) > 0
 	val document = controller.document
+	if (active) {
+		document.files.firstOrNull { it.name == openPdfName && it.isPdf }?.let { pdf ->
+			PdfAttachmentViewer(pdf, onClose = { openPdfName = null })
+		}
+	}
 	if (noteMenu && enabled) {
 		val noteActions = buildList {
 			add(
@@ -548,7 +554,16 @@ fun EditNoteScreen(
 							Modifier.fillMaxWidth().padding(horizontal = BlockGutter),
 							verticalArrangement = Arrangement.spacedBy(12.dp),
 						) {
-							NoteFileList(document.files, enabled, { media.error = it }) { removed ->
+							NoteFileList(
+								document.files,
+								enabled,
+								onError = { media.error = it },
+								onOpenPdf = { pdf ->
+									blur()
+									callbacks.flush()
+									openPdfName = pdf.name
+								},
+							) { removed ->
 								controller.update {
 									it.copy(
 										files = it.files.filterNot { file -> file.name == removed.name }

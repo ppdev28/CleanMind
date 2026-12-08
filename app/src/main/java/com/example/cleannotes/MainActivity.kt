@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -101,6 +102,11 @@ class MainActivity : FragmentActivity() {
 		}
 	}
 
+	override fun onStart() {
+		settingsViewModel.onForeground(SystemClock.elapsedRealtime())
+		super.onStart()
+	}
+
 	override fun onResume() {
 		super.onResume()
 		biometricAvailabilityMessage = when (biometricManager.canAuthenticate(BIOMETRIC_WEAK)) {
@@ -111,7 +117,7 @@ class MainActivity : FragmentActivity() {
 	}
 
 	override fun onStop() {
-		if (!isChangingConfigurations) settingsViewModel.lock()
+		if (!isChangingConfigurations) settingsViewModel.onBackground(SystemClock.elapsedRealtime())
 		super.onStop()
 	}
 

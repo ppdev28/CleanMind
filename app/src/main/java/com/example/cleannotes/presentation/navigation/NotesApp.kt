@@ -195,6 +195,7 @@ fun NotesApp(
 									onBiometricLockChange = { enabled ->
 										onAuthenticate(if (enabled) BiometricAction.ENABLE else BiometricAction.DISABLE)
 									},
+										onBiometricLockDelayChange = settingsViewModel::setBiometricLockDelay,
 								)
 							}
 							entry<Destination.AISettings> {

@@ -27,7 +27,9 @@
     <string name="preferences_error">No se han podido guardar los ajustes. Vuelve a intentar el cambio.</string>
     <string name="preferences_read_error">No se han podido leer los ajustes de bloqueo. Vuelve a intentarlo para abrir la app.</string>
     <string name="biometric_lock">Bloqueo biométrico</string>
-    <string name="biometric_lock_body">Protege tus notas al abrir la app y al volver a ella.</string>
+    <string name="biometric_lock_body">Protege tus notas al iniciar la app y al volver tras el plazo elegido.</string>
+    <string name="biometric_lock_delay">Bloquear tras estar en segundo plano</string>
+    <string name="biometric_lock_minutes">%1$d minutos</string>
     <string name="biometric_unlock_title">Desbloquear Clean Mind</string>
     <string name="biometric_unlock_body">Usa la huella, el rostro o el bloqueo de pantalla de Android.</string>
     <string name="biometric_unlock">Desbloquear</string>
@@ -37,4 +39,18 @@
     <string name="biometric_unavailable">La autenticación biométrica no está disponible en este momento.</string>
     <string name="biometric_device_credential_needed">Configura un PIN, patrón o contraseña en los ajustes de Android y vuelve a intentarlo.</string>
     <string name="retry">Reintentar</string>
+    <string name="attachment_open">Abrir archivo</string>
+    <string name="attachment_open_error">No se pudo abrir el archivo en otra aplicación.</string>
+    <string name="pdf_open_externally">Abrir con otra aplicación</string>
+    <string name="pdf_open_error">No se pudo abrir el PDF. Puede que falte el archivo, esté dañado o necesite contraseña.</string>
+    <string name="pdf_page_error">No se pudo mostrar esta página.</string>
+    <string name="pdf_loading">Abriendo PDF…</string>
+    <string name="pdf_page_count">Página %1$d de %2$d</string>
+    <string name="pdf_go_to_page">Ir a la página</string>
+    <string name="pdf_go_to_page_hint">Página (1–%1$d)</string>
+    <string name="pdf_go">Ir</string>
+    <string name="pdf_zoom_in">Acercar</string>
+    <string name="pdf_zoom_out">Alejar</string>
+    <string name="pdf_reset_zoom">Restablecer zoom (%1$d%%)</string>
+    <string name="pdf_zoom_level">%1$d%%</string>
 </resources>

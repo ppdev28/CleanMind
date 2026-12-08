@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.R
+import com.example.cleannotes.model.BiometricLockDelay
 import com.example.cleannotes.model.ThemeMode
 import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.components.ContentSheet
@@ -40,6 +41,7 @@ fun SettingsScreen(
 	onOpenAI: () -> Unit = {},
 	biometricAvailabilityMessage: Int? = null,
 	onBiometricLockChange: (Boolean) -> Unit = {},
+	onBiometricLockDelayChange: (BiometricLockDelay) -> Unit = {},
 ) {
 	val context = LocalContext.current
 	Scaffold(
@@ -105,7 +107,9 @@ fun SettingsScreen(
 							}
 					}
 				}
-				BiometricLockSettings(state, biometricAvailabilityMessage, onBiometricLockChange)
+				BiometricLockSettings(
+					state, biometricAvailabilityMessage, onBiometricLockChange, onBiometricLockDelayChange,
+				)
 				DesignRow(
 					"Inteligencia artificial",
 					AIIcons.Spark,
@@ -182,6 +186,7 @@ private fun BiometricLockSettings(
 	state: SettingsUiState,
 	availabilityMessage: Int?,
 	onChange: (Boolean) -> Unit,
+	onDelayChange: (BiometricLockDelay) -> Unit,
 ) {
 	val checked = state.biometricLockEnabled == true
 	val enabled = state.biometricLockEnabled != null && !state.isAuthenticating &&
@@ -208,6 +213,34 @@ private fun BiometricLockSettings(
 					)
 				}
 				Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+			}
+			if (checked) {
+				HorizontalDivider(Modifier.padding(horizontal = 20.dp))
+				Text(
+					stringResource(R.string.biometric_lock_delay),
+					modifier = Modifier.padding(start = 20.dp, top = 14.dp, end = 20.dp),
+					style = MaterialTheme.typography.bodyMedium,
+				)
+				Column(Modifier.selectableGroup().padding(bottom = 8.dp)) {
+					BiometricLockDelay.entries.forEach { delay ->
+						val selected = state.biometricLockDelay == delay
+						Row(
+							modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+								.selectable(
+									selected = selected,
+									enabled = enabled,
+									role = Role.RadioButton,
+									onClick = { onDelayChange(delay) },
+								)
+								.padding(horizontal = 20.dp),
+							horizontalArrangement = Arrangement.SpaceBetween,
+							verticalAlignment = Alignment.CenterVertically,
+						) {
+							Text(stringResource(R.string.biometric_lock_minutes, delay.minutes))
+							RadioButton(selected = selected, onClick = null, enabled = enabled)
+						}
+					}
+				}
 			}
 			state.authenticationError?.let { error ->
 				Text(
