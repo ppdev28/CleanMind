@@ -12,6 +12,7 @@ import android.text.Editable
 import android.text.InputType
 import android.text.SpannableString
 import android.text.TextWatcher
+import android.text.style.ClickableSpan
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.KeyEvent
@@ -83,6 +84,8 @@ class BlockEditText(context: Context) : EditText(context), BlockHandle {
 		fun paste(id: String, start: Int, end: Int, clip: ClipData, plain: Boolean): Boolean
 
 		fun openReference(noteId: Int, createdAt: Long)
+
+		fun openLink(url: String)
 	}
 
 	var listener: Listener? = null
@@ -103,8 +106,8 @@ class BlockEditText(context: Context) : EditText(context), BlockHandle {
 			context,
 			object : GestureDetector.SimpleOnGestureListener() {
 				override fun onSingleTapUp(event: MotionEvent): Boolean {
-					referenceAt(event.x, event.y)?.let {
-						listener?.openReference(it.value, it.target)
+					clickableSpanAt(event.x, event.y)?.let {
+						it.onClick(this@BlockEditText)
 						return true
 					}
 					return false
@@ -211,7 +214,13 @@ class BlockEditText(context: Context) : EditText(context), BlockHandle {
 			block.marks,
 			look.spans,
 			missing = { it.value to it.target in look.missing },
-			open = { listener?.openReference(it.value, it.target) },
+			open = { mark ->
+				when (mark.kind) {
+					MarkKind.LINK -> listener?.openLink(mark.url)
+					MarkKind.REFERENCE -> listener?.openReference(mark.value, mark.target)
+					else -> Unit
+				}
+			},
 		)
 		if (rebound) setSelection(value.length)
 		else if (differs)
@@ -292,7 +301,7 @@ class BlockEditText(context: Context) : EditText(context), BlockHandle {
 		)
 	}
 
-	private fun referenceAt(x: Float, y: Float): TextMark? {
+	private fun clickableSpanAt(x: Float, y: Float): ClickableSpan? {
 		val value = text ?: return null
 		val layout = layout ?: return null
 		val line = layout.getLineForVertical((y - totalPaddingTop + scrollY).toInt())
@@ -300,15 +309,15 @@ class BlockEditText(context: Context) : EditText(context), BlockHandle {
 		if (horizontal < layout.getLineLeft(line) || horizontal > layout.getLineRight(line))
 			return null
 		val offset = getOffsetForPosition(x, y)
-		return MarkSpans.read(value).firstOrNull {
-			it.kind == MarkKind.REFERENCE && offset > it.start && offset < it.end
+		return value.getSpans(offset, offset, ClickableSpan::class.java).firstOrNull {
+			offset >= value.getSpanStart(it) && offset < value.getSpanEnd(it)
 		}
 	}
 
 	@SuppressLint("ClickableViewAccessibility")
 	override fun onTouchEvent(event: MotionEvent): Boolean {
 		if (isEnabled && taps.onTouchEvent(event)) {
-			// The tap opened a note: it must not also move the cursor and raise the keyboard.
+			// Opening a link should leave the cursor and keyboard where they were.
 			val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
 			super.onTouchEvent(cancel)
 			cancel.recycle()

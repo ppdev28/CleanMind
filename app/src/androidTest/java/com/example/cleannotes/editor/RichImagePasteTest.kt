@@ -53,7 +53,7 @@ class RichImagePasteTest {
 					val editor =
 						BlockEditText(activity).apply {
 							listener =
-								EditorViewListener(controller, media, activity, {}, { _, _ -> })
+								EditorViewListener(controller, media, activity, {}, { _, _ -> }, link = {})
 						}
 					assertTrue(editor.onTextContextMenuItem(android.R.id.paste))
 					assertEquals(uri, pasted)

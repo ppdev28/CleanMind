@@ -1,6 +1,8 @@
 package com.example.cleannotes.editor
 
 import android.app.Application
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -27,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -700,6 +703,32 @@ class BlockEditorUiTest {
 		compose.onNodeWithText("Borrada").performClick()
 		compose.onNodeWithText("La nota referenciada ya no existe.").assertIsDisplayed()
 		assertEquals(listOf(4), opened)
+		assertTrue(changes.isEmpty())
+	}
+
+	@Test
+	fun anInlineLinkOpensInPlaceWithoutAddingAPreviewCard() {
+		val url = "https://product.example.invalid/details"
+		val label = "Detalles del producto"
+		show(note(textBlock(
+			label,
+			type = BlockType.CALLOUT,
+			marks = listOf(TextMark(0, label.length, MarkKind.LINK, url = url)),
+		), block("Más texto")))
+		compose.onNodeWithText("product.example.invalid", substring = true).assertDoesNotExist()
+
+		val view = field(label)
+		compose.runOnIdle {
+			val x = view.layout.getPrimaryHorizontal(4) + view.totalPaddingLeft
+			val y = view.layout.getLineBaseline(0).toFloat() + view.totalPaddingTop
+			val now = SystemClock.uptimeMillis()
+			for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+				val event = MotionEvent.obtain(now, now, action, x, y, 0)
+				view.dispatchTouchEvent(event)
+				event.recycle()
+			}
+		}
+		assertEquals(url, shadowOf(compose.activity).nextStartedActivity?.dataString)
 		assertTrue(changes.isEmpty())
 	}
 

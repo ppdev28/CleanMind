@@ -48,8 +48,13 @@ private class InlineCode(override val mark: TextMark, private val color: Int) :
 	}
 }
 
-private class Link(override val mark: TextMark, private val color: Int) :
-	CharacterStyle(), MarkSpan {
+private class Link(
+	override val mark: TextMark,
+	private val color: Int,
+	private val open: (TextMark) -> Unit,
+) : ClickableSpan(), MarkSpan {
+	override fun onClick(widget: View) = open(mark)
+
 	override fun updateDrawState(paint: TextPaint) {
 		paint.color = color
 		paint.isUnderlineText = true
@@ -92,7 +97,7 @@ object MarkSpans {
 					MarkKind.HIGHLIGHT -> Highlight(mark, colors.highlight)
 					MarkKind.CODE -> InlineCode(mark, colors.code)
 					MarkKind.SIZE -> Size(mark)
-					MarkKind.LINK -> Link(mark, colors.link)
+					MarkKind.LINK -> Link(mark, colors.link, open)
 					MarkKind.REFERENCE -> {
 						val gone = missing(mark)
 						Reference(

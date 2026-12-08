@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.example.cleannotes.data.links.LinkPreviews
 import com.example.cleannotes.model.WebPdfReference
 import com.example.cleannotes.model.blocks.*
 import com.example.cleannotes.presentation.ui.ai.AIIcons
@@ -162,7 +161,7 @@ fun EditNoteScreen(
 	}
 	val listener =
 		remember(controller, media) {
-			EditorViewListener(controller, media, context, { imageAnchor = it }, ::follow)
+			EditorViewListener(controller, media, context, { imageAnchor = it }, ::follow, ::followLink)
 		}
 	val blockActions =
 		remember(controller) {
@@ -522,27 +521,11 @@ fun EditNoteScreen(
 					)
 				}
 			else {
-				// Addresses written anywhere in the note, each shown with a preview below it.
-				val addresses =
+				val previewUrls =
 					remember(state.title, controller.blocks, document.subtitle) {
-						val source = buildList {
-							add(state.title)
-							add(document.subtitle)
-							controller.blocks.forEach { block ->
-								if (block.type != BlockType.CODE) {
-									add(block.text)
-									block.marks
-										.filter { it.kind == MarkKind.LINK }
-										.forEach { add(it.url) }
-								}
-							}
-						}
-						source.joinToString("\n")
+						noteLinkPreviewUrls(state.title, document.subtitle, controller.blocks)
 					}
-				val attached =
-					remember(addresses, document.files) {
-						document.files.isNotEmpty() || LinkPreviews.urls(addresses).isNotEmpty()
-					}
+				val attached = document.files.isNotEmpty() || previewUrls.isNotEmpty()
 				BlockList(
 					controller,
 					listener,
@@ -587,7 +570,7 @@ fun EditNoteScreen(
 									)
 								}
 							}
-							NoteLinkPreviews(addresses) { media.error = it }
+							NoteLinkPreviews(previewUrls) { media.error = it }
 							if (quickCapture)
 								Text(
 									"Puedes organizarlo después.",

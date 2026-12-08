@@ -28,10 +28,10 @@ data class LinkPreview(
 
 object LinkPreviews {
 	private val permits = Semaphore(2)
-	fun urls(text: String): List<String> = Regex("(?i)\\b(?:https?://|www\\.)[^\\s<>]+")
+	fun urls(text: String, excluding: Set<String> = emptySet()): List<String> = Regex("(?i)\\b(?:https?://|www\\.)[^\\s<>]+")
 		.findAll(text).map { it.value.trimEnd('.', ',', ')', ']', '}', '!', '?', ';', ':', '"', '\'') }
 		.map { if (it.startsWith("www.", true)) "https://$it" else it }
-		.filter { valid(it) }.distinct().take(5).toList()
+		.filter { it !in excluding && valid(it) }.distinct().take(5).toList()
 
 	private fun valid(url: String) = runCatching {
 		URI(url).let {

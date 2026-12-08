@@ -5,7 +5,8 @@ import androidx.core.content.FileProvider
 import com.example.cleannotes.data.attachments.NoteFiles
 import com.example.cleannotes.data.links.LinkPreviews
 import com.example.cleannotes.model.*
-import com.example.cleannotes.model.blocks.MarkKind
+import com.example.cleannotes.model.blocks.*
+import com.example.cleannotes.presentation.ui.edit_note.noteLinkPreviewUrls
 import com.example.cleannotes.presentation.ui.edit_note.blocks.BlockEditorController
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -48,6 +49,23 @@ class AttachmentsAndLinksTest {
 		assertEquals("sample.txt", saved.displayName)
 		assertThrows(IllegalArgumentException::class.java) { NoteFiles.file(context, "../private.bin") }
 		Unit
+	}
+
+	@Test
+	fun onlyAddressesWithoutAnInlineLinkOrLinkBlockGetPreviews() {
+		val inlineUrl = "https://example.com/product"
+		val cardUrl = "https://example.com/card"
+		val label = "www.example.org"
+		val bare = "https://example.com/plain"
+		val blocks = listOf(
+			textBlock(
+				"$label y $bare",
+				marks = listOf(TextMark(0, label.length, MarkKind.LINK, url = inlineUrl)),
+			),
+			linkBlock(cardUrl),
+			textBlock("https://example.com/code", BlockType.CODE),
+		)
+		assertEquals(listOf(bare), noteLinkPreviewUrls(inlineUrl, cardUrl, blocks))
 	}
 
 	@Test

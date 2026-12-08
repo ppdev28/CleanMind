@@ -46,7 +46,7 @@ class BlockEditTextTest {
 		val images = mutableListOf<android.net.Uri>()
 		private val media = EditorMedia().apply { importImage = images::add }
 		private val listener =
-			EditorViewListener(controller, media, activity, {}, { id, _ -> opened += id })
+			EditorViewListener(controller, media, activity, {}, { id, _ -> opened += id }, link = {})
 		private val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
 		val fields = mutableMapOf<String, BlockEditText>()
 

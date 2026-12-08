@@ -20,6 +20,10 @@ import com.example.cleannotes.data.attachments.NoteFiles
 import com.example.cleannotes.data.links.LinkPreviews
 import com.example.cleannotes.model.NoteFile
 import com.example.cleannotes.model.WebPdfReference
+import com.example.cleannotes.model.blocks.Block
+import com.example.cleannotes.model.blocks.BlockContent
+import com.example.cleannotes.model.blocks.BlockType
+import com.example.cleannotes.model.blocks.MarkKind
 import com.example.cleannotes.presentation.ui.design.MindIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -109,10 +113,32 @@ internal fun openAttachmentExternally(context: Context, attachment: NoteFile): B
 	false
 }
 
-/** Previews of the addresses written in the note. Link blocks show their own card. */
+/** Only bare addresses need a preview. Links with their own UI already open in place. */
+internal fun noteLinkPreviewUrls(title: String, subtitle: String, blocks: List<Block>): List<String> {
+	val presented = mutableSetOf<String>()
+	val text = buildString {
+		appendLine(title)
+		appendLine(subtitle)
+		for (block in blocks) {
+			(block.content as? BlockContent.Link)?.let { presented.add(it.url) }
+			if (block.type == BlockType.CODE) continue
+
+			var cursor = 0
+			val links = block.marks.filter { it.kind == MarkKind.LINK }.sortedBy { it.start }
+			for (link in links) {
+				if (link.start < 0 || link.end > block.text.length || link.start >= link.end) continue
+				presented.add(link.url)
+				if (cursor < link.start) appendLine(block.text.substring(cursor, link.start))
+				cursor = maxOf(cursor, link.end)
+			}
+			appendLine(block.text.substring(cursor))
+		}
+	}
+	return LinkPreviews.urls(text, excluding = presented)
+}
+
 @Composable
-fun NoteLinkPreviews(source: String, onError: (String) -> Unit) {
-	val urls = remember(source) { LinkPreviews.urls(source) }
+internal fun NoteLinkPreviews(urls: List<String>, onError: (String) -> Unit) {
 	urls.forEach { url -> key(url) { LinkCard(url, onError = onError) } }
 }
 

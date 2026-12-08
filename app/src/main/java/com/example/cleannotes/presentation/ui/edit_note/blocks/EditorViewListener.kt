@@ -14,6 +14,7 @@ internal class EditorViewListener(
 	/** The block an imported image has to follow. */
 	private val imageAnchor: (String) -> Unit,
 	private val reference: (Int, Long) -> Unit,
+	private val link: (String) -> Unit,
 ) : BlockEditText.Listener {
 	override fun textChanged(
 		id: String,
@@ -60,4 +61,6 @@ internal class EditorViewListener(
 	}
 
 	override fun openReference(noteId: Int, createdAt: Long) = reference(noteId, createdAt)
+
+	override fun openLink(url: String) = link(url)
 }
