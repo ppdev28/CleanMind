@@ -29,7 +29,6 @@ internal data class NoteAction(
 	val label: String,
 	val icon: ImageVector,
 	val destructive: Boolean = false,
-	val enabled: Boolean = true,
 	val onClick: () -> Unit,
 )
 
@@ -47,7 +46,6 @@ internal fun saveLabel(state: EditNoteUiState) =
 @Composable
 internal fun EditorTopBar(
 	state: EditNoteUiState,
-	selectionCount: Int?,
 	enabled: Boolean,
 	onBack: () -> Unit,
 	onRetry: () -> Unit,
@@ -62,18 +60,11 @@ internal fun EditorTopBar(
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer) {
-			DesignIconButton(
-				if (selectionCount == null) MindIcons.ArrowBack else MindIcons.Close,
-				if (selectionCount == null) "Volver" else "Terminar selección",
-				onClick = onBack,
-			)
+			DesignIconButton(MindIcons.ArrowBack, "Volver", onClick = onBack)
 		}
 		Box(Modifier.weight(1f).padding(start = 8.dp)) {
 			Text(
-				if (selectionCount == null || failed)
-					saveLabel(state) + if (failed) " · Reintentar" else ""
-				else if (selectionCount == 1) "1 bloque seleccionado"
-				else "$selectionCount bloques seleccionados",
+				saveLabel(state) + if (failed) " · Reintentar" else "",
 				Modifier.clip(RoundedCornerShape(8.dp))
 					.then(
 						if (failed)
@@ -104,7 +95,6 @@ internal fun EditorTopBar(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NoteActionsSheet(
-	title: String,
 	groups: List<List<NoteAction>>,
 	onDismiss: () -> Unit,
 ) {
@@ -116,7 +106,7 @@ internal fun NoteActionsSheet(
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			Text(
-				title,
+				"Acciones de la nota",
 				Modifier.weight(1f).semantics { heading() },
 				style = MaterialTheme.typography.titleMedium,
 			)
@@ -141,13 +131,12 @@ internal fun NoteActionsSheet(
 								color = colors.outlineVariant,
 							)
 							val color = when {
-								!action.enabled -> colors.onSurface.copy(alpha = 0.38f)
 								action.destructive -> colors.error
 								else -> colors.onSurface
 							}
 							Row(
 								Modifier.fillMaxWidth()
-									.clickable(enabled = action.enabled, role = Role.Button) {
+									.clickable(role = Role.Button) {
 										onDismiss()
 										action.onClick()
 									}

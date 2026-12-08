@@ -8,7 +8,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
@@ -234,79 +236,35 @@ fun EditNoteScreen(
 			if (!allowed) message("Activa las notificaciones en Ajustes para recibir el aviso.")
 		}
 
+	val cramped =
+		LocalConfiguration.current.screenHeightDp < 480 &&
+			WindowInsets.ime.getBottom(LocalDensity.current) > 0
 	val document = controller.document
 	if (noteMenu && enabled) {
-		val groups = if (controller.selecting) {
-			val hasSelection = controller.selected.isNotEmpty()
-			listOf(
-				listOf(
-					NoteAction("Seleccionar todos", MindIcons.SelectAll) { controller.selectAll() },
-					NoteAction("Subir bloques", MindIcons.ArrowUpward, enabled = hasSelection) {
-						controller.move(up = true)
-					},
-					NoteAction("Bajar bloques", MindIcons.ArrowDownward, enabled = hasSelection) {
-						controller.move(up = false)
-					},
-					NoteAction("Aumentar nivel", MindIcons.FormatIndentIncrease, enabled = hasSelection) {
-						controller.indent()
-					},
-					NoteAction("Reducir nivel", MindIcons.FormatIndentDecrease, enabled = hasSelection) {
-						controller.outdent()
-					},
-				),
-				buildList {
-					add(NoteAction("Convertir bloques", MindIcons.SwapHoriz, enabled = hasSelection) {
-						convertMenu = true
-					})
-					add(NoteAction("Duplicar bloques", MindIcons.Duplicate, enabled = hasSelection) {
-						controller.duplicate()
-					})
-					add(NoteAction("Copiar bloques", MindIcons.ContentCopy, enabled = hasSelection, onClick = ::copy))
-					if (openAI != null)
-						add(NoteAction("Acciones de IA", AIIcons.Spark, enabled = hasSelection, onClick = openAI))
-					add(NoteAction("Eliminar bloques", MindIcons.Delete, destructive = true, enabled = hasSelection, onClick = ::delete))
-				},
+		val noteActions = buildList {
+			add(
+				NoteAction(
+					if (document.pinned) "Desfijar nota" else "Fijar nota",
+					MindIcons.PushPin,
+				) {
+					controller.update { it.copy(pinned = !it.pinned) }
+				}
 			)
-		} else {
-			listOf(
-				buildList {
-					add(NoteAction("Añadir bloque", MindIcons.Add) { addMenu = true })
-					add(NoteAction("Formato y espaciado", MindIcons.TextFormat) { formatMenu = true })
-					add(NoteAction("Acciones del bloque", MindIcons.DragIndicator) { blockMenu = true })
-					add(NoteAction("Seleccionar bloques", MindIcons.SelectAll) { controller.startSelection() })
-					if (openAI != null) add(NoteAction("Acciones de IA", AIIcons.Spark, onClick = openAI))
-				},
-				buildList {
-					add(NoteAction(if (document.pinned) "Desfijar nota" else "Fijar nota", MindIcons.PushPin) {
-						controller.update { it.copy(pinned = !it.pinned) }
-					})
-					add(NoteAction("Editar detalles", MindIcons.EditNote) { blur(); detailsMenu = true })
-					add(NoteAction("Mover a carpeta", MindIcons.FolderOpen) { blur(); folderMenu = true })
-					add(NoteAction("Recordatorio", MindIcons.Notifications) { blur(); reminder = true })
-					add(NoteAction("Compartir o exportar", MindIcons.Share) { blur(); share = true })
-					onAssistant?.let { add(NoteAction("Asistente", AIIcons.Spark, onClick = it)) }
-				},
-				listOf(
-					NoteAction("Lista de tareas", MindIcons.Checklist) { controller.add(BlockType.CHECKLIST) },
-					NoteAction("Referenciar nota", MindIcons.AlternateEmail) { notePicker = true },
-					NoteAction("Imágenes y archivos", MindIcons.Image, enabled = !media.importing) {
-						imageAnchor = controller.anchorId
-						imageMenu = true
-					},
-					NoteAction("Dictar por voz", MindIcons.Mic, onClick = dictate),
-				),
-				listOf(
-					NoteAction("Deshacer", MindIcons.Undo, enabled = controller.canUndo) { controller.undo() },
-					NoteAction("Rehacer", MindIcons.Redo, enabled = controller.canRedo) { controller.redo() },
-					NoteAction("Eliminar nota", MindIcons.Delete, destructive = true) { blur(); confirmDelete = true },
-				),
-			)
+			add(NoteAction("Editar detalles", MindIcons.EditNote) { blur(); detailsMenu = true })
+			add(NoteAction("Mover a carpeta", MindIcons.FolderOpen) { blur(); folderMenu = true })
+			add(NoteAction("Recordatorio", MindIcons.Notifications) { blur(); reminder = true })
+			if (!controller.selecting)
+				add(NoteAction("Seleccionar bloques", MindIcons.SelectAll) { controller.startSelection() })
 		}
-		NoteActionsSheet(
-			if (controller.selecting) "Acciones de bloques" else "Acciones de la nota",
-			groups,
-			onDismiss = { noteMenu = false },
-		)
+		val sharingActions = buildList {
+			add(NoteAction("Compartir o exportar", MindIcons.Share) { blur(); share = true })
+			onAssistant?.let { add(NoteAction("Asistente", AIIcons.Spark, onClick = it)) }
+		}
+		val deleteNote = NoteAction("Eliminar nota", MindIcons.Delete, destructive = true) {
+			blur()
+			confirmDelete = true
+		}
+		NoteActionsSheet(listOf(noteActions, sharingActions, listOf(deleteNote))) { noteMenu = false }
 	}
 	if (detailsMenu)
 		NoteDetailsSheet(document, editorContext, enabled, controller::update) { detailsMenu = false }
@@ -472,17 +430,53 @@ fun EditNoteScreen(
 			WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
 		snackbarHost = { DesignSnackbarHost(snackbar) },
 		topBar = {
-			EditorTopBar(
+			if (cramped) Spacer(Modifier.statusBarsPadding())
+			else EditorTopBar(
 				state,
-				controller.selected.size.takeIf { controller.selecting },
 				enabled,
-				onBack = { if (controller.selecting) controller.endSelection() else close() },
+				onBack = close,
 				onRetry = onSaveAndClose,
 				onOptions = {
 					controller.closeMenu()
 					keyboard?.hide()
 					noteMenu = true
 				},
+			)
+		},
+		bottomBar = {
+			BlockToolbar(
+				controller,
+				enabled,
+				media.importing,
+				ToolbarActions(
+					add = {
+						keyboard?.hide()
+						addMenu = true
+					},
+					format = {
+						keyboard?.hide()
+						formatMenu = true
+					},
+					reference = {
+						keyboard?.hide()
+						notePicker = true
+					},
+					image = {
+						keyboard?.hide()
+						imageAnchor = controller.anchorId
+						imageMenu = true
+					},
+					dictate = dictate,
+					blockMenu = {
+						keyboard?.hide()
+						blockMenu = true
+					},
+					convert = { convertMenu = true },
+					delete = ::delete,
+					copy = ::copy,
+					hideKeyboard = ::blur,
+					assistant = openAI,
+				),
 			)
 		},
 	) { padding ->

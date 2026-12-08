@@ -8,15 +8,16 @@ El editor de notas trata cada nota como un documento formado por bloques ordenad
 | --- | --- |
 | Controles superiores | Volver, estado de guardado y **Más opciones**. |
 | Documento | Título, icono y subtítulo si se han añadido, y bloques para escribir. Tocar bajo el texto sigue escribiendo al final. |
-| Hoja inferior | **Más opciones** abre las acciones de edición y de la nota. **Editar detalles** permite cambiar el subtítulo, el icono y las etiquetas. |
+| Barra inferior | Herramientas de escritura, formato de texto y selección de bloques. |
+| Hoja inferior | **Más opciones** abre las acciones de la nota. **Editar detalles** permite cambiar el subtítulo, el icono y las etiquetas. |
 
-Selecciona texto y abre **Formato y espaciado** para aplicar estilos al fragmento. Para trabajar con varios bloques, usa **Seleccionar bloques**, marca los bloques y vuelve a abrir **Más opciones**. Desde ahí puedes moverlos, cambiar su nivel, convertirlos, duplicarlos, copiarlos o eliminarlos.
+Selecciona texto para ver los estilos inline en la barra inferior. Para trabajar con varios bloques, usa **Más opciones → Seleccionar bloques** y márcalos. La barra muestra las acciones para moverlos, cambiar su nivel, convertirlos, duplicarlos, copiarlos o eliminarlos.
 
 ## Bloques
 
 Texto, Título 1–3, lista, lista numerada, lista de tareas, plegable, cita, destacado, código, separador, imagen, enlace y referencia a nota.
 
-- **Insertar:** escribe `/` al principio de una línea o tras un espacio, o abre **Más opciones → Añadir bloque**. El menú filtra mientras escribes (`/heading`, `/todo`, `/bullet`, `/numbered`, `/toggle`, `/quote`, `/callout`, `/divider`, `/code`, `/image`, `/link`, `/note`, o su nombre en español). Una línea vacía se transforma; si tiene texto, el bloque nuevo se añade debajo. Direcciones y rutas no lo abren.
+- **Insertar:** escribe `/` al principio de una línea o tras un espacio, o pulsa **Añadir bloque** en la barra inferior. El menú filtra mientras escribes (`/heading`, `/todo`, `/bullet`, `/numbered`, `/toggle`, `/quote`, `/callout`, `/divider`, `/code`, `/image`, `/link`, `/note`, o su nombre en español). Una línea vacía se transforma; si tiene texto, el bloque nuevo se añade debajo. Direcciones y rutas no lo abren.
 - **Referenciar:** escribe `@` y el título de otra nota. Tocar la referencia abre la nota. Si cambia su título, se actualiza; si se elimina, aparece tachada o como «Nota eliminada».
 - **Acciones:** junto al bloque activo (o bajo el ratón) aparece un asa. Tócala para insertar arriba o debajo, subir, bajar, cambiar nivel, convertir, duplicar, copiar, seleccionar varios o eliminar. Arrástrala, o mantenla pulsada, para moverlo.
 - **Mover:** el bloque viaja junto al dedo y una línea muestra dónde caerá; soltarlo sobre sí mismo no cambia nada. Cerca de los bordes la lista se desplaza sola. Imágenes, enlaces, referencias y separadores se arrastran manteniéndolos pulsados en cualquier punto (al soltar sin mover aparece su menú). Con varios bloques seleccionados, arrastrar el asa de uno los mueve todos. La franja del asa está excluida del gesto «Atrás» de Android.
@@ -75,7 +76,7 @@ presentation/ui/edit_note/
   blocks/BlockEditText          campo nativo: teclado, IME, portapapeles
   blocks/BlockList, BlockRow    documento perezoso y filas
   blocks/BlockDrag, SuggestionMenu
-  EditNoteScreen, NoteHeader, EditorTopBar, NoteActionsSheet, EditorSheets
+  EditNoteScreen, NoteHeader, EditorTopBar, NoteActionsSheet, BlockToolbar, EditorSheets
   EditorAI*                     acciones de IA
 ai/services/EditorAssist        tareas, esquemas y validación
 ```
