@@ -34,29 +34,73 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.cleannotes.R
+import com.example.cleannotes.data.attachments.NoteFiles
 import com.example.cleannotes.data.pdf.LocalPdf
 import com.example.cleannotes.data.pdf.readLocalPdf
+import com.example.cleannotes.data.pdf.readWebPdf
 import com.example.cleannotes.model.NoteFile
+import com.example.cleannotes.model.WebPdfReference
 import com.example.cleannotes.presentation.ui.components.ScreenTopBar
 import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.sync.WebPdfDownloadException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun PdfAttachmentViewer(attachment: NoteFile, onClose: () -> Unit) {
 	val context = LocalContext.current
-	var pdf by remember(attachment.name) { mutableStateOf<LocalPdf?>(null) }
-	var failed by remember(attachment.name) { mutableStateOf(false) }
-	var externalError by remember { mutableStateOf(false) }
-	LaunchedEffect(attachment.name) {
+	PdfViewer(
+		key = attachment.name,
+		title = attachment.displayName,
+		onClose = onClose,
+		openExternally = { openAttachmentExternally(context, attachment) },
+	) { onOpen ->
+		val file = withContext(Dispatchers.IO) { NoteFiles.file(context, attachment.name) }
+		readLocalPdf(context.applicationContext, file, onOpen)
+	}
+}
+
+@Composable
+internal fun WebPdfViewer(reference: WebPdfReference, title: String, onClose: () -> Unit) {
+	val context = LocalContext.current.applicationContext
+	PdfViewer(
+		key = reference.id to reference.page,
+		title = title.ifBlank { stringResource(R.string.web_pdf_title) },
+		onClose = onClose,
+		initialPage = reference.page ?: 1,
+	) { onOpen -> readWebPdf(context, reference, onOpen) }
+}
+
+@Composable
+private fun PdfViewer(
+	key: Any,
+	title: String,
+	onClose: () -> Unit,
+	initialPage: Int = 1,
+	openExternally: (() -> Boolean)? = null,
+	readPdf: suspend ((LocalPdf) -> Unit) -> Unit,
+) {
+	var retry by remember(key) { mutableIntStateOf(0) }
+	var pdf by remember(key, retry) { mutableStateOf<LocalPdf?>(null) }
+	var errorMessage by remember(key, retry) { mutableStateOf<Int?>(null) }
+	var externalError by remember(key) { mutableStateOf(false) }
+	LaunchedEffect(key, retry) {
 		try {
-			readLocalPdf(context.applicationContext, attachment.name) { pdf = it }
+			readPdf { pdf = it }
 		} catch (error: CancellationException) {
 			throw error
+		} catch (error: WebPdfDownloadException) {
+			errorMessage = when (error.reason) {
+				WebPdfDownloadException.Reason.NOT_LINKED -> R.string.web_pdf_not_linked
+				WebPdfDownloadException.Reason.UNAVAILABLE -> R.string.web_pdf_unavailable
+				WebPdfDownloadException.Reason.CONNECTION -> R.string.web_pdf_connection_error
+			}
 		} catch (_: Exception) {
 			pdf = null
-			failed = true
+			errorMessage = R.string.pdf_open_error
 		}
 	}
 	Dialog(
@@ -65,9 +109,11 @@ internal fun PdfAttachmentViewer(attachment: NoteFile, onClose: () -> Unit) {
 	) {
 		Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
 			Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-				ScreenTopBar(attachment.displayName, onClose) {
-					IconButton(onClick = { externalError = !openAttachmentExternally(context, attachment) }) {
-						Icon(MindIcons.OpenInNew, stringResource(R.string.pdf_open_externally))
+				ScreenTopBar(title, onClose) {
+					if (openExternally != null) {
+						IconButton(onClick = { externalError = !openExternally() }) {
+							Icon(MindIcons.OpenInNew, stringResource(R.string.pdf_open_externally))
+						}
 					}
 				}
 				if (externalError) {
@@ -78,10 +124,16 @@ internal fun PdfAttachmentViewer(attachment: NoteFile, onClose: () -> Unit) {
 					)
 				}
 				val document = pdf
+				val error = errorMessage
 				when {
-					document != null -> PdfPages(document)
-					failed -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-						Text(stringResource(R.string.pdf_open_error), textAlign = TextAlign.Center)
+					document != null -> PdfPages(document, initialPage)
+					error != null -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+						Column(horizontalAlignment = Alignment.CenterHorizontally) {
+							Text(stringResource(error), textAlign = TextAlign.Center)
+							if (openExternally == null) {
+								TextButton(onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
+							}
+						}
 					}
 					else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 						val label = stringResource(R.string.pdf_loading)
@@ -94,8 +146,8 @@ internal fun PdfAttachmentViewer(attachment: NoteFile, onClose: () -> Unit) {
 }
 
 @Composable
-private fun PdfPages(pdf: LocalPdf) {
-	val pages = rememberLazyListState()
+private fun PdfPages(pdf: LocalPdf, initialPage: Int) {
+	val pages = rememberLazyListState(initialFirstVisibleItemIndex = initialPage.coerceIn(1, pdf.pageCount) - 1)
 	val currentPage by remember {
 		derivedStateOf {
 			val layout = pages.layoutInfo

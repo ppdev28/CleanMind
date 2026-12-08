@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.cleannotes.data.links.LinkPreviews
+import com.example.cleannotes.model.WebPdfReference
 import com.example.cleannotes.model.blocks.*
 import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.components.ContentSheet
@@ -107,6 +108,7 @@ fun EditNoteScreen(
 	var folderMenu by rememberSaveable { mutableStateOf(false) }
 	var confirmDelete by rememberSaveable { mutableStateOf(false) }
 	var openPdfName by rememberSaveable { mutableStateOf<String?>(null) }
+	var openWebPdfUrl by rememberSaveable { mutableStateOf<String?>(null) }
 	var discard by remember { mutableStateOf(false) }
 	/** What the assistant may receive, captured before its sheet takes the focus. */
 	var aiTargets by remember(controller) { mutableStateOf<Map<AIScope, AITarget>?>(null) }
@@ -118,7 +120,13 @@ fun EditNoteScreen(
 				keyboard?.hide()
 			})
 
-	fun openLink(url: String) {
+	fun followLink(url: String) {
+		if (WebPdfReference.parse(url) != null) {
+			blur()
+			callbacks.flush()
+			openWebPdfUrl = url
+			return
+		}
 		try {
 			require(isOpenableUrl(url))
 			uriHandler.openUri(url)
@@ -160,6 +168,8 @@ fun EditNoteScreen(
 		remember(controller) {
 			object : BlockActions {
 				override fun openReference(noteId: Int, createdAt: Long) = follow(noteId, createdAt)
+
+				override fun openLink(url: String) = followLink(url)
 
 				override fun showBlockMenu(id: String) {
 					if (controller.selecting) controller.toggleSelected(id)
@@ -242,7 +252,14 @@ fun EditNoteScreen(
 			WindowInsets.ime.getBottom(LocalDensity.current) > 0
 	val document = controller.document
 	if (active) {
-		document.files.firstOrNull { it.name == openPdfName && it.isPdf }?.let { pdf ->
+		val url = openWebPdfUrl
+		val reference = remember(url) { url?.let(WebPdfReference::parse) }
+		if (reference != null) {
+			val title = controller.blocks.firstNotNullOfOrNull { block ->
+				(block.content as? BlockContent.Link)?.takeIf { it.url == url }?.title
+			}.orEmpty()
+			WebPdfViewer(reference, title, onClose = { openWebPdfUrl = null })
+		} else document.files.firstOrNull { it.name == openPdfName && it.isPdf }?.let { pdf ->
 			PdfAttachmentViewer(pdf, onClose = { openPdfName = null })
 		}
 	}
@@ -361,7 +378,7 @@ fun EditNoteScreen(
 			onConvert = { convertMenu = true },
 			onCopy = ::copy,
 			onDelete = ::delete,
-			onOpenLink = ::openLink,
+			onOpenLink = ::followLink,
 			onOpenNote = ::follow,
 			onAssistant = openAI,
 			onDismiss = { blockMenu = false },
@@ -401,7 +418,7 @@ fun EditNoteScreen(
 				linkDialog = false
 				controller.link(url, label)
 			},
-			onOpen = ::openLink,
+			onOpen = ::followLink,
 			onRemove = {
 				linkDialog = false
 				if (card != null) controller.delete(card.id) else controller.removeLink()

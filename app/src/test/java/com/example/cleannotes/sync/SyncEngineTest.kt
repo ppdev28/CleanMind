@@ -2,16 +2,62 @@ package com.example.cleannotes.sync
 
 import android.app.Application
 import com.example.cleannotes.data.source.NoteEntity
+import com.example.cleannotes.model.WebPdfReference
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
 class SyncEngineTest {
+    @Test
+    fun webDocumentLinksKeepThePageAndRejectInvalidIds() {
+        val id = "3a80a8a6-6b15-44c3-9012-a94a24a974d9"
+        val embedded = WebPdfReference.parse("cleanmind:document/$id?page=2&mode=page")!!
+        assertEquals(id, embedded.id)
+        assertEquals(2, embedded.page)
+        assertEquals(3, WebPdfReference.parse("#document-$id/page/3")?.page)
+        assertNull(WebPdfReference.parse("cleanmind:document/$id?page=-1")?.page)
+        assertNull(WebPdfReference.parse("cleanmind:document/../$id"))
+        assertNull(WebPdfReference.parse("cleanmind:document/$id/extra"))
+    }
+
+    @Test
+    fun downloadsLinkedPdfWithTheExistingDeviceTokenAndRejectsOtherContent() = runBlocking {
+        val id = "3a80a8a6-6b15-44c3-9012-a94a24a974d9"
+        val reference = WebPdfReference.parse("cleanmind:document/$id")!!
+        val context = RuntimeEnvironment.getApplication()
+        val state = File(context.noBackupFilesDir, "cleanmind-sync.json")
+        val file = File.createTempFile("test-pdf-", ".pdf", context.cacheDir)
+        try {
+            MockWebServer().use { server ->
+                state.writeText(JSONObject().put("token", "test-token")
+                    .put("urls", server.url("/").toString()).toString())
+                server.enqueue(MockResponse().setHeader("Content-Type", "application/pdf").setBody("%PDF-1.7"))
+                SyncEngine.downloadReferencedPdf(context, reference, file)
+                assertEquals("%PDF-1.7", file.readText())
+                val request = server.takeRequest()
+                assertEquals("/api/sync/documents/$id/file", request.path)
+                assertEquals("Bearer test-token", request.getHeader("Authorization"))
+
+                server.enqueue(MockResponse().setHeader("Content-Type", "text/html").setBody("No PDF"))
+                val error = runCatching { SyncEngine.downloadReferencedPdf(context, reference, file) }.exceptionOrNull()
+                assertEquals(WebPdfDownloadException.Reason.UNAVAILABLE, (error as WebPdfDownloadException).reason)
+            }
+        } finally {
+            file.delete()
+            state.delete()
+        }
+    }
+
     @Test
     fun privateNetworksOnly() {
         assertEquals(

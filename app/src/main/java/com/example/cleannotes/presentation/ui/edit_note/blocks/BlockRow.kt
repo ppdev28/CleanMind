@@ -173,6 +173,8 @@ private fun textStyle(
 interface BlockActions {
 	fun openReference(noteId: Int, createdAt: Long)
 
+	fun openLink(url: String)
+
 	fun showBlockMenu(id: String)
 
 	fun showError(message: String)
@@ -501,6 +503,7 @@ private fun MediaBlock(
 				Modifier.fillMaxWidth(),
 				content.title,
 				onError = actions::showError,
+				onClick = { actions.openLink(content.url) },
 			)
 		is BlockContent.NoteReference -> {
 			val target = context.target(content.noteId, content.noteCreatedAt)

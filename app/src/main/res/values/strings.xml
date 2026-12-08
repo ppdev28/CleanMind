@@ -53,4 +53,9 @@
     <string name="pdf_zoom_out">Alejar</string>
     <string name="pdf_reset_zoom">Restablecer zoom (%1$d%%)</string>
     <string name="pdf_zoom_level">%1$d%%</string>
+    <string name="web_pdf_title">PDF de Clean Mind Web</string>
+    <string name="web_pdf_link">Documento de Clean Mind Web</string>
+    <string name="web_pdf_not_linked">Vincula el teléfono con Clean Mind Web desde Ajustes → Sincronización web.</string>
+    <string name="web_pdf_unavailable">Este PDF no está disponible en el servidor vinculado.</string>
+    <string name="web_pdf_connection_error">No se pudo descargar el PDF. Comprueba la conexión con Clean Mind Web y vuelve a intentarlo.</string>
 </resources>

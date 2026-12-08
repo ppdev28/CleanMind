@@ -15,12 +15,14 @@ import com.example.cleannotes.data.source.FolderEntity
 import com.example.cleannotes.data.source.NoteDatabase
 import com.example.cleannotes.data.source.NoteEntity
 import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.model.WebPdfReference
 import com.example.cleannotes.model.folderNameKey
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URI
@@ -38,6 +40,10 @@ import org.json.JSONObject
 @InstallIn(SingletonComponent::class)
 interface SyncDatabaseEntry {
     fun database(): NoteDatabase
+}
+
+internal class WebPdfDownloadException(val reason: Reason) : IOException() {
+    enum class Reason { NOT_LINKED, UNAVAILABLE, CONNECTION }
 }
 
 object SyncEngine {
@@ -220,7 +226,34 @@ object SyncEngine {
         token: String,
         body: ByteArray? = null,
         binary: Boolean = false,
-    ): ByteArray {
+    ): ByteArray = requestWithResponse(urls, route, method, token, body, binary) { connection ->
+        connection.inputStream.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val bytes = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = input.read(bytes)
+                if (count < 0) break
+                total += count
+                require(total <= 32 * 1024 * 1024) { "Respuesta demasiado grande" }
+                output.write(bytes, 0, count)
+            }
+            output.toByteArray()
+        }
+    }
+
+    private class SyncHttpException(val status: Int) :
+        IOException("El servidor respondió $status. Se conservan las notas locales.")
+
+    private fun <T> requestWithResponse(
+        urls: String,
+        route: String,
+        method: String,
+        token: String,
+        body: ByteArray? = null,
+        binary: Boolean = false,
+        readResponse: (HttpURLConnection) -> T,
+    ): T {
         var failure: Exception? = null
         for (url in urls.lines().map(String::trim).filter(String::isNotBlank)) {
             var connection: HttpURLConnection? = null
@@ -247,23 +280,10 @@ object SyncEngine {
                     throw IllegalArgumentException(
                         "Código inválido o dispositivo desvinculado. Vuelve a vincularlo desde Ajustes."
                     )
-                if (code !in 200..299)
-                    throw java.io.IOException(
-                        "El servidor respondió $code. Se conservan las notas locales."
-                    )
-                return connection.inputStream.use { input ->
-                    val output = java.io.ByteArrayOutputStream()
-                    val bytes = ByteArray(8192)
-                    var total = 0
-                    while (true) {
-                        val count = input.read(bytes)
-                        if (count < 0) break
-                        total += count
-                        require(total <= 32 * 1024 * 1024) { "Respuesta demasiado grande" }
-                        output.write(bytes, 0, count)
-                    }
-                    output.toByteArray()
-                }
+                if (code !in 200..299) throw SyncHttpException(code)
+                return readResponse(connection)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: IllegalArgumentException) {
                 throw e
             } catch (e: Exception) {
@@ -273,6 +293,53 @@ object SyncEngine {
             }
         }
         throw failure ?: java.io.IOException("Configura la dirección de tu servidor.")
+    }
+
+    internal suspend fun downloadReferencedPdf(context: Context, reference: WebPdfReference, target: File) {
+        val state = read(context)
+        val token = state.optString("token")
+        val urls = state.optString("urls")
+        val coroutine = currentCoroutineContext()
+        if (token.isBlank() || urls.isBlank())
+            throw WebPdfDownloadException(WebPdfDownloadException.Reason.NOT_LINKED)
+        try {
+            requestWithResponse(urls, "/api/sync/documents/${reference.id}/file", "GET", token) { response ->
+                val size = response.getHeaderField("Content-Length")?.toLongOrNull()
+                val maxSize = 64L * 1024 * 1024
+                if (response.responseCode != 200 ||
+                    !response.contentType.orEmpty().substringBefore(';').trim().equals("application/pdf", true) ||
+                    (size != null && size !in 1..maxSize)
+                ) throw WebPdfDownloadException(WebPdfDownloadException.Reason.UNAVAILABLE)
+                response.inputStream.use { input ->
+                    target.outputStream().use { output ->
+                        val buffer = ByteArray(32 * 1024)
+                        var total = 0L
+                        while (true) {
+                            coroutine.ensureActive()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > maxSize)
+                                throw WebPdfDownloadException(WebPdfDownloadException.Reason.UNAVAILABLE)
+                            output.write(buffer, 0, count)
+                        }
+                        if (total == 0L || (size != null && total != size))
+                            throw IOException("Incomplete PDF")
+                    }
+                }
+            }
+        } catch (e: WebPdfDownloadException) {
+            throw e
+        } catch (e: SyncHttpException) {
+            throw WebPdfDownloadException(
+                if (e.status == 404 || e.status == 403)
+                    WebPdfDownloadException.Reason.UNAVAILABLE else WebPdfDownloadException.Reason.CONNECTION,
+            )
+        } catch (_: IllegalArgumentException) {
+            throw WebPdfDownloadException(WebPdfDownloadException.Reason.NOT_LINKED)
+        } catch (_: IOException) {
+            throw WebPdfDownloadException(WebPdfDownloadException.Reason.CONNECTION)
+        }
     }
 
     private fun safeName(name: String) =

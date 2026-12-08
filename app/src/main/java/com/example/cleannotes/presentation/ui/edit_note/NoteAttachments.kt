@@ -19,6 +19,7 @@ import com.example.cleannotes.R
 import com.example.cleannotes.data.attachments.NoteFiles
 import com.example.cleannotes.data.links.LinkPreviews
 import com.example.cleannotes.model.NoteFile
+import com.example.cleannotes.model.WebPdfReference
 import com.example.cleannotes.presentation.ui.design.MindIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -125,6 +126,7 @@ fun LinkCard(
 ) {
 	val context = LocalContext.current
 	val uriHandler = LocalUriHandler.current
+	val linkedDocument = remember(url) { WebPdfReference.parse(url) != null }
 	var preview by remember(url) { mutableStateOf(LinkPreviews.fallback(url)) }
 	var loading by remember(url) { mutableStateOf(url.startsWith("http", ignoreCase = true)) }
 	LaunchedEffect(url) {
@@ -153,10 +155,12 @@ fun LinkCard(
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
-			Icon(MindIcons.Link, null)
+			Icon(if (linkedDocument && label.endsWith(".pdf", ignoreCase = true)) MindIcons.PictureAsPdf else MindIcons.Link, null)
 			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+				val title = if (linkedDocument && label.isBlank()) stringResource(R.string.web_pdf_link)
+				else label.ifBlank { preview.title }.ifBlank { url }
 				Text(
-					label.ifBlank { preview.title }.ifBlank { url },
+					title,
 					style = MaterialTheme.typography.titleSmall,
 					maxLines = 2,
 				)
@@ -166,8 +170,8 @@ fun LinkCard(
 						style = MaterialTheme.typography.bodySmall,
 						maxLines = 3,
 					)
-				val host = preview.host.ifBlank { url }
-				if (label.ifBlank { preview.title } != host)
+				val host = if (linkedDocument) stringResource(R.string.web_pdf_link) else preview.host.ifBlank { url }
+				if (title != host)
 					Text(host, style = MaterialTheme.typography.labelSmall, maxLines = 1)
 			}
 			if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)

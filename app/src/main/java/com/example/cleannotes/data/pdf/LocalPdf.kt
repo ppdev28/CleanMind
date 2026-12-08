@@ -8,7 +8,9 @@ import android.graphics.Bitmap
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
-import com.example.cleannotes.data.attachments.NoteFiles
+import com.example.cleannotes.model.WebPdfReference
+import com.example.cleannotes.sync.SyncEngine
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +29,7 @@ internal class LocalPdf(private val document: IPdfDocument, val pageCount: Int) 
 }
 
 /** Keeps the service bound only while the reader is open, including its page renders. */
-internal suspend fun readLocalPdf(context: Context, name: String, onOpen: (LocalPdf) -> Unit) {
+internal suspend fun readLocalPdf(context: Context, file: File, onOpen: (LocalPdf) -> Unit) {
 	val connected = CompletableDeferred<IPdfRenderService?>()
 	val disconnected = CompletableDeferred<Unit>()
 	val connection = object : ServiceConnection {
@@ -54,7 +56,6 @@ internal suspend fun readLocalPdf(context: Context, name: String, onOpen: (Local
 		val service = withTimeoutOrNull(10_000) { connected.await() }
 			?: throw IOException("PDF service unavailable")
 		val pdf = withContext(Dispatchers.IO) {
-			val file = NoteFiles.file(context, name)
 			val opened = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use(service::open)
 				?: throw IOException("Invalid PDF")
 			document = opened
@@ -73,5 +74,20 @@ internal suspend fun readLocalPdf(context: Context, name: String, onOpen: (Local
 		} finally {
 			if (bindingRequested) context.unbindService(connection)
 		}
+	}
+}
+
+internal suspend fun readWebPdf(context: Context, reference: WebPdfReference, onOpen: (LocalPdf) -> Unit) {
+	var temporary: File? = null
+	try {
+		val file = withContext(Dispatchers.IO) {
+			File.createTempFile("web-pdf-", ".pdf", context.cacheDir).also {
+				temporary = it
+				SyncEngine.downloadReferencedPdf(context, reference, it)
+			}
+		}
+		readLocalPdf(context, file, onOpen)
+	} finally {
+		withContext(Dispatchers.IO + NonCancellable) { temporary?.delete() }
 	}
 }
