@@ -231,29 +231,20 @@ class BlockEditorUiTest {
 	}
 
 	@Test
-	fun editingDetailsUsesTheMenuInsteadOfAPropertiesRow() {
-		show(
-			note(block("Texto")),
-			editorContext =
-				EditorContext(
-					loaded = true,
-					folders = listOf(NoteFolder(3, "Trabajo")),
-					folderId = 3,
-				),
-		)
-		compose.onNodeWithText("Trabajo").assertDoesNotExist()
-		compose.onNodeWithText("Etiquetas").assertDoesNotExist()
+	fun theTagSheetOnlyEditsTags() {
+		show(note(block("Texto")).copy(subtitle = "Resumen", tags = listOf("previa")))
 		compose.onNodeWithText("Propiedades").assertDoesNotExist()
-		noteAction("Editar detalles")
-		compose.onNodeWithText("Etiquetas").assertExists()
+		compose.onNodeWithText("Etiquetas").assertDoesNotExist()
+		noteAction("Tag")
+		compose.onNodeWithText("Etiquetas").assertIsDisplayed()
+		compose.onNodeWithText("Icono").assertDoesNotExist()
+		compose.onNodeWithContentDescription("Subtítulo").assertDoesNotExist()
 		compose.onNodeWithContentDescription("Nueva etiqueta").performTextInput("idea,")
 		compose.waitForIdle()
+		assertEquals(listOf("previa", "idea"), latest().tags)
+		compose.onNodeWithText("#previa").performClick()
+		compose.waitForIdle()
 		assertEquals(listOf("idea"), latest().tags)
-		compose.onNodeWithText("🌱").performScrollTo().performClick()
-		compose.waitForIdle()
-		assertEquals("🌱", latest().icon)
-		compose.onNodeWithContentDescription("Subtítulo").performTextInput("Resumen")
-		compose.waitForIdle()
 		assertEquals("Resumen", latest().subtitle)
 		assertEquals(listOf("Texto"), blocks.map { it.text })
 	}
@@ -267,7 +258,7 @@ class BlockEditorUiTest {
 				"Compartir o exportar",
 				"Recordatorio",
 				"Mover a carpeta",
-				"Editar detalles",
+				"Tag",
 				"Seleccionar bloques",
 			)
 			.forEach { compose.onNodeWithText(it).assertExists() }

@@ -32,7 +32,7 @@ El botón **✦** abre el panel del asistente desde Inicio, Notas, Recordar y Bu
 
 | | Crear | Leer | Cambiar | Eliminar |
 | --- | --- | --- | --- | --- |
-| Notas | Título, texto, casillas, carpeta y etiquetas | Buscar, listar por carpeta, etiqueta o fecha, abrir | Título, subtítulo, icono, etiquetas, carpeta, fijar | Sí |
+| Notas | Título, texto, casillas, carpeta y etiquetas | Buscar, listar por carpeta, etiqueta o fecha, abrir | Título, subtítulo, etiquetas, carpeta, fijar | Sí |
 | Contenido de una nota | Bloques nuevos en cualquier punto | Bloques numerados | Texto, tipo, casilla, sangría y orden | Bloques |
 | Tareas y recordatorios | Con o sin aviso | Pendientes, completadas, plan del día | Título, detalle, fecha, repetición, completar y reabrir; aviso en una nota | Sí |
 | Carpetas | Sí | Con número de notas | Renombrar | Sí; sus notas se conservan |

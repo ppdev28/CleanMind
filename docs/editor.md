@@ -7,9 +7,9 @@ El editor de notas trata cada nota como un documento formado por bloques ordenad
 | Región | Contenido |
 | --- | --- |
 | Controles superiores | Volver, estado de guardado y **Más opciones**. |
-| Documento | Título, icono y subtítulo si se han añadido, y bloques para escribir. Tocar bajo el texto sigue escribiendo al final. |
+| Documento | Título, subtítulo si se ha añadido y bloques para escribir. Tocar bajo el texto sigue escribiendo al final. |
 | Barra inferior | Herramientas de escritura, formato de texto y selección de bloques. |
-| Hoja inferior | **Más opciones** abre las acciones de la nota. **Editar detalles** permite cambiar el subtítulo, el icono y las etiquetas. |
+| Hoja inferior | **Más opciones** abre las acciones de la nota. **Tag** permite añadir y quitar etiquetas. |
 
 Selecciona texto para ver los estilos inline en la barra inferior. Para trabajar con varios bloques, usa **Más opciones → Seleccionar bloques** y márcalos. La barra muestra las acciones para moverlos, cambiar su nivel, convertirlos, duplicarlos, copiarlos o eliminarlos.
 
@@ -90,7 +90,7 @@ Los bloques se guardan **dentro** del documento de cada nota (`Note.content`). R
 ```text
 NoteDocument
   blocks: List<Block>?   null en el formato anterior
-  icon, tags             opcionales
+  tags                  opcionales
   subtitle, reminder, files, pinned, espaciado…
 Block
   id          estable; no cambia al editar, convertir ni mover
@@ -169,7 +169,7 @@ El detalle y los resultados están en [Pruebas](pruebas.md).
 - Máximo cinco niveles. No hay tablas.
 - Deshacer no cubre título, propiedades, adjuntos ni espaciado.
 - Los títulos 4–6 antiguos conservan su tamaño, pero ya no se crean.
-- Etiquetas e icono se ven en el editor; las etiquetas se pueden buscar. Las tarjetas y filtros de otras pantallas no cambian.
+- Consulta y edita las etiquetas en **Más opciones → Tag**. También puedes buscar notas por etiqueta.
 - No hay vista de *backlinks*. El selector de referencias no incluye recordatorios.
 - Los archivos privados sin referencia siguen sin limpieza automática.
 - Sin probar: respuestas reales de Gemini, TalkBack, ratón o escritorio, teléfonos físicos y dispositivos con Android anterior al 15.

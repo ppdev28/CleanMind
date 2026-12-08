@@ -257,7 +257,7 @@ class OrganizationCrudTest {
 	}
 
 	@Test
-	fun `tags and icons are set renamed and removed`() = runTest {
+	fun `tags are set renamed and removed`() = runTest {
 		world.note(1, "Uno")
 		world.note(2, "Dos")
 		listOf(1, 2).forEach {
@@ -279,20 +279,18 @@ class OrganizationCrudTest {
 		assertTrue(remove.destructive)
 		apply(remove)
 		assertEquals(listOf("Hogar"), document(1).tags)
-		perform(call("update_note", "id" to 1, "icon" to "🌱", "subtitle" to "Sub"))
+		perform(call("update_note", "id" to 1, "subtitle" to "Sub"))
 		perform(
 			call(
 				"update_note",
 				"id" to 1,
-				"icon" to "",
 				"subtitle" to "",
 				"tags" to emptyList<String>(),
 			)
 		)
-		assertEquals("", document(1).icon)
 		assertEquals("", document(1).subtitle)
 		assertTrue(document(1).tags.isEmpty())
-		assertTrue(tool(call("update_note", "id" to 1, "icon" to "")) is ToolOutcome.Failure)
+		assertTrue(tool(call("update_note", "id" to 1, "subtitle" to "")) is ToolOutcome.Failure)
 		assertTrue(tool(call("rename_tag", "tag" to "no", "new_name" to "x")) is ToolOutcome.Failure)
 	}
 

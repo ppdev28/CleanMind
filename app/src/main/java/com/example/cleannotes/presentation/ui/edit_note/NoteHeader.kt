@@ -19,14 +19,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.model.normalizedTags
 import com.example.cleannotes.presentation.ui.design.MindIcons
 import com.example.cleannotes.presentation.ui.edit_note.blocks.BlockGutter
-import java.text.DateFormat
-
-private val icons = listOf("🌱", "💡", "✅", "📌", "📚", "🧠", "✨", "🎯", "🛠️", "❤️")
 
 /** Adds the comma separated tags in [value]. */
 internal fun addTag(tags: List<String>, value: String): List<String> =
@@ -35,7 +31,7 @@ internal fun addTag(tags: List<String>, value: String): List<String> =
 @Composable
 internal fun NoteHeader(
 	title: String,
-	document: NoteDocument,
+	subtitle: String,
 	enabled: Boolean,
 	onTitle: (String) -> Unit,
 	onNext: () -> Unit,
@@ -44,8 +40,6 @@ internal fun NoteHeader(
 		Modifier.fillMaxWidth().padding(horizontal = BlockGutter).padding(bottom = 12.dp),
 		verticalArrangement = Arrangement.spacedBy(4.dp),
 	) {
-		if (document.icon.isNotEmpty())
-			Text(document.icon, fontSize = 32.sp, lineHeight = 42.sp)
 		HeaderField(
 			title,
 			{ value ->
@@ -62,59 +56,12 @@ internal fun NoteHeader(
 			ImeAction.Next,
 			onNext,
 		)
-		if (document.subtitle.isNotBlank())
+		if (subtitle.isNotBlank())
 			Text(
-				document.subtitle,
+				subtitle,
 				style = MaterialTheme.typography.bodyMedium,
 				color = MaterialTheme.colorScheme.onSurfaceVariant,
 			)
-	}
-}
-
-@Composable
-internal fun NoteDetailsSheet(
-	document: NoteDocument,
-	context: EditorContext,
-	enabled: Boolean,
-	onDocument: ((NoteDocument) -> NoteDocument) -> Unit,
-	onDismiss: () -> Unit,
-) {
-	EditorSheet("Detalles de la nota", onDismiss) {
-		Property("Subtítulo") {
-			HeaderField(
-				document.subtitle,
-				{ value -> onDocument { it.copy(subtitle = value) } },
-				"Opcional",
-				"Subtítulo",
-				MaterialTheme.typography.bodyMedium,
-				enabled,
-			)
-		}
-		Property("Icono") {
-			Row(Modifier.horizontalScroll(rememberScrollState())) {
-				icons.forEach { icon ->
-					FilterChip(
-						selected = document.icon == icon,
-						onClick = {
-							onDocument { it.copy(icon = if (it.icon == icon) "" else icon) }
-						},
-						label = { Text(icon) },
-						enabled = enabled,
-						modifier = Modifier.padding(end = 8.dp),
-					)
-				}
-			}
-		}
-		Property("Etiquetas") { TagEditor(document.tags, enabled, onDocument) }
-		context.createdAt?.let { created ->
-			val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-			Text(
-				"Creada: ${format.format(created)}" +
-					context.updatedAt?.let { "\nEditada: ${format.format(it)}" }.orEmpty(),
-				style = MaterialTheme.typography.bodySmall,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-			)
-		}
 	}
 }
 
@@ -162,22 +109,11 @@ private fun HeaderField(
 }
 
 @Composable
-private fun Property(label: String, content: @Composable () -> Unit) {
-	Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-		Text(
-			label,
-			style = MaterialTheme.typography.labelMedium,
-			color = MaterialTheme.colorScheme.onSurfaceVariant,
-		)
-		content()
-	}
-}
-
-@Composable
-private fun TagEditor(
+internal fun NoteTagSheet(
 	tags: List<String>,
 	enabled: Boolean,
 	onDocument: ((NoteDocument) -> NoteDocument) -> Unit,
+	onDismiss: () -> Unit,
 ) {
 	var draft by rememberSaveable { mutableStateOf("") }
 	fun commit() {
@@ -185,42 +121,44 @@ private fun TagEditor(
 		draft = ""
 		if (value.isNotBlank()) onDocument { it.copy(tags = addTag(it.tags, value)) }
 	}
-	if (tags.isNotEmpty())
-		Row(
-			Modifier.horizontalScroll(rememberScrollState()),
-			horizontalArrangement = Arrangement.spacedBy(8.dp),
-		) {
-			tags.forEach { tag ->
-				InputChip(
-					selected = false,
-					enabled = enabled,
-					onClick = { onDocument { it.copy(tags = it.tags - tag) } },
-					label = { Text("#$tag") },
-					trailingIcon = {
-						Icon(MindIcons.Close, "Quitar etiqueta $tag", Modifier.size(16.dp))
-					},
+	EditorSheet("Etiquetas", onDismiss) {
+		if (tags.isNotEmpty())
+			Row(
+				Modifier.horizontalScroll(rememberScrollState()),
+				horizontalArrangement = Arrangement.spacedBy(8.dp),
+			) {
+				tags.forEach { tag ->
+					InputChip(
+						selected = false,
+						enabled = enabled,
+						onClick = { onDocument { it.copy(tags = it.tags - tag) } },
+						label = { Text("#$tag") },
+						trailingIcon = {
+							Icon(MindIcons.Close, "Quitar etiqueta $tag", Modifier.size(16.dp))
+						},
+					)
+				}
+			}
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			Box(Modifier.weight(1f)) {
+				HeaderField(
+					draft,
+					{ if (it.endsWith(',')) {
+							draft = it.dropLast(1)
+							commit()
+						} else draft = it },
+					"Añadir etiqueta",
+					"Nueva etiqueta",
+					MaterialTheme.typography.bodyMedium,
+					enabled,
+					imeAction = ImeAction.Done,
+					onNext = ::commit,
+					modifier = Modifier.heightIn(min = 32.dp),
 				)
 			}
-		}
-	Row(verticalAlignment = Alignment.CenterVertically) {
-		Box(Modifier.weight(1f)) {
-			HeaderField(
-				draft,
-				{ if (it.endsWith(',')) {
-						draft = it.dropLast(1)
-						commit()
-					} else draft = it },
-				"Añadir etiqueta",
-				"Nueva etiqueta",
-				MaterialTheme.typography.bodyMedium,
-				enabled,
-				imeAction = ImeAction.Done,
-				onNext = ::commit,
-				modifier = Modifier.heightIn(min = 32.dp),
-			)
-		}
-		IconButton(onClick = ::commit, enabled = enabled && draft.isNotBlank()) {
-			Icon(MindIcons.Add, "Añadir etiqueta")
+			IconButton(onClick = ::commit, enabled = enabled && draft.isNotBlank()) {
+				Icon(MindIcons.Add, "Añadir etiqueta")
+			}
 		}
 	}
 }

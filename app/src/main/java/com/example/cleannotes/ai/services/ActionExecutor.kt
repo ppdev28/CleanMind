@@ -97,7 +97,6 @@ constructor(
 					document.copy(
 						subtitle = action.subtitle?.trim() ?: document.subtitle,
 						tags = action.tags?.let(::normalizedTags) ?: document.tags,
-						icon = action.icon?.trim() ?: document.icon,
 					)
 				save(
 					note.copy(

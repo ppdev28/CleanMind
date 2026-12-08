@@ -110,7 +110,7 @@ internal object NoteTools {
 			},
 			AITool(
 				"update_note",
-				"Propone cambiar el título, subtítulo, etiquetas o icono de una nota, o añadir " +
+				"Propone cambiar el título, subtítulo o etiquetas de una nota, o añadir " +
 					"texto al final. Para reescribir o borrar contenido usa edit_note_content.",
 				JsonSchema.obj(
 					id,
@@ -118,7 +118,6 @@ internal object NoteTools {
 					"subtitle" to JsonSchema.string("Subtítulo nuevo.", 200),
 					"append_text" to JsonSchema.string("Texto que se añade al final.", 4_000),
 					tags("Todas las etiquetas que debe tener: sustituyen a las actuales; [] las quita."),
-					"icon" to JsonSchema.string("Un emoji; vacío quita el icono.", 8),
 					required = listOf("id"),
 				),
 				needsNotes,
@@ -133,7 +132,6 @@ internal object NoteTools {
 						args.textsOrNull("tags")
 							?.let(::normalizedTags)
 							?.takeIf { it != note.document.tags },
-						args.raw("icon")?.takeIf { it != note.document.icon },
 					)
 				if (action == AIAction.UpdateNote(action.targetId))
 					throw ToolFailure("Indica qué cambiar.")

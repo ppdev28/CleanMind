@@ -27,7 +27,7 @@ Con el bloqueo activo se oculta la vista previa en Recientes. En Android 12L y a
 1. Pulsa el botón flotante **Nueva nota**, abajo a la derecha.
 2. Elige **Nueva nota** en la hoja de creación. El cursor ya está en el cuerpo: empieza a escribir.
 3. El título es opcional; si lo dejas vacío, la app utiliza la primera línea legible al guardar.
-4. Escribe `/` o pulsa **Añadir bloque** en la barra inferior para insertar títulos, listas o tareas. **Más opciones** da acceso a los detalles de la nota, la carpeta y el recordatorio.
+4. Escribe `/` o pulsa **Añadir bloque** en la barra inferior para insertar títulos, listas o tareas. **Más opciones → Tag** permite añadir y quitar etiquetas. Desde el mismo menú puedes mover la nota a una carpeta o configurar un recordatorio.
 5. Comprueba el estado de guardado en la barra superior o pulsa la flecha de volver, que guarda y cierra.
 
 También puedes crear la primera nota desde el botón del estado vacío.

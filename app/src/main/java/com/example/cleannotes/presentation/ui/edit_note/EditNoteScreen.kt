@@ -94,7 +94,7 @@ fun EditNoteScreen(
 	val dictate = rememberVoiceDictation(controller::insertText) { media.error = it }
 
 	var noteMenu by rememberSaveable { mutableStateOf(false) }
-	var detailsMenu by rememberSaveable { mutableStateOf(false) }
+	var tagMenu by rememberSaveable { mutableStateOf(false) }
 	var reminder by rememberSaveable { mutableStateOf(false) }
 	var share by rememberSaveable { mutableStateOf(false) }
 	var addMenu by rememberSaveable { mutableStateOf(false) }
@@ -250,7 +250,7 @@ fun EditNoteScreen(
 					controller.update { it.copy(pinned = !it.pinned) }
 				}
 			)
-			add(NoteAction("Editar detalles", MindIcons.EditNote) { blur(); detailsMenu = true })
+			add(NoteAction("Tag", MindIcons.Label) { blur(); tagMenu = true })
 			add(NoteAction("Mover a carpeta", MindIcons.FolderOpen) { blur(); folderMenu = true })
 			add(NoteAction("Recordatorio", MindIcons.Notifications) { blur(); reminder = true })
 			if (!controller.selecting)
@@ -266,8 +266,8 @@ fun EditNoteScreen(
 		}
 		NoteActionsSheet(listOf(noteActions, sharingActions, listOf(deleteNote))) { noteMenu = false }
 	}
-	if (detailsMenu)
-		NoteDetailsSheet(document, editorContext, enabled, controller::update) { detailsMenu = false }
+	if (tagMenu)
+		NoteTagSheet(document.tags, enabled, controller::update) { tagMenu = false }
 
 	if (discard)
 		AlertDialog(
@@ -532,7 +532,7 @@ fun EditNoteScreen(
 					header = {
 						NoteHeader(
 							state.title,
-							document,
+							document.subtitle,
 							enabled,
 							onTitle = { event(EditNoteEvent.EnteredTitle(it)) },
 							onNext = {
