@@ -11,6 +11,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -142,6 +143,7 @@ fun NotebookScreen(
 	onClearDeletionError: () -> Unit = {},
 	/** Entry point to the assistant, absent while the AI is disabled. */
 	onAssistant: (() -> Unit)? = null,
+	studyContent: @Composable (Dp) -> Unit = {},
 ) {
 	var searchFocusRequest by rememberSaveable { mutableIntStateOf(0) }
 	val topBarScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
@@ -280,7 +282,7 @@ fun NotebookScreen(
 					onToggleLayout = when (state.selectedTab) {
 						NotesTab.HOME -> ({ homeGrid = !homeGrid })
 						NotesTab.NOTES, NotesTab.SEARCH -> ({ grid = !grid })
-						NotesTab.REMINDERS -> null
+						NotesTab.REMINDERS, NotesTab.STUDY -> null
 					},
 					gridLayout = gridLayout,
 					layoutLabel = if (gridLayout) "Ver como lista" else "Ver en cuadrícula",
@@ -290,6 +292,7 @@ fun NotebookScreen(
 							NotesTab.NOTES -> stringResource(R.string.notes)
 							NotesTab.REMINDERS -> "Recordatorios"
 							NotesTab.SEARCH -> stringResource(R.string.search)
+							NotesTab.STUDY -> stringResource(R.string.study)
 						},
 				)
 				HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
@@ -309,8 +312,9 @@ fun NotebookScreen(
 			}
 		},
 		bottomBar = {
-			val assistant = onAssistant.takeUnless { selecting }
-			if (!keyboardVisible) Box(
+			val showNoteActions = !selecting && state.selectedTab != NotesTab.STUDY
+			val assistant = onAssistant.takeIf { showNoteActions }
+			if (!keyboardVisible) BoxWithConstraints(
 				Modifier
 					.fillMaxWidth()
 					.padding(top = BottomFade)
@@ -321,9 +325,12 @@ fun NotebookScreen(
 					),
 				contentAlignment = Alignment.TopCenter,
 			) {
+				val compact = maxWidth < 356.dp
+				val sidePadding = if (compact && showNoteActions)
+					((maxWidth - 312.dp) / 2).coerceIn(0.dp, 20.dp) else 20.dp
 				Row(
-					Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-					horizontalArrangement = Arrangement.spacedBy(12.dp),
+					Modifier.padding(horizontal = sidePadding, vertical = 10.dp),
+					horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
 					verticalAlignment = Alignment.Bottom,
 				) {
 					NotebookBottomBar(
@@ -335,7 +342,7 @@ fun NotebookScreen(
 						modifier = Modifier.weight(1f, fill = false),
 						enabled = !selecting && active && !state.deletion.busy,
 					)
-					if (!selecting) Column(
+					if (showNoteActions) Column(
 						horizontalAlignment = Alignment.CenterHorizontally,
 						verticalArrangement = Arrangement.spacedBy(BottomFabSpacing),
 					) {
@@ -420,6 +427,8 @@ fun NotebookScreen(
 									selectedIds = selection,
 									bottomSpace = listEnd,
 								)
+
+								selectedTab == NotesTab.STUDY -> studyContent(listEnd)
 
 								notesTab -> {
 									val listLayoutState = rememberLazyStaggeredGridState()

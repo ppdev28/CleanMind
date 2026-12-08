@@ -10,10 +10,11 @@ Clean Mind permite guardar ideas y apuntes personales en Android. No necesitas u
 | Notas | Notas normales, sin incluir recordatorios.                                               |
 | Recordar | Acceso a la colección de recordatorios. Su pantalla se titula «Recordatorios».           |
 | Buscar | Resultados por título o contenido.                                                       |
+| Estudio | Cuadernos, temario, progreso de repaso y apuntes vinculados.                              |
 | Editor | Cabecera con título y propiedades, bloques, estado de guardado y barra de herramientas.  |
 | Ajustes | Apariencia, IA, almacenamiento, bloqueo biométrico , sincronización web y recordatorios. |
 
-La barra inferior es una píldora flotante con los iconos de **Cuaderno, Notas, Recordar y Buscar**. La pestaña activa se distingue por su fondo de alto contraste. El botón con el icono de un lápiz escribiendo está a su derecha, en la misma fila, y abre una hoja con **Nueva nota** y **Nuevo recordatorio** desde cualquier pestaña. Con la IA activada, el botón **✦** aparece justo encima de **Nueva nota** y abre el panel del asistente. El contenido se desvanece al pasar por detrás. Buscar enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, los botones se ocultan y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera se oculta al bajar y reaparece al llegar al inicio. La cabecera da acceso directo a **Ajustes**. En Cuaderno, Notas y Buscar, el botón de lista o cuadrícula aparece junto al engranaje.
+La barra inferior es una píldora flotante con los iconos de **Inicio, Notas, Recordar, Buscar y Estudio**. La pestaña activa se distingue por su fondo de alto contraste. **Estudio** reúne las acciones de creación en sus pantallas. En las demás pestañas, el lápiz de la derecha abre una hoja con **Nueva nota** y **Nuevo recordatorio**. Con la IA activada, el botón **✦** aparece encima del lápiz y abre el asistente. Buscar enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, los botones se ocultan y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera da acceso directo a **Ajustes**. En Inicio, Notas y Buscar, el botón de lista o cuadrícula aparece junto al engranaje.
 
 ## Bloqueo biométrico
 
@@ -94,6 +95,18 @@ Abre **Buscar** y escribe una parte del título o del contenido. La búsqueda:
 
 El botón de borrar vacía la consulta. Si no hay resultados, prueba con un fragmento más corto o con otra palabra.
 
+## Estudio
+
+Abre **Estudio** en la barra inferior y toca **Nuevo cuaderno**. Dale un nombre y, si te ayuda a orientar el repaso, añade un objetivo.
+
+Dentro del cuaderno, usa **Nuevo tema** para organizar el temario. Puedes reordenar, renombrar o eliminar temas desde su menú. Abre un tema para marcarlo como **Pendiente**, **En curso** o **Repasado**. **Siguiente tema** abre el primero del temario que aún está por repasar.
+
+En cada tema puedes buscar y vincular notas de la biblioteca o escribir un **Nuevo apunte** con el editor. Una nota puede aparecer en varios temas. Al desvincularla o eliminar su tema, la nota sigue en la biblioteca. Si la nota se borra, el tema muestra **Nota no disponible** y permite quitar ese vínculo.
+
+Con Gemini configurado, **Crear cuaderno con IA** y **Añadir temas con IA** preparan un temario editable. Para ampliar uno existente, activa el permiso para consultar notas en Ajustes de IA. Gemini recibe tu petición y, en ese caso, el nombre, el objetivo y los títulos del cuaderno. Los temas nuevos empiezan como **Pendiente**.
+
+Cuando Android está vinculado a un servidor compatible, los cuadernos, el temario, el progreso y los vínculos se sincronizan en ambos sentidos. Puedes seguir editándolos sin conexión. Si el mismo cuaderno cambia a la vez en Web y Android, se conserva una copia del conflicto. Los apuntes siguen formando parte de la biblioteca.
+
 ## Eliminar
 
 Mantén pulsada una tarjeta o un recordatorio para seleccionarlo y toca los demás elementos que quieras añadir. La barra muestra el total y ofrece **Seleccionar visibles**, **Eliminar seleccionados** y cancelar. El filtro actual limita qué añade Seleccionar visibles. Confirma **Eliminar selección** en el diálogo; cancelar no borra nada. Un error mantiene la selección para reintentar y los controles se bloquean mientras se completa la operación. Borrar recordatorios cancela sus notificaciones programadas.
@@ -130,7 +143,7 @@ Las notas se guardan localmente y se pueden consultar sin conexión. Android pue
 
 1. En Clean Mind Web, abre **Ajustes → Dispositivos y sincronización → Vincular dispositivo** para generar un código temporal.
 2. En Android, abre **Ajustes → Sincronización web** e introduce la dirección de tu servidor. Puedes añadir una segunda dirección en otra línea para alternar entre Tailscale y Wi-Fi local.
-3. Introduce el código y pulsa **Vincular**. El estado muestra cuándo terminó el primer intercambio. Puedes pulsar **Sincronizar** para pedir otro.
+3. Pulsa **Escanear QR** para rellenar los campos con el QR de la web. También puedes escribir las direcciones y el código manualmente. Revisa los campos y pulsa **Vincular** para iniciar el intercambio. El estado muestra cuándo terminó. Puedes pulsar **Sincronizar** para pedir otro.
 
 Las notas y recordatorios se guardan primero en el dispositivo y se intercambian en ambos sentidos cuando hay conexión. La app busca cambios cada 20 segundos en primer plano con el editor cerrado. En segundo plano, Android decide cuándo ejecutar el trabajo periódico. Si se edita la misma nota en ambos lados, el servidor conserva una copia del conflicto. Puedes desvincular el dispositivo desde Android conservando sus notas locales o revocar su acceso desde la web.
 

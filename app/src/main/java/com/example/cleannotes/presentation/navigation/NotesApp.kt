@@ -24,6 +24,8 @@ import com.example.cleannotes.model.ThemeMode
 import com.example.cleannotes.presentation.notebook.NotesTab
 import com.example.cleannotes.presentation.notebook.NotebookScreen
 import com.example.cleannotes.presentation.notebook.NotesViewModel
+import com.example.cleannotes.presentation.study.StudyScreen
+import com.example.cleannotes.presentation.study.StudyViewModel
 import com.example.cleannotes.presentation.ui.ai.AIAssistantHost
 import com.example.cleannotes.presentation.ui.ai.AISettingsCallbacks
 import com.example.cleannotes.presentation.ui.ai.AISettingsScreen
@@ -168,6 +170,17 @@ fun NotesApp(
 											open(Destination.Editor(quickCapture = true))
 										},
 										onAssistant = openAssistant,
+										studyContent = { bottomSpace ->
+											StudyScreen(
+												hiltViewModel<StudyViewModel>(),
+												bottomSpace = bottomSpace,
+												active = backStack.lastOrNull() == Destination.Notebook &&
+													state.selectedTab == NotesTab.STUDY,
+												onOpenNote = openNote,
+												onCreateNote = { open(Destination.Editor(studyTopicId = it)) },
+												onAISettings = { open(Destination.AISettings) },
+											)
+										},
 									)
 								}
 							}
@@ -211,7 +224,7 @@ fun NotesApp(
 								val viewModel =
 									hiltViewModel<EditNoteViewModel, EditNoteViewModel.Factory>(
 										creationCallback = {
-											it.create(destination.noteId, destination.isReminder)
+											it.create(destination.noteId, destination.isReminder, destination.studyTopicId)
 										}
 									)
 								val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -289,4 +302,5 @@ private fun NotesTab.assistantScreen() =
 		NotesTab.NOTES -> AIScreen.NOTES
 		NotesTab.REMINDERS -> AIScreen.REMINDERS
 		NotesTab.SEARCH -> AIScreen.SEARCH
+		NotesTab.STUDY -> AIScreen.HOME
 	}

@@ -171,11 +171,11 @@ class SmartFeaturesTest {
 	}
 
 	@Test
-	fun `focused features require their permission before sending`() = runTest {
+	fun `focused library features require their permission before sending`() = runTest {
 		val closed = AIWorld(AISettings(enabled = true))
 		closed.note(1, "Privada")
 		AIMode.entries
-			.filter { it != AIMode.ASK }
+			.filter { it != AIMode.ASK && it != AIMode.STUDY_OUTLINE }
 			.forEach {
 				assertEquals(
 					it.name,

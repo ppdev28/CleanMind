@@ -15,8 +15,8 @@ android {
 		minSdk = 24
 		targetSdk = 36
 
-		versionCode = 2
-		versionName = "1.1.0"
+		versionCode = 5
+		versionName = "1.2.0"
 
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 	}
@@ -48,6 +48,7 @@ android {
 
 dependencies {
 	implementation(libs.jsoup)
+	implementation(libs.zxing.android)
 	implementation(libs.okhttp)
 	testImplementation(libs.okhttp.mockwebserver)
 	implementation(libs.commonmark)

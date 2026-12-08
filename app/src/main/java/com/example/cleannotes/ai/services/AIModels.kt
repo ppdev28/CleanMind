@@ -16,6 +16,7 @@ enum class AIMode {
 	PRIORITIZE,
 	SUMMARIZE,
 	EDIT,
+	STUDY_OUTLINE,
 }
 
 data class AICommand(
@@ -26,6 +27,7 @@ data class AICommand(
 	val stepMinutes: Int = 15,
 	/** The content of an [AIMode.EDIT] request. */
 	val edit: EditorRequest? = null,
+	val studyNotebook: com.example.cleannotes.study.StudyNotebook? = null,
 ) {
 	override fun toString() = "AICommand(mode=$mode, prompt=[REDACTED])"
 }
@@ -40,6 +42,7 @@ data class AIOutcome(
 	val usage: AIUsage = AIUsage(),
 	val notice: String? = null,
 	val draft: EditorDraft? = null,
+	val studyDraft: com.example.cleannotes.study.StudyOutline? = null,
 )
 
 sealed interface AIUpdate {

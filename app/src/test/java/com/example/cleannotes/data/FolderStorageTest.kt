@@ -32,7 +32,7 @@ class FolderStorageTest {
 		}
 		val db =
 			Room.databaseBuilder(context, NoteDatabase::class.java, name)
-				.addMigrations(NoteDatabase.MIGRATION_3_4)
+				.addMigrations(NoteDatabase.MIGRATION_3_4, NoteDatabase.MIGRATION_4_5, NoteDatabase.MIGRATION_5_6)
 				.build()
 		try {
 			assertEquals(
