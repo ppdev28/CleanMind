@@ -2,6 +2,7 @@ package com.example.cleannotes.sync
 
 import android.app.Application
 import androidx.room.Room
+import com.example.cleannotes.data.repository.NoteRepositoryImpl
 import com.example.cleannotes.data.source.NoteDatabase
 import com.example.cleannotes.data.source.NoteEntity
 import com.example.cleannotes.study.StudyRepository
@@ -10,7 +11,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.json.JSONArray
 import org.json.JSONObject
@@ -80,6 +83,28 @@ class StudySyncTest {
             }, { true })
             assertTrue(repository.observeNotebooks().first().isEmpty())
             assertEquals(note, db.noteDao.getNoteById(3))
+        }
+    }
+
+    @Test
+    fun receivingAndRemovingARemoteLinkUpdatesTheObservedGeneralLibrary() = runBlocking {
+        Room.inMemoryDatabaseBuilder(context, NoteDatabase::class.java).build().use { db ->
+            db.noteDao.insertNote(note)
+            val notes = NoteRepositoryImpl(db.noteDao, context)
+            val study = StudyRepository(db)
+            val updates = notes.observeLibrary().produceIn(this)
+            try {
+                assertEquals(listOf(note.toNote()), withTimeout(10_000) { updates.receive() }.generalNotes)
+                sync(db).exchange({ response(remote) }, { true })
+                val linked = withTimeout(10_000) { updates.receive() }
+                assertTrue(linked.generalNotes.isEmpty())
+                val link = study.observeNotebooks().first().single().topics.first().notes.single { it.noteId == 3 }
+                assertEquals(note.toNote(), link.resolve(linked.notes))
+                sync(db).exchange({ response() }, { true })
+                assertEquals(listOf(note.toNote()), withTimeout(10_000) { updates.receive() }.generalNotes)
+            } finally {
+                updates.cancel()
+            }
         }
     }
 

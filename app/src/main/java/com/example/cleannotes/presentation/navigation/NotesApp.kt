@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -86,6 +87,7 @@ fun NotesApp(
 				)
 			} else {
 				val backStack = rememberNavBackStack(Destination.Notebook)
+				val notebookViewModel = hiltViewModel<NotesViewModel>()
 				val editorOpen = backStack.any { it is Destination.Editor }
 				SideEffect { SyncEngine.protectEditor(editorOpen) }
 				DisposableEffect(Unit) {
@@ -123,7 +125,7 @@ fun NotesApp(
 					entryProvider =
 						entryProvider {
 							entry<Destination.Notebook> {
-								val viewModel = hiltViewModel<NotesViewModel>()
+								val viewModel = notebookViewModel
 								val state by viewModel.uiState.collectAsStateWithLifecycle()
 								val screen = AIScreenContext(state.selectedTab.assistantScreen())
 								AIAssistantHost(
@@ -229,17 +231,28 @@ fun NotesApp(
 										}
 									)
 								val state by viewModel.uiState.collectAsStateWithLifecycle()
+								val editorContext by viewModel.context.collectAsStateWithLifecycle()
+								var openedInStudy by rememberSaveable { mutableStateOf(false) }
+								SideEffect { if (editorContext.inStudy) openedInStudy = true }
+								val closeEditor: () -> Unit = {
+									val index = backStack.lastIndexOf(destination)
+									if (index > 0) {
+										if (index == backStack.lastIndex && (openedInStudy || editorContext.inStudy)) {
+											notebookViewModel.onTabSelected(NotesTab.STUDY)
+											while (backStack.size > 1) backStack.removeLastOrNull()
+										} else {
+											backStack.removeAt(index)
+										}
+									}
+								}
+								val latestCloseEditor by rememberUpdatedState(closeEditor)
 								LaunchedEffect(viewModel, destination.folderId) {
 									viewModel.setInitialFolder(destination.folderId)
 								}
 								// Runs again when the editor returns to the front.
 								LaunchedEffect(viewModel) { viewModel.refreshFromStorage() }
 								LaunchedEffect(state.exitRequested) {
-									// This editor, which may not be the screen on top.
-									if (state.exitRequested) {
-										val index = backStack.lastIndexOf(destination)
-										if (index > 0) backStack.removeAt(index)
-									}
+									if (state.exitRequested) latestCloseEditor()
 								}
 								if (state.isReminder)
 									com.example.cleannotes.presentation.ui.edit_note
@@ -247,12 +260,10 @@ fun NotesApp(
 											state,
 											viewModel::onEvent,
 											viewModel::saveAndClose,
-											goBack,
+										closeEditor,
 											active = backStack.lastOrNull() == destination,
 										)
 								else {
-									val editorContext by
-									viewModel.context.collectAsStateWithLifecycle()
 									AIAssistantHost(
 										AIScreenContext(AIScreen.EDITOR, destination.noteId),
 										onOpenNote = openNote,
@@ -264,7 +275,7 @@ fun NotesApp(
 											state,
 											viewModel::onEvent,
 											viewModel::saveAndClose,
-											goBack,
+											closeEditor,
 											destination.quickCapture,
 											active = backStack.lastOrNull() == destination,
 											onAssistant = openAssistant,

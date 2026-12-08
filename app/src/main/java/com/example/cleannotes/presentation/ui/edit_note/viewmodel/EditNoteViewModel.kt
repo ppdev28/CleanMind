@@ -92,11 +92,12 @@ constructor(
 	/** Collected only while the editor is on screen. */
 	val context =
 		combine(
-				repository.observeNotes(),
+				repository.observeLibrary(),
 				repository.observeFolders(),
 				currentId,
 				initialFolder,
-			) { notes, folders, id, chosen ->
+			) { library, folders, id, chosen ->
+				val notes = library.notes
 				val current = notes.firstOrNull { it.id == id }
 				EditorContext(
 					loaded = true,
@@ -110,10 +111,12 @@ constructor(
 									it.title,
 									it.creationTimestamp(),
 									it.isReminder,
+										isStudyNote = it.id in library.studyNoteIds,
 								)
 							},
 					folders = folders,
 					folderId = if (current != null) current.folderId else chosen.takeIf { it > 0 },
+					inStudy = studyTopicId != null || id in library.studyNoteIds,
 				)
 			}
 			.catch { emit(EditorContext()) }

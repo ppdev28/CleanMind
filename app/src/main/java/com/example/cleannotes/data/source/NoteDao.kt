@@ -3,8 +3,20 @@ package com.example.cleannotes.data.source
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 import com.example.cleannotes.study.StudyNoteLinkEntity
+import com.example.cleannotes.study.StudyNoteLink
 import com.example.cleannotes.study.StudyTopicEntity
 import com.example.cleannotes.model.creationTimestamp
+
+data class NoteWithStudyLinks(
+	@Embedded val note: NoteEntity,
+	@Relation(
+		parentColumn = "id",
+		entityColumn = "noteId",
+		entity = StudyNoteLinkEntity::class,
+		projection = ["noteId", "createdAt"],
+	)
+	val links: List<StudyNoteLink>,
+)
 
 @Dao
 interface NoteDao {
@@ -40,6 +52,10 @@ interface NoteDao {
 
 	@Query("SELECT * FROM note ORDER BY timestamp DESC, id DESC")
 	fun observeNotes(): Flow<List<NoteEntity>>
+
+	@Transaction
+	@Query("SELECT * FROM note ORDER BY timestamp DESC, id DESC")
+	fun observeNotesWithStudyLinks(): Flow<List<NoteWithStudyLinks>>
 
 	@Query("SELECT * FROM note WHERE id = :id")
 	suspend fun getNoteById(id: Int): NoteEntity?

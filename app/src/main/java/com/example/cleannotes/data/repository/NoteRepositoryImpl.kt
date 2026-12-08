@@ -16,17 +16,22 @@ constructor(
 	@param:dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : NoteRepository {
 	override fun observeNotes(): Flow<List<Note>> = flow {
-		// Room re-emits every row when one note changes. Reuse the decoded documents of unchanged rows.
-		var cached = emptyMap<Int?, Pair<NoteEntity, Note>>()
+		val decoder = NoteDecoder()
 		dao.observeNotes().collect { entities ->
-			val next = HashMap<Int?, Pair<NoteEntity, Note>>(entities.size)
-			val notes = entities.map { entity ->
-				val entry = cached[entity.id]?.takeIf { it.first == entity } ?: (entity to entity.toNote())
-				next[entity.id] = entry
-				entry.second
+			emit(decoder.decode(entities))
+		}
+	}
+
+	override fun observeLibrary(): Flow<NoteLibrary> = flow {
+		val decoder = NoteDecoder()
+		dao.observeNotesWithStudyLinks().collect { rows ->
+			val notes = decoder.decode(rows.map { it.note })
+			val studyNoteIds = buildSet {
+				notes.forEachIndexed { index, note ->
+					if (rows[index].links.any { it.matches(note) }) add(requireNotNull(note.id))
+				}
 			}
-			cached = next
-			emit(notes)
+			emit(NoteLibrary(notes, studyNoteIds))
 		}
 	}
 
@@ -138,5 +143,21 @@ constructor(
 
 	override suspend fun moveNote(id: Int, folderId: Int?) {
 		check(dao.moveNote(id, folderId) == 1) { "La nota ya no está disponible." }
+	}
+}
+
+/** Room re-emits every row when one note changes. Reuse unchanged decoded documents. */
+private class NoteDecoder {
+	private var cached = emptyMap<Int?, Pair<NoteEntity, Note>>()
+
+	fun decode(entities: List<NoteEntity>): List<Note> {
+		val next = HashMap<Int?, Pair<NoteEntity, Note>>(entities.size)
+		val notes = entities.map { entity ->
+			val entry = cached[entity.id]?.takeIf { it.first == entity } ?: (entity to entity.toNote())
+			next[entity.id] = entry
+			entry.second
+		}
+		cached = next
+		return notes
 	}
 }

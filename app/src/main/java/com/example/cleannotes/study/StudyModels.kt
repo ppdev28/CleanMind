@@ -12,8 +12,10 @@ enum class StudyStatus(val label: String) {
 }
 
 data class StudyNoteLink(val noteId: Int, val createdAt: Long) {
-	fun resolve(notes: List<Note>): Note? =
-		notes.firstOrNull { it.id == noteId && !it.isReminder && it.creationTimestamp() == createdAt }
+	fun matches(note: Note): Boolean =
+		note.id == noteId && !note.isReminder && note.creationTimestamp() == createdAt
+
+	fun resolve(notes: List<Note>): Note? = notes.firstOrNull(::matches)
 }
 
 data class StudyTopic(
