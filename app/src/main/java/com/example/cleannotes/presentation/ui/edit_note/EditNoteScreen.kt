@@ -93,6 +93,8 @@ fun EditNoteScreen(
 	}
 	val dictate = rememberVoiceDictation(controller::insertText) { media.error = it }
 
+	var noteMenu by rememberSaveable { mutableStateOf(false) }
+	var tagMenu by rememberSaveable { mutableStateOf(false) }
 	var reminder by rememberSaveable { mutableStateOf(false) }
 	var share by rememberSaveable { mutableStateOf(false) }
 	var addMenu by rememberSaveable { mutableStateOf(false) }
@@ -234,15 +236,12 @@ fun EditNoteScreen(
 			if (!allowed) message("Activa las notificaciones en Ajustes para recibir el aviso.")
 		}
 
-	// In landscape the keyboard leaves room for little more than the line being written, so the
-	// top bar steps aside until the keyboard closes.
 	val cramped =
 		LocalConfiguration.current.screenHeightDp < 480 &&
 			WindowInsets.ime.getBottom(LocalDensity.current) > 0
-
 	val document = controller.document
-	val noteActions =
-		buildList {
+	if (noteMenu && enabled) {
+		val noteActions = buildList {
 			add(
 				NoteAction(
 					if (document.pinned) "Desfijar nota" else "Fijar nota",
@@ -251,20 +250,24 @@ fun EditNoteScreen(
 					controller.update { it.copy(pinned = !it.pinned) }
 				}
 			)
-			add(NoteAction("Compartir o exportar", MindIcons.Share) { blur(); share = true })
-			add(NoteAction("Recordatorio", MindIcons.Notifications) { blur(); reminder = true })
+			add(NoteAction("Tag", MindIcons.Label) { blur(); tagMenu = true })
 			add(NoteAction("Mover a carpeta", MindIcons.FolderOpen) { blur(); folderMenu = true })
-			add(NoteAction("Adjuntar archivo", MindIcons.AttachFile) { attach() })
-			add(NoteAction("Seleccionar bloques", MindIcons.SelectAll) { controller.startSelection() })
-			add(NoteAction("Formato y espaciado", MindIcons.Tune) { blur(); formatMenu = true })
-			onAssistant?.let { add(NoteAction("Asistente", AIIcons.Spark, onClick = it)) }
-			add(
-				NoteAction("Eliminar nota", MindIcons.Delete, destructive = true) {
-					blur()
-					confirmDelete = true
-				}
-			)
+			add(NoteAction("Recordatorio", MindIcons.Notifications) { blur(); reminder = true })
+			if (!controller.selecting)
+				add(NoteAction("Seleccionar bloques", MindIcons.SelectAll) { controller.startSelection() })
 		}
+		val sharingActions = buildList {
+			add(NoteAction("Compartir o exportar", MindIcons.Share) { blur(); share = true })
+			onAssistant?.let { add(NoteAction("Asistente", AIIcons.Spark, onClick = it)) }
+		}
+		val deleteNote = NoteAction("Eliminar nota", MindIcons.Delete, destructive = true) {
+			blur()
+			confirmDelete = true
+		}
+		NoteActionsSheet(listOf(noteActions, sharingActions, listOf(deleteNote))) { noteMenu = false }
+	}
+	if (tagMenu)
+		NoteTagSheet(document.tags, enabled, controller::update) { tagMenu = false }
 
 	if (discard)
 		AlertDialog(
@@ -422,15 +425,23 @@ fun EditNoteScreen(
 	}
 
 	Scaffold(
-		containerColor = androidx.compose.ui.graphics.Color.Transparent,
+		containerColor = MaterialTheme.colorScheme.surface,
 		contentWindowInsets =
-			WindowInsets.safeDrawing.only(
-				WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-			),
+			WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
 		snackbarHost = { DesignSnackbarHost(snackbar) },
 		topBar = {
 			if (cramped) Spacer(Modifier.statusBarsPadding())
-			else EditorTopBar(state, noteActions, enabled, close, onSaveAndClose)
+			else EditorTopBar(
+				state,
+				enabled,
+				onBack = close,
+				onRetry = onSaveAndClose,
+				onOptions = {
+					controller.closeMenu()
+					keyboard?.hide()
+					noteMenu = true
+				},
+			)
 		},
 		bottomBar = {
 			BlockToolbar(
@@ -469,7 +480,7 @@ fun EditNoteScreen(
 			)
 		},
 	) { padding ->
-		ContentSheet(padding) {
+		ContentSheet(padding, flat = true) {
 			if (state.isLoading)
 				Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 					CircularProgressIndicator()
@@ -521,8 +532,7 @@ fun EditNoteScreen(
 					header = {
 						NoteHeader(
 							state.title,
-							document,
-							editorContext,
+							document.subtitle,
 							enabled,
 							onTitle = { event(EditNoteEvent.EnteredTitle(it)) },
 							onNext = {
@@ -530,12 +540,6 @@ fun EditNoteScreen(
 									.firstOrNull { it.type.textual }
 									?.let { controller.focus(Caret(it.id, 0)) }
 									?: controller.writeAtEnd()
-							},
-							onDocument = controller::update,
-							onFolder = actions.moveToFolder,
-							onReminder = {
-								blur()
-								reminder = true
 							},
 						)
 					},

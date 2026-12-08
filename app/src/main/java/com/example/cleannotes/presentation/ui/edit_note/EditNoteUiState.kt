@@ -28,7 +28,7 @@ data class EditNoteUiState(
 		get() = body.content
 }
 
-/** What the editor shows about other data: reference targets, folders and dates. */
+/** What the editor shows about other data: reference targets and folders. */
 data class EditorContext(
 	/** False until the notes have been read, so no reference looks deleted meanwhile. */
 	val loaded: Boolean = false,
@@ -36,8 +36,6 @@ data class EditorContext(
 	val notes: List<NoteTarget> = emptyList(),
 	val folders: List<NoteFolder> = emptyList(),
 	val folderId: Int? = null,
-	val createdAt: Long? = null,
-	val updatedAt: Long? = null,
 ) {
 	/** The target of a reference, or null when that note no longer exists. */
 	fun target(noteId: Int, createdAt: Long) =

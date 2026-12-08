@@ -1,21 +1,26 @@
 package com.example.cleannotes.presentation.ui.edit_note
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.cleannotes.presentation.ui.design.AppBottomSheet
 import com.example.cleannotes.presentation.ui.design.DesignIconButton
 import com.example.cleannotes.presentation.ui.design.MindIcons
 
@@ -41,23 +46,22 @@ internal fun saveLabel(state: EditNoteUiState) =
 @Composable
 internal fun EditorTopBar(
 	state: EditNoteUiState,
-	actions: List<NoteAction>,
 	enabled: Boolean,
 	onBack: () -> Unit,
 	onRetry: () -> Unit,
+	onOptions: () -> Unit,
 ) {
-	var menu by remember { mutableStateOf(false) }
 	val failed = state.saveStatus == SaveStatus.ERROR && !state.loadFailed
 	Row(
 		Modifier.fillMaxWidth()
-			.background(MaterialTheme.colorScheme.background)
 			.statusBarsPadding()
 			.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-			.padding(horizontal = 8.dp)
-			.padding(top = 8.dp),
+			.padding(horizontal = 16.dp, vertical = 6.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		DesignIconButton(MindIcons.ArrowBack, "Volver", onClick = onBack)
+		Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer) {
+			DesignIconButton(MindIcons.ArrowBack, "Volver", onClick = onBack)
+		}
 		Box(Modifier.weight(1f).padding(start = 8.dp)) {
 			Text(
 				saveLabel(state) + if (failed) " · Reintentar" else "",
@@ -82,21 +86,74 @@ internal fun EditorTopBar(
 				overflow = TextOverflow.Ellipsis,
 			)
 		}
-		Box {
-			DesignIconButton(MindIcons.MoreVert, "Más opciones", enabled) { menu = true }
-			DropdownMenu(menu, { menu = false }) {
-				actions.forEach { action ->
-					val color =
-						if (action.destructive) MaterialTheme.colorScheme.error
-						else MaterialTheme.colorScheme.onSurface
-					DropdownMenuItem(
-						text = { Text(action.label, color = color) },
-						leadingIcon = { Icon(action.icon, null, tint = color) },
-						onClick = {
-							menu = false
-							action.onClick()
-						},
-					)
+		Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer) {
+			DesignIconButton(MindIcons.MoreVert, "Más opciones", enabled, onOptions)
+		}
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun NoteActionsSheet(
+	groups: List<List<NoteAction>>,
+	onDismiss: () -> Unit,
+) {
+	val colors = MaterialTheme.colorScheme
+	val scrollHeight = (LocalConfiguration.current.screenHeightDp * 0.53f).dp
+	AppBottomSheet(onDismissRequest = onDismiss) {
+		Row(
+			Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			Text(
+				"Acciones de la nota",
+				Modifier.weight(1f).semantics { heading() },
+				style = MaterialTheme.typography.titleMedium,
+			)
+			DesignIconButton(MindIcons.Close, "Cerrar opciones", onClick = onDismiss)
+		}
+		Column(
+			Modifier.fillMaxWidth()
+				.heightIn(max = scrollHeight)
+				.verticalScroll(rememberScrollState())
+				.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+			verticalArrangement = Arrangement.spacedBy(12.dp),
+		) {
+			for (group in groups) {
+				Surface(
+					shape = RoundedCornerShape(18.dp),
+					color = colors.surfaceContainerHigh,
+				) {
+					Column {
+						group.forEachIndexed { index, action ->
+							if (index > 0) HorizontalDivider(
+								modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+								color = colors.outlineVariant,
+							)
+							val color = when {
+								action.destructive -> colors.error
+								else -> colors.onSurface
+							}
+							Row(
+								Modifier.fillMaxWidth()
+									.clickable(role = Role.Button) {
+										onDismiss()
+										action.onClick()
+									}
+									.heightIn(min = 52.dp)
+									.padding(horizontal = 16.dp, vertical = 10.dp),
+								verticalAlignment = Alignment.CenterVertically,
+								horizontalArrangement = Arrangement.spacedBy(16.dp),
+							) {
+								Icon(action.icon, null, Modifier.size(20.dp), tint = color)
+								Text(
+									action.label,
+									style = MaterialTheme.typography.bodyLarge,
+									color = color,
+								)
+							}
+						}
+					}
 				}
 			}
 		}

@@ -59,7 +59,6 @@ private fun EditorPreview(dark: Boolean) {
 				body =
 					NoteBody.of(
 						NoteDocument(
-							icon = "🌱",
 							tags = listOf("descanso"),
 							blocks =
 								listOf(
