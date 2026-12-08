@@ -1,13 +1,16 @@
 package com.example.cleannotes.presentation.ui.edit_note
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -49,15 +52,23 @@ internal fun BlockToolbar(
 	val formatting =
 		controller.focused && !controller.selection.collapsed && !controller.selecting
 	val mode = if (controller.selecting) 2 else if (formatting) 1 else 0
-	Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+	val colors = MaterialTheme.colorScheme
+	Surface(
+		modifier = Modifier.fillMaxWidth()
+			.windowInsetsPadding(
+				WindowInsets.ime
+					.union(WindowInsets.navigationBars)
+					.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+			)
+			.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+		shape = CircleShape,
+		color = Color.Transparent,
+		contentColor = colors.onSurface,
+		border = BorderStroke(1.dp, colors.outline),
+	) {
 		key(mode) {
 			Row(
 				Modifier.fillMaxWidth()
-					.windowInsetsPadding(
-						WindowInsets.ime
-							.union(WindowInsets.navigationBars)
-							.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-					)
 					.horizontalScroll(rememberScrollState())
 					.padding(horizontal = 8.dp, vertical = 4.dp),
 				verticalAlignment = Alignment.CenterVertically,
