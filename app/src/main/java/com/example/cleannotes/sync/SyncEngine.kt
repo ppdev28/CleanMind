@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
 import android.util.AtomicFile
+import android.util.Base64
 import androidx.room.withTransaction
 import com.example.cleannotes.data.reminders.ReminderScheduler
 import com.example.cleannotes.data.source.FolderEntity
@@ -411,7 +412,7 @@ object SyncEngine {
                                 "Adjunto demasiado grande"
                             }
                             val bytes = file.readBytes()
-                            val stamp = hash(java.util.Base64.getEncoder().encodeToString(bytes))
+                            val stamp = hash(Base64.encodeToString(bytes, Base64.NO_WRAP))
                             val assetKey = "$kind/$name"
                             if (uploaded.optString(assetKey) != stamp) {
                                 request(urls, route(kind, name), "PUT", token, bytes, true)
