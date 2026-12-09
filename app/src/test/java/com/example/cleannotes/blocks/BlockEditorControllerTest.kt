@@ -347,6 +347,20 @@ class BlockEditorControllerTest {
 	}
 
 	@Test
+	fun studyNotesAreHiddenFromGeneralPickersButExistingReferencesStillResolve() {
+		val editor = Editor()
+		val study = NoteTarget(7, "Curso", 70, isStudyNote = true)
+		val context = targets.copy(notes = targets.notes + study)
+
+		editor.controller.updateContext(context)
+		assertTrue(editor.controller.notes("Curso").isEmpty())
+		assertEquals(study, context.target(7, 70))
+
+		editor.controller.updateContext(context.copy(inStudy = true))
+		assertEquals(listOf(study), editor.controller.notes("Curso"))
+	}
+
+	@Test
 	fun mailAddressesAndUnknownNamesAreJustText() {
 		val editor = Editor()
 		editor.controller.updateContext(targets)

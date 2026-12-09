@@ -31,8 +31,8 @@ constructor(
 	private val reload = MutableStateFlow(0)
 	private val actionError = MutableStateFlow<NotesError?>(null)
 	private val data = reload.flatMapLatest {
-		combine(repository.observeNotes(), repository.observeFolders()) { notes, folders ->
-			NotesUiState(allNotes = notes, folders = folders, isLoading = false)
+		combine(repository.observeLibrary(), repository.observeFolders()) { library, folders ->
+			NotesUiState(allNotes = library.generalNotes, folders = folders, isLoading = false)
 		}
 			.onStart { emit(NotesUiState()) }
 			.catch { error ->

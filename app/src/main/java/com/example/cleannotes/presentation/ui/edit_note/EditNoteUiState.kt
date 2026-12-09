@@ -36,6 +36,7 @@ data class EditorContext(
 	val notes: List<NoteTarget> = emptyList(),
 	val folders: List<NoteFolder> = emptyList(),
 	val folderId: Int? = null,
+	val inStudy: Boolean = false,
 ) {
 	/** The target of a reference, or null when that note no longer exists. */
 	fun target(noteId: Int, createdAt: Long) =
@@ -47,4 +48,5 @@ data class NoteTarget(
 	val title: String,
 	val createdAt: Long,
 	val isReminder: Boolean = false,
+	val isStudyNote: Boolean = false,
 )

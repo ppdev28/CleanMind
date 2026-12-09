@@ -81,6 +81,7 @@ class StudyStorageTest {
 				study.linkNote(topics[2].id, 41)
 			}
 			open().use { db ->
+				val notes = NoteRepositoryImpl(db.noteDao, context)
 				val study = StudyRepository(db)
 				val book = study.observeNotebooks().first().single()
 				assertEquals("Redes y servicios", book.name)
@@ -92,12 +93,15 @@ class StudyStorageTest {
 				assertEquals("DNS básico", book.nextTopic?.title)
 				assertEquals(original, book.topics[0].notes.single().resolve(listOf(original)))
 				assertEquals(original, book.topics[1].notes.single().resolve(listOf(original)))
+				assertTrue(notes.observeLibrary().first().generalNotes.none { it.id == original.id })
 				study.deleteTopic(book.topics[0].id)
 				assertEquals(0, db.noteDao.studyLinkCount(book.topics[0].id))
 				assertEquals(1, db.noteDao.studyLinkCount(book.topics[1].id))
+				assertTrue(notes.observeLibrary().first().generalNotes.none { it.id == original.id })
 				study.deleteNotebook(book.id)
 				assertEquals(0, db.noteDao.studyLinkCount(book.topics[1].id))
 				assertEquals(original, db.noteDao.getNoteById(41)!!.toNote())
+				assertEquals(original, notes.observeLibrary().first().generalNotes.single { it.id == original.id })
 			}
 		} finally {
 			context.deleteDatabase(name)
@@ -126,6 +130,7 @@ class StudyStorageTest {
 			val newId = notes.saveNote(Note(title = "Otra nota", content = "Otra cosa", timestamp = 20))
 			assertEquals(id, newId)
 			val available = notes.observeNotes().first()
+			assertEquals(available, notes.observeLibrary().first().generalNotes)
 			val books = study.observeNotebooks().first()
 			assertTrue(books.all { it.topics.single().notes.single().resolve(available) == null })
 			study.linkNote(alpha.id, newId)
@@ -180,6 +185,7 @@ class StudyStorageTest {
 				editor.saveAndClose()
 				withTimeout(10_000) { editor.uiState.first { it.exitRequested } }
 				val library = notes.observeNotes().first()
+				assertTrue(notes.observeLibrary().first().generalNotes.isEmpty())
 				val linked = study.observeNotebooks().first().single().topics.single().notes.single().resolve(library)
 				assertEquals(library.single(), linked)
 				assertEquals("Práctica de subnetting", linked?.title)

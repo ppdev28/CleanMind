@@ -584,7 +584,9 @@ class BlockEditorController(
 	/** Notes that can be referenced, matching [query] by title. */
 	fun notes(query: String): List<NoteTarget> {
 		val term = SlashCommands.fold(query)
-		return context.notes.filter { !it.isReminder && term in SlashCommands.fold(it.title) }
+		return context.notes.filter {
+			!it.isReminder && (context.inStudy || !it.isStudyNote) && term in SlashCommands.fold(it.title)
+		}
 	}
 
 	private fun moveHighlight(direction: Int, size: Int): Boolean {

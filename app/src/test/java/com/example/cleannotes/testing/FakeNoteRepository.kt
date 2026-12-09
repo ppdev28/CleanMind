@@ -1,6 +1,7 @@
 package com.example.cleannotes.testing
 
 import com.example.cleannotes.data.repository.NoteRepository
+import com.example.cleannotes.data.repository.NoteLibrary
 import com.example.cleannotes.model.Note
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -10,6 +11,7 @@ class FakeNoteRepository : NoteRepository {
 		error("Use the Room-backed Study fixture for transactional note creation")
 	val notes = linkedMapOf<Int, Note>()
 	val folders = MutableStateFlow<List<com.example.cleannotes.model.NoteFolder>>(emptyList())
+	val studyNoteIds = MutableStateFlow<Set<Int>>(emptySet())
 	private val updates = MutableStateFlow<List<Note>>(emptyList())
 	var writeDelay = 0L
 	var failWrites = false
@@ -40,6 +42,8 @@ class FakeNoteRepository : NoteRepository {
 		if (failReads) error("Read failed")
 		return notes[id]
 	}
+
+	override fun observeLibrary(): Flow<NoteLibrary> = combine(observeNotes(), studyNoteIds, ::NoteLibrary)
 
 	override suspend fun saveNote(note: Note): Int {
 		delay(writeDelay)
