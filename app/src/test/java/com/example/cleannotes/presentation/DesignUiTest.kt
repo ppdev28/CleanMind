@@ -221,7 +221,8 @@ class DesignUiTest {
 		screen()
 		compose.onNodeWithText(homeLabel).assertIsDisplayed()
 		compose.onNodeWithContentDescription("3 notas").assertIsDisplayed()
-		compose.onAllNodesWithText("Hoy · 0 imágenes").assertCountEquals(3)
+		compose.onNodeWithText("Llamar a la clínica").assertIsDisplayed()
+		compose.onNodeWithText("17:", substring = true).assertIsDisplayed()
 		compose.onNodeWithText("CONTENIDO PRIVADO").assertDoesNotExist()
 		compose
 			.onNodeWithText("Elegir solo el siguiente paso.\nLo demás puede esperar.")
@@ -237,58 +238,99 @@ class DesignUiTest {
 	}
 
 	@Test
-	@Config(qualifiers = "es-w360dp-h800dp-mdpi")
-	fun homeOpensAsAListAndCanSwitchToGridWithoutRevealingContent() {
-		screen()
-		val agendaFirst = compose.onNodeWithText("Idea para el salón").fetchSemanticsNode().boundsInRoot
-		val agendaSecond = compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot
-		assertTrue(agendaSecond.top > agendaFirst.bottom)
-		compose.onNodeWithContentDescription("Ajustes").assertIsDisplayed()
-		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
-		val first = compose.onNodeWithText("Idea para el salón").fetchSemanticsNode().boundsInRoot
-		val second = compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot
-		assertEquals(first.top, second.top, 1f)
-		assertTrue(first.right < second.left)
-		compose.onNodeWithText("CONTENIDO PRIVADO").assertDoesNotExist()
-		compose.onNodeWithContentDescription("Ver como lista").performClick()
-		assertTrue(compose.onNodeWithText("Paseo del sábado").fetchSemanticsNode().boundsInRoot.top > agendaFirst.bottom)
-		screenshot("home-agenda-dark")
+	@Config(qualifiers = "es-w390dp-h844dp-mdpi")
+	fun homeCombinesTodaysTasksWithRecentNotes() {
+		val day = java.util.Calendar.getInstance()
+		fun at(hour: Int, minute: Int = 0, plusDays: Int = 0) = (day.clone() as java.util.Calendar).apply {
+			add(java.util.Calendar.DAY_OF_YEAR, plusDays)
+			set(java.util.Calendar.HOUR_OF_DAY, hour); set(java.util.Calendar.MINUTE, minute)
+		}.timeInMillis
+		val now = System.currentTimeMillis()
+		fun task(id: Int, title: String, hour: Int, done: Boolean = false, folder: Int? = null, plusDays: Int = 0) =
+			Note(id, title, NoteDocument(reminder = ReminderConfig(at(hour, 30, plusDays)), reminderCompleted = done).encode(),
+				now, isReminder = true, folderId = folder)
+		var notes by mutableStateOf(
+			listOf(
+				task(20, "Estudiar pods", 11, folder = 1),
+				task(21, "Revisar NIST SP 800-82", 9, done = true),
+				task(22, "Mañana no cuenta", 10, plusDays = 1),
+			) + List(5) { index ->
+				Note(index + 1, "Nota $index", NoteDocument(createdAt = now, subtitle = "Resumen $index").encode(),
+					now - (5 - index) * 60_000L, folderId = if (index == 0) 1 else null)
+			}
+		)
+		var tab by mutableStateOf(NotesTab.HOME)
+		var created: Boolean? = null
+		compose.setContent {
+			CleanMindTheme(darkTheme = true) {
+				NotebookScreen(
+					NotesUiState(
+						allNotes = notes, folders = listOf(NoteFolder(1, "Apuntes de Kubernetes")),
+						selectedTab = tab, isLoading = false,
+					),
+					onTabSelected = { tab = it }, onQueryChange = {}, onRetry = {}, onDismissError = {},
+					onOpenNote = {}, onCreate = { created = it }, onSettings = {},
+					onUpdateNote = { note, change ->
+						notes = notes.map { if (it.id == note.id) it.copy(content = change(it.document).encode()) else it }
+					},
+				)
+			}
+		}
+		compose.onNodeWithContentDescription("Ver en cuadrícula").assertDoesNotExist()
+		compose.onNodeWithText("Tareas de hoy y notas").assertIsDisplayed()
+		compose.onNodeWithText("1 / 2").assertIsDisplayed()
+		compose.onNodeWithText("50%").assertIsDisplayed()
+		compose.onNodeWithContentDescription("5 nuevas").assertIsDisplayed()
+		compose.onNodeWithText("1 vinculada a hoy").assertIsDisplayed()
+		compose.onNodeWithText("Mañana no cuenta").assertDoesNotExist()
+		// Tasks follow their time; the folder link appears as a chip.
+		val first = compose.onNodeWithText("Revisar NIST SP 800-82").fetchSemanticsNode().boundsInRoot
+		val second = compose.onNodeWithText("Estudiar pods").fetchSemanticsNode().boundsInRoot
+		assertTrue(first.bottom < second.top)
+		compose.onNodeWithText("Apuntes de Kubernetes").assertIsDisplayed()
+		compose.onNodeWithText("11:30").assertIsDisplayed()
+		screenshot("home-dashboard-dark")
+		// Four recent notes in two columns, newest first.
+		fun bounds(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
+		compose.onNodeWithText("Nota 0").assertDoesNotExist()
+		assertEquals(bounds("Nota 4").top, bounds("Nota 3").top, 1f)
+		assertTrue(bounds("Nota 4").right < bounds("Nota 3").left)
+		assertTrue(bounds("Nota 2").top > bounds("Nota 4").bottom)
+		compose.onNodeWithContentDescription("5 notas").assertExists()
+		// The pending filter hides finished tasks; checking one off persists it.
+		compose.onNodeWithText("Pendientes").performClick()
+		compose.onNodeWithText("Revisar NIST SP 800-82").assertDoesNotExist()
+		compose.onNodeWithContentDescription("Completar Estudiar pods").performClick()
+		assertTrue(notes.first { it.id == 20 }.document.reminderCompleted)
+		compose.onNodeWithText("Todo hecho por hoy.").assertIsDisplayed()
+		compose.onNodeWithText("Todas").performClick()
+		compose.onNodeWithContentDescription("Marcar como pendiente: Estudiar pods").performClick()
+		assertFalse(notes.first { it.id == 20 }.document.reminderCompleted)
+		compose.onNodeWithText("Nueva nota").performClick()
+		assertEquals(false, created)
+		compose.onNodeWithText("Ver todas").performScrollTo().performClick()
+		assertEquals(NotesTab.NOTES, tab)
 	}
 
 	@Test
-	@Config(qualifiers = "es-w360dp-h800dp-mdpi")
-	fun gridFillsTheShorterColumnWithinEachCreationDayAndKeepsPinnedNotesFirst() {
-		val calendar = java.util.Calendar.getInstance().apply { set(2026, 11, 3, 12, 0, 0) }
-		val now = calendar.timeInMillis
-		val yesterday = calendar.apply { add(java.util.Calendar.DATE, -1) }.timeInMillis
-		screen(notes = listOf(
-			Note(4, "Plan de la semana", NoteDocument(createdAt = now, subtitle = "Primera línea\nSegunda línea").encode(), now),
-			Note(3, "Comprar pan", NoteDocument(createdAt = now).encode(), now),
-			Note(2, "Leer", NoteDocument(createdAt = now).encode(), now),
-			Note(5, "Llamar", NoteDocument(createdAt = yesterday).encode(), now),
-			Note(1, "Pendiente", NoteDocument(createdAt = yesterday, pinned = true).encode(), yesterday),
-		))
-		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
-		fun bounds(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
-		assertTrue(bounds("Fijadas").bottom <= bounds("Pendiente").top)
-		assertTrue(bounds("Pendiente").bottom <= bounds("Otras").top)
-		val tall = bounds("Plan de la semana")
-		val short = bounds("Comprar pan")
-		val next = bounds("Leer")
-		assertEquals(tall.top, short.top, 1f)
-		assertEquals(short.left, next.left, 1f)
-		assertEquals(short.bottom + 8f, next.top, 1f)
-		assertTrue(next.top < tall.bottom)
-		val todayHeader = bounds("Jueves, 3 de diciembre de 2026")
-		assertTrue(bounds("Otras").bottom <= todayHeader.top && todayHeader.bottom <= tall.top)
-		compose.onNodeWithContentDescription("3 notas").assertIsDisplayed()
-		val previousDayHeaders = compose.onAllNodesWithText("Miércoles, 2 de diciembre de 2026")
-			.fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.top }
-		assertEquals(2, previousDayHeaders.size)
-		assertTrue(previousDayHeaders.first().bottom <= bounds("Pendiente").top)
-		assertTrue(previousDayHeaders.last().top >= maxOf(tall.bottom, next.bottom))
-		assertTrue(previousDayHeaders.last().bottom <= bounds("Llamar").top)
-		screenshot("staggered-notes-dark")
+	fun homeDayCountsOnlyTodayAndLinksNotesThroughTaskFolders() {
+		val now = java.util.Calendar.getInstance().apply { set(2026, 11, 9, 12, 0, 0) }.timeInMillis
+		val tomorrow = now + 86_400_000L
+		val tasks = listOf(
+			Note(1, "Hoy", NoteDocument(reminder = ReminderConfig(now)).encode(), now, isReminder = true, folderId = 7),
+			Note(2, "Hecha", NoteDocument(reminder = ReminderConfig(now - 3_600_000), reminderCompleted = true).encode(), now, isReminder = true),
+			Note(3, "Mañana", NoteDocument(reminder = ReminderConfig(tomorrow)).encode(), now, isReminder = true, folderId = 8),
+		)
+		val notes = listOf(
+			Note(10, "Nueva", NoteDocument(createdAt = now).encode(), now, folderId = 7),
+			Note(11, "Antigua", NoteDocument(createdAt = now - 5 * 86_400_000L).encode(), now - 86_400_000L, folderId = 8),
+		)
+		val day = com.example.cleannotes.presentation.ui.home.homeDay(notes, tasks, now)
+		assertEquals(listOf("Hecha", "Hoy"), day.tasks.map { it.title })
+		assertEquals(1, day.done)
+		assertEquals(1, day.newNotes)
+		assertEquals(1, day.linkedNotes)
+		assertEquals(listOf("Nueva", "Antigua"), day.recent.map { it.title })
 	}
 
 	@Test
@@ -356,14 +398,8 @@ class DesignUiTest {
 			}
 		}
 		screenshot("agenda-scroll-dark")
-		compose.onNodeWithText(homeLabel).assertIsNotDisplayed()
-		assertTrue(scrollPosition() > 0f)
-		compose.onNodeWithContentDescription("Nueva nota").assertIsDisplayed()
-		compose.onNode(verticalScroll).performTouchInput {
-			swipe(Offset(centerX, height * 0.4f), Offset(centerX, height * 0.5f), 500)
-		}
-		assertTrue("A short upward return must stay away from the start", scrollPosition() > 0f)
-		compose.onNodeWithText(homeLabel).assertIsNotDisplayed()
+		// Home keeps its header in place.
+		compose.onNodeWithText(homeLabel).assertIsDisplayed()
 		repeat(8) {
 			compose.onNode(verticalScroll).performTouchInput {
 				swipe(Offset(centerX, height * 0.25f), Offset(centerX, height * 0.75f), 500)
@@ -374,11 +410,19 @@ class DesignUiTest {
 		assertViewportBetweenBars()
 		compose.onNodeWithContentDescription("Notas").performClick()
 		assertViewportBetweenBars("Notas")
-		compose.onNode(verticalScroll).performTouchInput {
-			swipe(Offset(centerX, height * 0.65f), Offset(centerX, height * 0.25f))
+		repeat(3) {
+			compose.onNode(verticalScroll).performTouchInput {
+				swipe(Offset(centerX, height * 0.65f), Offset(centerX, height * 0.25f), 500)
+			}
 		}
+		assertTrue(scrollPosition() > 0f)
 		compose.onAllNodesWithText("Notas").onFirst().assertIsNotDisplayed()
 		compose.onNodeWithContentDescription("Nueva nota").assertIsDisplayed()
+		compose.onNode(verticalScroll).performTouchInput {
+			swipe(Offset(centerX, height * 0.4f), Offset(centerX, height * 0.5f), 500)
+		}
+		assertTrue("A short upward return must stay away from the start", scrollPosition() > 0f)
+		compose.onAllNodesWithText("Notas").onFirst().assertIsNotDisplayed()
 	}
 
 	@Test
@@ -476,49 +520,6 @@ class DesignUiTest {
 	}
 
 	@Test
-	fun agendaGroupsByCreationDayRatherThanLatestEdit() {
-		val now = System.currentTimeMillis()
-		val yesterday =
-			java.util.Calendar.getInstance()
-				.apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
-				.timeInMillis
-		val notes =
-			listOf(
-				Note(101, "Primera de hoy", NoteDocument(createdAt = now).encode(), now),
-				Note(102, "Segunda de hoy", NoteDocument(createdAt = now).encode(), now),
-				Note(
-					103,
-					"Creada ayer y editada hoy",
-					NoteDocument(createdAt = yesterday).encode(),
-					now,
-				),
-			)
-		compose.setContent {
-			CleanMindTheme(darkTheme = true) {
-				NotebookScreen(
-					NotesUiState(allNotes = notes, isLoading = false),
-					{},
-					{},
-					{},
-					{},
-					{},
-					{},
-					{},
-				)
-			}
-		}
-		compose.onNodeWithText("Hoy", substring = false).assertDoesNotExist()
-		compose.onNodeWithText("Ayer", substring = false).assertDoesNotExist()
-		compose
-			.onAllNodes(
-				SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and !hasText(homeLabel)
-			)
-			.assertCountEquals(2)
-		compose.onNodeWithText("Creada ayer y editada hoy").assertExists()
-		screenshot("agenda-days-dark")
-	}
-
-	@Test
 	@Config(qualifiers = "es-w320dp-h740dp-mdpi")
 	fun bottomNavigationAndFabFitWithoutOverlapping() {
 		compose.setContent {
@@ -526,7 +527,7 @@ class DesignUiTest {
 			CompositionLocalProvider(LocalDensity provides Density(density.density, 1.35f)) {
 				CleanMindTheme(darkTheme = true) {
 					NotebookScreen(
-						NotesUiState(isLoading = false),
+						NotesUiState(selectedTab = NotesTab.NOTES, isLoading = false),
 						{}, {}, {}, {}, {}, {}, {},
 					)
 				}
@@ -552,7 +553,7 @@ class DesignUiTest {
 				useUnmergedTree = true,
 			).assertDoesNotExist()
 		}
-		compose.onNodeWithContentDescription(homeLabel).assertIsSelected()
+		compose.onNodeWithContentDescription("Notas").assertIsSelected()
 		compose.onAllNodes(isDialog()).assertCountEquals(0)
 		screenshot("bottom-bar-compact-dark")
 	}
@@ -576,9 +577,11 @@ class DesignUiTest {
 		val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
 		fun bounds(name: String) =
 			compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+		// Home's dock holds navigation alone, centred on screen.
+		compose.onNodeWithContentDescription("Nueva nota").assertDoesNotExist()
 		assertEquals(
-			bounds(homeLabel).left - 4f - root.left,
-			root.right - bounds("Nueva nota").right,
+			bounds(homeLabel).left - root.left,
+			root.right - bounds("Estudio").right,
 			1f,
 		)
 		assertTrue(bounds(homeLabel).left > 16f)
@@ -593,9 +596,9 @@ class DesignUiTest {
 				swipe(Offset(centerX, height * 0.7f), Offset(centerX, height * 0.2f), 300)
 			}
 		}
-		// The oldest note has the lowest id, so it closes the agenda.
-		val last = compose.onNodeWithText("Idea 0").fetchSemanticsNode().boundsInRoot
-		assertTrue("$last", last.bottom <= bounds("Nueva nota").top)
+		// Recent notes show the four newest; the last of them ends above the dock.
+		val last = compose.onNodeWithText("Idea 14").fetchSemanticsNode().boundsInRoot
+		assertTrue("$last", last.bottom <= bounds(homeLabel).top)
 		screenshot("bottom-bar-floating-dark")
 	}
 
@@ -603,6 +606,7 @@ class DesignUiTest {
 	fun bottomNavigationOpensNotesAndContextualReminderCreation() {
 		var reminder: Boolean? = null
 		screen(onCreate = { reminder = it })
+		compose.onNodeWithContentDescription("Notas").performClick()
 		compose.onNodeWithContentDescription("Nueva nota").performClick()
 		compose.onNodeWithText("Crear").assertIsDisplayed()
 		compose.onNodeWithText("Nuevo recordatorio").assertIsDisplayed()

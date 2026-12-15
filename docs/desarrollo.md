@@ -82,7 +82,7 @@ Las versiones concretas deben consultarse en el catálogo para evitar duplicarla
 
 ## Previsualizaciones
 
-[HomePreviews.kt](../app/src/main/java/com/example/cleannotes/presentation/ui/home/HomePreviews.kt) contiene ejemplos de Inicio claro, Inicio oscuro, cuadrícula en un ancho pequeño y estado vacío con texto ampliado.
+[HomePreviews.kt](../app/src/main/java/com/example/cleannotes/presentation/ui/home/HomePreviews.kt) contiene ejemplos de Inicio claro, Inicio oscuro y estado vacío con texto ampliado.
 
 Se pueden abrir en el panel de previsualización de Android Studio sin ejecutar la app en un dispositivo. Los datos de muestra solo se usan en las previsualizaciones. Estas no sustituyen una revisión de navegación, accesibilidad o teclado en Android.
 
