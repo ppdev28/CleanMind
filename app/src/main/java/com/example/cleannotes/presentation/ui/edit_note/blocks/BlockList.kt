@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -77,13 +78,16 @@ internal fun BlockList(
 					.onGloballyPositioned { drag.list = it }
 					.drawWithContent {
 						drawContent()
+						// Clipped to the list, so the line never paints over the bars around it.
 						drag.target?.let {
-							drawRoundRect(
-								indicator,
-								Offset(BlockGutter.toPx(), it.line - 1.5.dp.toPx()),
-								Size(size.width - 2 * BlockGutter.toPx(), 3.dp.toPx()),
-								CornerRadius(2.dp.toPx()),
-							)
+							clipRect {
+								drawRoundRect(
+									indicator,
+									Offset(BlockGutter.toPx(), it.line - 1.dp.toPx()),
+									Size(size.width - 2 * BlockGutter.toPx(), 2.dp.toPx()),
+									CornerRadius(1.dp.toPx()),
+								)
+							}
 						}
 					},
 			state = state,
@@ -96,6 +100,10 @@ internal fun BlockList(
 				// Converting between text types keeps the same field, so the keyboard stays open.
 				contentType = { if (it.type.textual) "text" else it.type },
 			) { block ->
+				// The drop opens a gap where the blocks would land, so the line never crosses text.
+				val target = drag.target
+				val gapAbove = target != null && target.beforeId == block.id
+				val gapBelow = target != null && target.beforeId == null && block.id == shown.lastOrNull()?.id
 				BlockRow(
 					block,
 					numbers[block.id],
@@ -108,7 +116,10 @@ internal fun BlockList(
 					enabled,
 					solitary = blocks.size == 1,
 					modifier =
-						if (block.id in drag.moving) Modifier.alpha(0.35f) else Modifier,
+						Modifier.padding(
+							top = if (gapAbove) DropGap else 0.dp,
+							bottom = if (gapBelow) DropGap else 0.dp,
+						).then(if (block.id in drag.moving) Modifier.alpha(0.35f) else Modifier),
 					drag = drag,
 					row = controller.rowKey(block.id),
 					menu = { SuggestionMenu(it, controller) },
@@ -168,6 +179,7 @@ private fun DragTracking(
 			}
 	}
 	val edge = with(LocalDensity.current) { 56.dp.toPx() }
+	val halfGap = with(LocalDensity.current) { DropGap.toPx() / 2 }
 	val slop = with(LocalDensity.current) { 12.dp.toPx() }
 	LaunchedEffect(drag, state) {
 		snapshotFlow { drag.pointer to state.layoutInfo }
@@ -179,9 +191,21 @@ private fun DragTracking(
 							BlockSpan(id, top, top + item.size)
 						}
 					}
-				// Over itself there is no line: lifting the finger there changes nothing.
+				// Where lifting the finger changes nothing there is no line.
+				val target =
+					dropTarget(spans, current, pointer)
+						?.takeUnless { dropChangesNothing(current, drag.moving, it.beforeId) }
+				// The line sits in the middle of the gap the target row opens for it.
 				drag.target =
-					dropTarget(spans, current, pointer)?.takeUnless { it.beforeId in drag.moving }
+					target?.let { found ->
+						val row = spans.firstOrNull { it.id == found.beforeId }
+						when {
+							row != null -> found.copy(line = row.top + halfGap)
+							found.beforeId == null && spans.lastOrNull()?.id == current.lastOrNull() ->
+								found.copy(line = found.line - halfGap)
+							else -> found
+						}
+					}
 			}
 	}
 	val speed by

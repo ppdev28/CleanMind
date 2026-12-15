@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="app_background">#F4F4F4</color>
-    <color name="app_accent">#3E7194</color>
+    <!-- Light theme: the obsidian palette inverted. Keep in step with ui/theme/Color.kt. -->
+    <color name="app_background">#EEF1F0</color>
+    <color name="app_accent">#14121A</color>
 </resources>

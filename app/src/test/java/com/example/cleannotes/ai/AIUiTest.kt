@@ -272,11 +272,15 @@ class AIUiTest {
 		compose.onNodeWithContentDescription("Petición al asistente").assertIsDisplayed()
 	}
 
-	private fun notebook(onAssistant: (() -> Unit)? = null) {
+	private fun notebook(
+		tab: com.example.cleannotes.presentation.notebook.NotesTab =
+			com.example.cleannotes.presentation.notebook.NotesTab.NOTES,
+		onAssistant: (() -> Unit)? = null,
+	) {
 		compose.setContent {
 			CleanMindTheme(darkTheme = false) {
 				NotebookScreen(
-					NotesUiState(isLoading = false),
+					NotesUiState(selectedTab = tab, isLoading = false),
 					{},
 					{},
 					{},
@@ -299,12 +303,26 @@ class AIUiTest {
 	}
 
 	@Test
+	fun `home offers the assistant from its header and keeps the dock to navigation`() {
+		var opened = false
+		notebook(com.example.cleannotes.presentation.notebook.NotesTab.HOME) { opened = true }
+		val assistant = compose.onNodeWithContentDescription("Abrir asistente").assertIsDisplayed()
+		val settings = compose.onNodeWithContentDescription("Ajustes").fetchSemanticsNode().boundsInRoot
+		val bounds = assistant.fetchSemanticsNode().boundsInRoot
+		assertEquals(settings.center.y, bounds.center.y, 1f)
+		assertTrue(bounds.right <= settings.left)
+		compose.onNodeWithContentDescription("Nueva nota").assertDoesNotExist()
+		assistant.performClick()
+		assertTrue(opened)
+	}
+
+	@Test
 	@Config(qualifiers = "es-w320dp-h740dp-mdpi")
 	fun `the smaller assistant sits above creation at 320 dp`() {
-		notebook {}
+		notebook(onAssistant = {})
 		fun bounds(label: String) =
 			compose.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-		val bottomRow = listOf(compose.activity.getString(R.string.notebook), "Notas", "Recordar", "Buscar", "Nueva nota").map(::bounds)
+		val bottomRow = listOf(compose.activity.getString(R.string.notebook), compose.activity.getString(R.string.notes), "Recordar", "Buscar", "Nueva nota").map(::bounds)
 		bottomRow.forEach { assertTrue(it.width >= 48f && it.height >= 48f) }
 		bottomRow.zipWithNext().forEach { (left, right) ->
 			assertEquals(left.center.y, right.center.y, 1f)

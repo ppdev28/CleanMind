@@ -12,6 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.R
+import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.design.MindIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -24,6 +25,10 @@ fun CustomTopBar(
 	onToggleLayout: (() -> Unit)? = null,
 	gridLayout: Boolean = true,
 	layoutLabel: String = "Cambiar vista",
+	onAssistant: (() -> Unit)? = null,
+	assistantEnabled: Boolean = true,
+	/** Shown just before Settings, such as the synchronisation status. */
+	beforeSettings: (@Composable () -> Unit)? = null,
 ) {
 	TopAppBar(
 		modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
@@ -48,6 +53,11 @@ fun CustomTopBar(
 			)
 		},
 		actions = {
+			onAssistant?.let { open ->
+				IconButton(onClick = open, enabled = assistantEnabled, modifier = Modifier.size(48.dp)) {
+					Icon(AIIcons.Spark, "Abrir asistente")
+				}
+			}
 			onToggleLayout?.let { toggle ->
 				IconButton(onClick = toggle, modifier = Modifier.size(48.dp)) {
 					Icon(
@@ -56,6 +66,7 @@ fun CustomTopBar(
 					)
 				}
 			}
+			beforeSettings?.invoke()
 			IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
 				Icon(MindIcons.Settings, stringResource(R.string.settings))
 			}

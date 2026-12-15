@@ -87,15 +87,18 @@ import androidx.compose.ui.unit.dp
 import com.example.cleannotes.R
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.model.isTask
+import com.example.cleannotes.presentation.ui.home.HomeDashboard
 import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.components.ContentSheet
 import com.example.cleannotes.presentation.ui.components.CustomTopBar
-import com.example.cleannotes.presentation.ui.components.HomeAgenda
 import com.example.cleannotes.presentation.ui.components.ListEndSpace
 import com.example.cleannotes.presentation.ui.components.NewNoteFab
 import com.example.cleannotes.presentation.ui.components.NoteCreationSheet
 import com.example.cleannotes.presentation.ui.components.NotebookActionFab
 import com.example.cleannotes.presentation.ui.components.NotebookBottomBar
+import com.example.cleannotes.presentation.ui.components.SyncIndicator
+import com.example.cleannotes.presentation.ui.components.SyncStatusButton
 import com.example.cleannotes.presentation.ui.design.DesignIcon
 import com.example.cleannotes.presentation.ui.design.DesignNoteCard
 import com.example.cleannotes.presentation.ui.design.DesignSnackbarHost
@@ -144,10 +147,13 @@ fun NotebookScreen(
 	/** Entry point to the assistant, absent while the AI is disabled. */
 	onAssistant: (() -> Unit)? = null,
 	studyContent: @Composable (Dp) -> Unit = {},
+	/** Web synchronisation, shown next to Settings while the phone is linked. */
+	sync: SyncIndicator? = null,
+	onSync: () -> Unit = {},
 ) {
 	var searchFocusRequest by rememberSaveable { mutableIntStateOf(0) }
 	val topBarScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
-		canScroll = { active && !state.isLoading }
+		canScroll = { active && !state.isLoading && state.selectedTab != NotesTab.HOME }
 	)
 	LaunchedEffect(state.selectedTab, searchFocusRequest) {
 		topBarScroll.state.heightOffset = 0f
@@ -158,7 +164,6 @@ fun NotebookScreen(
 	}
 	var filter by rememberSaveable { mutableStateOf("Todas") }
 	var grid by rememberSaveable { mutableStateOf(false) }
-	var homeGrid by rememberSaveable { mutableStateOf(false) }
 	var selectedIds by rememberSaveable { mutableStateOf(listOf<Int>()) }
 	var confirmSelectionDelete by rememberSaveable { mutableStateOf(false) }
 	var deletionRevision by rememberSaveable { mutableIntStateOf(state.deletion.revision) }
@@ -237,6 +242,7 @@ fun NotebookScreen(
 	val snackbar = remember { SnackbarHostState() }
 	val tabStates = rememberSaveableStateHolder()
 	val notes = remember(state.allNotes) { state.allNotes.filterNot { it.isReminder } }
+	val tasks = remember(state.allNotes) { state.allNotes.filter { it.isTask } }
 	val folderCounts = remember(notes) { notes.groupingBy { it.folderId }.eachCount() }
 	val folderNames = remember(state.folders) { state.folders.associate { it.id to it.name } }
 	if (confirmSelectionDelete && selecting) BatchDeleteDialog(
@@ -260,8 +266,8 @@ fun NotebookScreen(
 			state.selectedFolderId?.let(folderNames::get)
 		else null
 	val create = { if (active && !state.deletion.busy) creating = true }
-	val background = MaterialTheme.colorScheme.surfaceContainerHighest
-	val gridLayout = if (state.selectedTab == NotesTab.HOME) homeGrid else grid
+	// The status bar strip continues the header, so the clock sits on the same surface.
+	val background = MaterialTheme.colorScheme.surface
 	Scaffold(
 		modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
 		containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -280,12 +286,18 @@ fun NotebookScreen(
 					scrollBehavior = topBarScroll,
 					windowInsets = WindowInsets(0.dp),
 					onToggleLayout = when (state.selectedTab) {
-						NotesTab.HOME -> ({ homeGrid = !homeGrid })
+						NotesTab.HOME -> null
 						NotesTab.NOTES, NotesTab.SEARCH -> ({ grid = !grid })
 						NotesTab.REMINDERS, NotesTab.STUDY -> null
 					},
-					gridLayout = gridLayout,
-					layoutLabel = if (gridLayout) "Ver como lista" else "Ver en cuadrícula",
+					gridLayout = grid,
+					// Home keeps the dock to navigation only, so the assistant moves up here.
+					onAssistant = onAssistant.takeIf { state.selectedTab == NotesTab.HOME && !selecting },
+					assistantEnabled = active && !state.deletion.busy,
+					beforeSettings = sync?.takeIf { it.visible }?.let { indicator ->
+						{ SyncStatusButton(indicator, onSync, onSettings) }
+					},
+					layoutLabel = if (grid) "Ver como lista" else "Ver en cuadrícula",
 					title =
 						when (state.selectedTab) {
 							NotesTab.HOME -> stringResource(R.string.notebook)
@@ -312,7 +324,9 @@ fun NotebookScreen(
 			}
 		},
 		bottomBar = {
-			val showNoteActions = !selecting && state.selectedTab != NotesTab.STUDY
+			// Home creates notes from its header, so its dock holds navigation alone.
+			val showNoteActions =
+				!selecting && state.selectedTab != NotesTab.STUDY && state.selectedTab != NotesTab.HOME
 			val assistant = onAssistant.takeIf { showNoteActions }
 			if (!keyboardVisible) BoxWithConstraints(
 				Modifier
@@ -418,15 +432,23 @@ fun NotebookScreen(
 					else
 						tabStates.SaveableStateProvider(selectedTab) {
 							when {
-								selectedTab == NotesTab.HOME -> HomeAgenda(
-									notes = notes,
-									grid = homeGrid,
-									onOpen = ::openOrSelect,
-									onSelect = { toggleSelection(it); onClearDeletionError() },
-									onCreate = onQuickCreate,
-									selectedIds = selection,
-									bottomSpace = listEnd,
-								)
+								selectedTab == NotesTab.HOME -> HomeDashboard(
+										notes = notes,
+										tasks = tasks,
+										folderNames = folderNames,
+										onOpen = ::openOrSelect,
+										onSelect = { toggleSelection(it); onClearDeletionError() },
+										onCreate = onQuickCreate,
+										onToggleTask = { task ->
+											onUpdateNote(task) {
+												if (it.reminderCompleted) it.copy(reminderCompleted = false)
+												else it.completeReminder(System.currentTimeMillis())
+											}
+										},
+										onSeeAll = { onQueryChange(""); onTabSelected(NotesTab.NOTES) },
+										selectedIds = selection,
+										bottomSpace = listEnd,
+									)
 
 								selectedTab == NotesTab.STUDY -> studyContent(listEnd)
 

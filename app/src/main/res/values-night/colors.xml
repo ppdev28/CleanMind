@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="app_background">#141414</color>
-    <color name="app_accent">#A1BDD2</color>
+    <!-- Dark theme: obsidian slate-plum. Keep in step with ui/theme/Color.kt. -->
+    <color name="app_background">#14121A</color>
+    <color name="app_accent">#D3DAD9</color>
 </resources>

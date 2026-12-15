@@ -14,7 +14,7 @@ Los cambios de comportamiento deben quedar reflejados en las pruebas pertinentes
 | Una regla de edición | `EditNoteUiState`, `EditNoteViewModel`, eventos, pantalla y pruebas del editor. |
 | Una nueva preferencia | Contrato y repositorio de preferencias, modelo, `SettingsViewModel`, UI y prueba de persistencia. |
 | Un destino independiente | `Destination`, enlaces de `NotesApp`, pantalla y prueba de serialización. |
-| Una vista del mismo cuaderno | Estado de `NotesViewModel`, pestañas, `NotebookScreen`, `HomeAgenda` y `NotebookFab`. |
+| Una vista del mismo cuaderno | Estado de `NotesViewModel`, pestañas, `NotebookScreen`, `HomeDashboard` y `NotebookFab`. |
 | Colores o tipografía | `presentation/ui/theme/` y revisión de contraste y tamaños. |
 | Texto visible | `app/src/main/res/values/strings.xml` y guía de uso si afecta al recorrido. |
 

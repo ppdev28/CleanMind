@@ -17,18 +17,18 @@
     </style>
 
     <style name="Theme.CleanMind.Dialog.Light" parent="android:Theme.Material.Light.Dialog.Alert">
-        <item name="android:colorAccent">#3E7194</item>
-        <item name="android:colorBackground">#FAFAFA</item>
-        <item name="android:windowBackground">#FAFAFA</item>
-        <item name="android:textColorPrimary">#1C1C1C</item>
-        <item name="android:textColorSecondary">#525252</item>
+        <item name="android:colorAccent">#14121A</item>
+        <item name="android:colorBackground">#F8F9F9</item>
+        <item name="android:windowBackground">#F8F9F9</item>
+        <item name="android:textColorPrimary">#14121A</item>
+        <item name="android:textColorSecondary">#3D3A45</item>
     </style>
 
     <style name="Theme.CleanMind.Dialog.Dark" parent="android:Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">#A1BDD2</item>
-        <item name="android:colorBackground">#1C1C1C</item>
-        <item name="android:windowBackground">#1C1C1C</item>
-        <item name="android:textColorPrimary">#EEEEEE</item>
-        <item name="android:textColorSecondary">#A3A3A3</item>
+        <item name="android:colorAccent">#D3DAD9</item>
+        <item name="android:colorBackground">#1C1A23</item>
+        <item name="android:windowBackground">#1C1A23</item>
+        <item name="android:textColorPrimary">#D3DAD9</item>
+        <item name="android:textColorSecondary">#C1C8C7</item>
     </style>
 </resources>
