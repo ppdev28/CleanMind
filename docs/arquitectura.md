@@ -174,6 +174,8 @@ El editor emite `EnteredDocument`; el formulario de recordatorios mantiene `Ente
 
 `NoteExport` encapsula TXT UTF-8, PDF A4 con saltos de página e imágenes, archivos compartidos en caché y escritura mediante DocumentsContract. El permiso persistente SAF limita el acceso a la carpeta elegida; no se solicitan permisos generales de almacenamiento. `ExportMenu` realiza IO en background. Room sigue siendo la fuente de verdad; las copias TXT no restauran formatos ni adjuntos.
 
+`SyncEngine.phase` publica el estado tipado de la sincronización (`SyncPhase`) junto al texto de `status`; `NotesApp` los pasa a `NotebookScreen` como `SyncIndicator` y `SyncStatusButton` lo muestra en `CustomTopBar`, junto a Ajustes, solo mientras hay vinculación. La paleta obsidiana (`Color.kt`) define el tema oscuro y su inversión en papel define el claro; `res/values*/colors.xml`, los diálogos del sistema y el logo usan los mismos valores.
+
 Inicio se presenta con `HomeDashboard` (`ui/home`): una fila de resumen (tareas de hoy completadas y notas, nuevas y vinculadas a hoy), las tareas con aviso para hoy ordenadas por hora y una cuadrícula de 2×2 con las cuatro notas editadas más recientemente. `homeDay()` calcula esos datos a partir de las notas observadas; una nota está «vinculada a hoy» si comparte carpeta con una tarea de hoy. El repositorio conserva la creación dentro del documento independientemente del timestamp de edición. En Inicio la cabecera queda fija; en las demás pestañas `CustomTopBar` se oculta al descender y solo reaparece al llegar al inicio; `NotebookBottomBar` concentra la navegación y abre `NoteCreationSheet` para crear notas o recordatorios. Ajustes expone de nuevo apariencia y almacenamiento directamente.
 
 ## Recordatorios como tareas

@@ -65,6 +65,7 @@ import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.creationTimestamp
 import com.example.cleannotes.presentation.ui.components.ListEndSpace
 import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.presentation.ui.theme.InkMuted
 import com.example.cleannotes.presentation.ui.theme.MauveBadge
 import com.example.cleannotes.presentation.ui.theme.MauveBadgeInk
 import com.example.cleannotes.presentation.ui.theme.MauveBadgeLight
@@ -114,7 +115,7 @@ private fun homeTones(): HomeTones {
 	val colors = MaterialTheme.colorScheme
 	return if (colors.background.luminance() < 0.5f)
 		HomeTones(MauveBadge, MauveBadgeInk, ObsidianMuted)
-	else HomeTones(MauveBadgeLight, MauveBadgeLightInk, colors.onSurfaceVariant)
+	else HomeTones(MauveBadgeLight, MauveBadgeLightInk, InkMuted)
 }
 
 @Composable
