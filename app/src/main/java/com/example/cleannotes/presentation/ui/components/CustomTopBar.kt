@@ -27,6 +27,8 @@ fun CustomTopBar(
 	layoutLabel: String = "Cambiar vista",
 	onAssistant: (() -> Unit)? = null,
 	assistantEnabled: Boolean = true,
+	/** Shown just before Settings, such as the synchronisation status. */
+	beforeSettings: (@Composable () -> Unit)? = null,
 ) {
 	TopAppBar(
 		modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
@@ -64,6 +66,7 @@ fun CustomTopBar(
 					)
 				}
 			}
+			beforeSettings?.invoke()
 			IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
 				Icon(MindIcons.Settings, stringResource(R.string.settings))
 			}

@@ -313,6 +313,38 @@ class DesignUiTest {
 	}
 
 	@Test
+	fun syncStatusSitsNextToSettingsAndSyncsOnRequest() {
+		var phase by mutableStateOf(com.example.cleannotes.sync.SyncPhase.SYNCED)
+		var synced = 0
+		var settings = 0
+		compose.setContent {
+			CleanMindTheme(darkTheme = true) {
+				NotebookScreen(
+					NotesUiState(allNotes = sample, isLoading = false),
+					{}, {}, {}, {}, {}, {}, onSettings = { settings++ },
+					sync = com.example.cleannotes.presentation.ui.components.SyncIndicator(phase, "Sincronizado · 10:30"),
+					onSync = { synced++ },
+				)
+			}
+		}
+		val status = compose.onNodeWithContentDescription("Sincronización: Sincronizado · 10:30")
+		val gear = compose.onNodeWithContentDescription("Ajustes").fetchSemanticsNode().boundsInRoot
+		val check = status.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+		assertEquals(gear.center.y, check.center.y, 1f)
+		assertTrue(check.right <= gear.left)
+		screenshot("sync-status-dark")
+		status.performClick()
+		compose.onNodeWithText("Sincronizar ahora").performClick()
+		assertEquals(1, synced)
+		status.performClick()
+		compose.onNodeWithText("Ajustes de sincronización").performClick()
+		assertEquals(1, settings)
+		// Without a linked server there is nothing to report.
+		phase = com.example.cleannotes.sync.SyncPhase.UNLINKED
+		compose.onNodeWithContentDescription("Sincronización: Sincronizado · 10:30").assertDoesNotExist()
+	}
+
+	@Test
 	fun homeDayCountsOnlyTodayAndLinksNotesThroughTaskFolders() {
 		val now = java.util.Calendar.getInstance().apply { set(2026, 11, 9, 12, 0, 0) }.timeInMillis
 		val tomorrow = now + 86_400_000L

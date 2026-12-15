@@ -97,6 +97,8 @@ import com.example.cleannotes.presentation.ui.components.NewNoteFab
 import com.example.cleannotes.presentation.ui.components.NoteCreationSheet
 import com.example.cleannotes.presentation.ui.components.NotebookActionFab
 import com.example.cleannotes.presentation.ui.components.NotebookBottomBar
+import com.example.cleannotes.presentation.ui.components.SyncIndicator
+import com.example.cleannotes.presentation.ui.components.SyncStatusButton
 import com.example.cleannotes.presentation.ui.design.DesignIcon
 import com.example.cleannotes.presentation.ui.design.DesignNoteCard
 import com.example.cleannotes.presentation.ui.design.DesignSnackbarHost
@@ -145,6 +147,9 @@ fun NotebookScreen(
 	/** Entry point to the assistant, absent while the AI is disabled. */
 	onAssistant: (() -> Unit)? = null,
 	studyContent: @Composable (Dp) -> Unit = {},
+	/** Web synchronisation, shown next to Settings while the phone is linked. */
+	sync: SyncIndicator? = null,
+	onSync: () -> Unit = {},
 ) {
 	var searchFocusRequest by rememberSaveable { mutableIntStateOf(0) }
 	val topBarScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
@@ -261,7 +266,8 @@ fun NotebookScreen(
 			state.selectedFolderId?.let(folderNames::get)
 		else null
 	val create = { if (active && !state.deletion.busy) creating = true }
-	val background = MaterialTheme.colorScheme.surfaceContainerHighest
+	// The status bar strip continues the header, so the clock sits on the same surface.
+	val background = MaterialTheme.colorScheme.surface
 	Scaffold(
 		modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
 		containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -288,6 +294,9 @@ fun NotebookScreen(
 					// Home keeps the dock to navigation only, so the assistant moves up here.
 					onAssistant = onAssistant.takeIf { state.selectedTab == NotesTab.HOME && !selecting },
 					assistantEnabled = active && !state.deletion.busy,
+					beforeSettings = sync?.takeIf { it.visible }?.let { indicator ->
+						{ SyncStatusButton(indicator, onSync, onSettings) }
+					},
 					layoutLabel = if (grid) "Ver como lista" else "Ver en cuadrícula",
 					title =
 						when (state.selectedTab) {
