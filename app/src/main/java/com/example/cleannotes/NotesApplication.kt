@@ -13,6 +13,5 @@ class NotesApplication : Application() {
 		if (Process.myUid() != applicationInfo.uid) return
 		installDevelopmentContent(this)
 		SyncEngine.install(this)
-		com.example.cleannotes.sync.SyncEngine.install(this)
 	}
 }

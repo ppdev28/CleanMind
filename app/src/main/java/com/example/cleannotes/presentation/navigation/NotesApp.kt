@@ -1,5 +1,6 @@
 package com.example.cleannotes.presentation.navigation
 
+import com.example.cleannotes.presentation.ui.components.SyncIndicator
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -128,6 +129,9 @@ fun NotesApp(
 								val viewModel = notebookViewModel
 								val state by viewModel.uiState.collectAsStateWithLifecycle()
 								val screen = AIScreenContext(state.selectedTab.assistantScreen())
+								val syncPhase by SyncEngine.phase.collectAsStateWithLifecycle()
+								val syncMessage by SyncEngine.status.collectAsStateWithLifecycle()
+								val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
 								AIAssistantHost(
 									screen,
 									onOpenNote = { open(Destination.Editor(noteId = it)) },
@@ -172,6 +176,8 @@ fun NotesApp(
 											open(Destination.Editor(quickCapture = true))
 										},
 										onAssistant = openAssistant,
+										sync = SyncIndicator(syncPhase, syncMessage),
+										onSync = { SyncEngine.request(appContext) },
 										studyContent = { bottomSpace ->
 											StudyScreen(
 												hiltViewModel<StudyViewModel>(),

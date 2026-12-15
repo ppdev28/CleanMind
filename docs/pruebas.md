@@ -315,3 +315,19 @@ La versión con los cambios no se probó con una clave real: la instalación de 
 
 - `DesignUiTest` comprueba que la barra está centrada, que solo muestra iconos con destinos de 56 dp y que la última nota se puede desplazar por encima de los controles.
 - Redmi Note 8 Pro, instalación de prueba aparte y desinstalada al terminar: Inicio y Notas en claro y oscuro, desplazamiento y barra oculta con el teclado de Buscar. Con los controles totalmente transparentes, el texto de las tarjetas se cruzaba con el de la barra del asistente; se añadió el fundido.
+
+## Inicio con tareas de hoy y paleta obsidiana · 15 de diciembre de 2026
+
+- `DesignUiTest.homeCombinesTodaysTasksWithRecentNotes` (390 dp, oscuro) comprueba el resumen (1 / 2, 50 %, nuevas y vinculadas), que las tareas de otros días no aparecen, el orden por hora, el chip de carpeta, el filtro **Pendientes**, completar y reabrir una tarea con persistencia, las cuatro notas recientes en dos columnas, **+ Nueva nota** y **Ver todas**.
+- `homeDayCountsOnlyTodayAndLinksNotesThroughTaskFolders` cubre el cálculo de `homeDay()` sin interfaz.
+- Las regresiones existentes se adaptaron: la cabecera de Inicio queda fija, su barra inferior es solo navegación y está centrada, y el asistente aparece junto a Ajustes. Las comprobaciones del botón de creación pasan a la pestaña Notas.
+- Suite local: 396 pruebas, 0 fallos y 3 omitidas (Gemini en vivo). Lint debug sin errores. No se probó en un teléfono.
+
+## Paleta en toda la app, estado de sincronización, arrastre y QR · 15 de diciembre de 2026
+
+- **Pruebas locales:** 398, 0 fallos y 3 omitidas (Gemini en vivo). `AppColorsTest` mantiene los contrastes con la paleta obsidiana y su inversión clara. `syncStatusSitsNextToSettingsAndSyncsOnRequest` comprueba la posición junto a Ajustes, sincronizar desde el menú y que desaparece sin vinculación. `noDropLineWhereTheBlocksWouldStayPut` cubre cuándo no hay línea de destino. Lint debug y release sin errores; compilan las APK debug y release.
+- **Redmi Note 8 Pro**, instalación de prueba aparte y desinstalada al terminar, sin tocar la app instalada:
+  - Arrastre de bloques: antes, la línea de destino se dibujaba sobre el borde entre bloques y tachaba el texto. Ahora se abre un hueco donde caerá el bloque y la línea va en su centro, recortada al área del editor. El bloque se soltó en el lugar indicado.
+  - El escáner QR abre en vertical, tras conceder la cámara solo esa vez.
+  - Splash y tema claro con la paleta invertida.
+- No se probó una sincronización real en el teléfono: la instalación de prueba no estaba vinculada.

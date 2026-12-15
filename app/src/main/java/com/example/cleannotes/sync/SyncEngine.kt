@@ -46,6 +46,9 @@ internal class WebPdfDownloadException(val reason: Reason) : IOException() {
     enum class Reason { NOT_LINKED, UNAVAILABLE, CONNECTION }
 }
 
+/** Where synchronisation stands, as the top bar shows it. */
+enum class SyncPhase { UNLINKED, IDLE, SYNCING, SYNCED, ATTENTION, OFFLINE }
+
 object SyncEngine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
@@ -53,6 +56,14 @@ object SyncEngine {
     @Volatile private var editingEpoch = 0L
     @Volatile private var started = 0
     val status = MutableStateFlow("Sin vincular")
+
+    /** The same state as [status], typed for the indicator next to Settings. */
+    val phase = MutableStateFlow(SyncPhase.UNLINKED)
+
+    private fun report(next: SyncPhase, message: String) {
+        phase.value = next
+        status.value = message
+    }
 
     fun protectEditor(active: Boolean) {
         if (editing != active) {
@@ -92,6 +103,7 @@ object SyncEngine {
         runCatching { read(context).optString("urls") }.getOrDefault("")
 
     fun install(app: Application) {
+        if (configured(app)) report(SyncPhase.IDLE, "Vinculado. Pendiente de sincronizar.")
         app.registerActivityLifecycleCallbacks(
             object : Application.ActivityLifecycleCallbacks {
                 override fun onActivityStarted(a: Activity) {
@@ -136,7 +148,7 @@ object SyncEngine {
         scope.launch {
             mutex.withLock {
                 try {
-                    status.value = "Vinculando…"
+                    report(SyncPhase.SYNCING, "Vinculando…")
                     val result =
                         JSONObject(
                             request(
@@ -160,9 +172,12 @@ object SyncEngine {
                             .put("bindings", JSONObject())
                             .put("uploaded", JSONObject()),
                     )
-                    status.value = "Vinculado. Sincronizando…"
+                    report(SyncPhase.SYNCING, "Vinculado. Sincronizando…")
                 } catch (e: Exception) {
-                    status.value = e.message ?: "No se pudo vincular"
+                    report(
+                        if (configured(context)) SyncPhase.OFFLINE else SyncPhase.UNLINKED,
+                        e.message ?: "No se pudo vincular",
+                    )
                 }
             }
             run(context)
@@ -173,7 +188,7 @@ object SyncEngine {
         scope.launch {
             mutex.withLock {
                 stateFile(context).delete()
-                status.value = "Sin vincular. Las notas locales se conservan."
+                report(SyncPhase.UNLINKED, "Sin vincular. Las notas locales se conservan.")
             }
         }
     }
@@ -539,7 +554,7 @@ object SyncEngine {
                         )
                     }
                 }
-                status.value = "Sincronizando…"
+                report(SyncPhase.SYNCING, "Sincronizando…")
                 val result =
                     JSONObject(
                         request(
@@ -591,7 +606,7 @@ object SyncEngine {
                 }
                 if (editing) {
                     write(context, state)
-                    status.value = "Cambios enviados. Cierra el editor para recibir novedades."
+                    report(SyncPhase.SYNCED, "Cambios enviados. Cierra el editor para recibir novedades.")
                     return@withLock
                 }
                 val epoch = editingEpoch
@@ -719,18 +734,20 @@ object SyncEngine {
                         canApply = { !editing && epoch == editingEpoch },
                     )
                 } else 0
-                status.value =
-                    if (studyConflicts > 0)
-                        "Sincronizado. Revisa los conflictos de Estudio."
-                    else if (conflicts > 0)
-                        "Sincronizado. Se conservaron $conflicts copias de conflicto."
-                    else
+                if (studyConflicts > 0)
+                    report(SyncPhase.ATTENTION, "Sincronizado. Revisa los conflictos de Estudio.")
+                else if (conflicts > 0)
+                    report(SyncPhase.ATTENTION, "Sincronizado. Se conservaron $conflicts copias de conflicto.")
+                else
+                    report(
+                        SyncPhase.SYNCED,
                         "Sincronizado · " +
                             java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
-                                .format(java.util.Date())
+                                .format(java.util.Date()),
+                    )
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                status.value = e.message ?: "Sin conexión. Las notas locales se conservan."
+                report(SyncPhase.OFFLINE, e.message ?: "Sin conexión. Las notas locales se conservan.")
             }
         }
 }

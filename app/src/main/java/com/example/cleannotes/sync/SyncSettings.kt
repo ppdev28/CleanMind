@@ -54,7 +54,8 @@ fun SyncSettings() {
                         ScanOptions()
                             .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                             .setPrompt("Escanea el QR de Clean Mind Web")
-                            .setBeepEnabled(false),
+                            .setBeepEnabled(false)
+                            .setOrientationLocked(false),
                     )
                 },
             ) {

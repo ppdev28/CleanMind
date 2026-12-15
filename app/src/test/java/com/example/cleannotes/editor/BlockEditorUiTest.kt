@@ -638,6 +638,24 @@ class BlockEditorUiTest {
 		assertEquals(80f, target(500f)!!.line)
 	}
 
+	@Test
+	fun noDropLineWhereTheBlocksWouldStayPut() {
+		fun same(moving: Set<String>, before: String?) =
+			com.example.cleannotes.presentation.ui.edit_note.blocks.dropChangesNothing(
+				listOf("a", "b", "c", "d"), moving, before,
+			)
+		// Right below itself, over itself, or at the end when it is already last.
+		assertTrue(same(setOf("b"), "c"))
+		assertTrue(same(setOf("b"), "b"))
+		assertTrue(same(setOf("d"), null))
+		// A block carried with its contents stays put right after them.
+		assertTrue(same(setOf("b", "c"), "d"))
+		assertFalse(same(setOf("b"), "a"))
+		assertFalse(same(setOf("b"), "d"))
+		assertFalse(same(setOf("b"), null))
+		assertFalse(same(setOf("b", "c"), "a"))
+	}
+
 	private fun advancedNote() =
 		note(
 			block("Proyecto", BlockType.HEADING1),

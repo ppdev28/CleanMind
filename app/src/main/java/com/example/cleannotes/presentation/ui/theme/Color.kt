@@ -35,3 +35,31 @@ val ErrorRedLight = Color(0xFFF2B8B5)
 val ErrorContainerLight = Color(0xFFFCE8E6)
 val ErrorContainerDark = Color(0xFF5C2523)
 val ErrorInk = Color(0xFF601410)
+
+// Obsidian slate-plum palette for dark mode: low glare, warm neutrals.
+val ObsidianBase = Color(0xFF14121A)
+val ObsidianCard = Color(0xFF1C1A23)
+val ObsidianRaised = Color(0xFF24222B)
+val ObsidianChip = Color(0xFF2B2931)
+val ObsidianHigh = Color(0xFF34323B)
+val ObsidianHairline = Color(0xFF3D3A45)
+val ObsidianOutline = Color(0xFF8E8794)
+val ObsidianText = Color(0xFFD3DAD9)
+val ObsidianTextSecondary = Color(0xFFC1C8C7)
+val ObsidianMuted = Color(0xFFA59B9C)
+val MauveBadge = Color(0xFF574242)
+val MauveBadgeInk = Color(0xFFFADBDB)
+
+// The same palette inverted for the light theme: paper surfaces with obsidian ink.
+val PaperBase = Color(0xFFEEF1F0)
+val PaperCard = Color(0xFFF8F9F9)
+val PaperRaised = Color(0xFFE8EBEA)
+val PaperChip = Color(0xFFE1E5E4)
+val PaperHigh = Color(0xFFD9DDDC)
+val PaperHairline = Color(0xFFC9CDCC)
+val PaperOutline = Color(0xFF6F6A75)
+val InkText = ObsidianBase
+val InkSecondary = Color(0xFF3D3A45)
+val InkMuted = Color(0xFF5E5659)
+val MauveBadgeLight = MauveBadgeInk
+val MauveBadgeLightInk = MauveBadge
