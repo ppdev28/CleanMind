@@ -61,6 +61,19 @@ fun dropTarget(spans: List<BlockSpan>, order: List<String>, y: Float): DropTarge
 	return DropTarget(order.getOrNull(order.indexOf(last.id) + 1), last.bottom)
 }
 
+/**
+ * True when dropping before [beforeId] (null: at the end) would leave every block where it is:
+ * the moved blocks already sit right above that place.
+ */
+fun dropChangesNothing(order: List<String>, moving: Set<String>, beforeId: String?): Boolean {
+	if (beforeId in moving) return true
+	val above = if (beforeId == null) order else order.take(order.indexOf(beforeId).coerceAtLeast(0))
+	return moving.isNotEmpty() && above.takeLast(moving.size).toSet() == moving
+}
+
+/** The room opened where the blocks would land, with the drop line drawn in its middle. */
+val DropGap = 14.dp
+
 /** The state of one drag, in the coordinates of the list. */
 @Stable
 class BlockDragState {
@@ -292,7 +305,8 @@ internal fun DragPreview(drag: BlockDragState, label: String, modifier: Modifier
 				.fillMaxWidth()
 				.clearAndSetSemantics { contentDescription = "Moviendo $label" },
 		shape = RoundedCornerShape(12.dp),
-		color = MaterialTheme.colorScheme.surfaceContainerHighest,
+		color = MaterialTheme.colorScheme.surfaceContainer,
+		border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
 		shadowElevation = 8.dp,
 	) {
 		Row(
