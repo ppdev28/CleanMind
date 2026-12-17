@@ -91,7 +91,17 @@ class BlockDragState {
 	var origin = 0f
 		private set
 
-	var target by mutableStateOf<DropTarget?>(null)
+	private var dropAt by mutableStateOf<DropTarget?>(null)
+
+	/**
+	 * Where the blocks would land. Only kept during a drag: the tracking that sets it may still run
+	 * once after the finger is lifted, and a target left behind would keep its line on screen.
+	 */
+	var target: DropTarget?
+		get() = dropAt
+		set(value) {
+			dropAt = value?.takeIf { dragged != null }
+		}
 
 	internal var list: LayoutCoordinates? = null
 

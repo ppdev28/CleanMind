@@ -656,6 +656,19 @@ class BlockEditorUiTest {
 		assertFalse(same(setOf("b", "c"), "a"))
 	}
 
+	@Test
+	fun noDropLineLingersOnceTheDragIsOver() {
+		val drag = com.example.cleannotes.presentation.ui.edit_note.blocks.BlockDragState()
+		val spot = com.example.cleannotes.presentation.ui.edit_note.blocks.DropTarget("b", 120f)
+		drag.start("a", 40f)
+		drag.target = spot
+		assertEquals(spot, drag.target)
+		// The tracking can still answer once after the finger is lifted: no line may stay behind.
+		assertEquals("a" to spot, drag.end())
+		drag.target = spot
+		assertNull(drag.target)
+	}
+
 	private fun advancedNote() =
 		note(
 			block("Proyecto", BlockType.HEADING1),
