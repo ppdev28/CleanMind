@@ -7,9 +7,10 @@
 | Módulo | `app` |
 | Identificador y namespace | `com.example.cleannotes` |
 | Android mínimo | API 24, Android 7.0 |
-| SDK de compilación y destino | API 36 |
-| Gradle Wrapper | 9.4.1 |
-| Android Gradle Plugin | 9.1.0 |
+| SDK de compilación | API 37.1 |
+| SDK de destino | API 36 |
+| Gradle Wrapper | 9.9.3 |
+| Android Gradle Plugin | 9.5.3 |
 | JVM del daemon | JetBrains, versión 21 |
 | Bytecode Java/Kotlin | Destino JVM 11 |
 | Versión de la aplicación | `versionCode = 1`, `versionName = "1.0"` |
@@ -22,7 +23,7 @@ Utiliza Android Studio con soporte para el plugin configurado. Necesitas acceso 
 
 1. Clona el repositorio o abre la copia de trabajo existente.
 2. Abre su carpeta raíz en Android Studio.
-3. Instala Android SDK Platform 36 desde la configuración del SDK.
+3. Instala Android SDK Platform 37.1 desde la configuración del SDK.
 4. Comprueba que la configuración de Gradle utiliza la JVM requerida.
 5. Sincroniza el proyecto.
 
