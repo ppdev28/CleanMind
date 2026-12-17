@@ -8,15 +8,17 @@ plugins {
 
 android {
 	namespace = "com.example.cleannotes"
-	compileSdk = 36
+	compileSdk {
+		version = release(37) { minorApiLevel = 1 }
+	}
 
 	defaultConfig {
 		applicationId = "com.example.cleannotes"
 		minSdk = 24
 		targetSdk = 36
 
-		versionCode = 8
-		versionName = "1.4.0"
+		versionCode = 9
+		versionName = "1.4.1"
 
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 	}
@@ -78,6 +80,11 @@ dependencies {
 	// Hilt
 	implementation(libs.hilt.android)
 	ksp(libs.hilt.compiler)
+	constraints {
+		add("ksp", libs.kotlin.metadata.jvm) {
+			because("Hilt 2.61 needs a metadata reader that supports the project's Kotlin version")
+		}
+	}
 
 	testImplementation(libs.junit)
 	testImplementation(libs.androidx.compose.ui.test.junit4)
