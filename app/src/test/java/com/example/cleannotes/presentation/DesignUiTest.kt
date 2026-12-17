@@ -345,6 +345,75 @@ class DesignUiTest {
 	}
 
 	@Test
+	fun homeUploadsChosenFilesToDocumentsWhileLinked() {
+		var phase by mutableStateOf(com.example.cleannotes.sync.SyncPhase.SYNCED)
+		val chosen = listOf(android.net.Uri.parse("content://docs/informe.pdf"), android.net.Uri.parse("content://docs/foto.jpg"))
+		var asked: Array<String>? = null
+		var sent: List<android.net.Uri>? = null
+		// Stands in for the system picker: whatever is asked for, these two files come back.
+		val registry = object : androidx.activity.result.ActivityResultRegistry() {
+			override fun <I, O> onLaunch(
+				requestCode: Int,
+				contract: androidx.activity.result.contract.ActivityResultContract<I, O>,
+				input: I,
+				options: androidx.core.app.ActivityOptionsCompat?,
+			) {
+				@Suppress("UNCHECKED_CAST")
+				asked = input as Array<String>
+				dispatchResult(requestCode, chosen)
+			}
+		}
+		val owner = object : androidx.activity.result.ActivityResultRegistryOwner {
+			override val activityResultRegistry = registry
+		}
+		compose.setContent {
+			androidx.compose.runtime.CompositionLocalProvider(
+				androidx.activity.compose.LocalActivityResultRegistryOwner provides owner,
+			) {
+				CleanMindTheme(darkTheme = true) {
+					NotebookScreen(
+						NotesUiState(allNotes = sample, isLoading = false),
+						{}, {}, {}, {}, {}, {}, {},
+						sync = com.example.cleannotes.presentation.ui.components.SyncIndicator(phase, "Sincronizado"),
+						onUploadDocuments = { files -> sent = files; "2 archivos subidos a Documentos" },
+						documentTypes = arrayOf("application/pdf", "image/jpeg"),
+					)
+				}
+			}
+		}
+		val upload = compose.onNodeWithContentDescription("Subir archivos a Documentos")
+		val create = compose.onNodeWithText("Nueva nota").fetchSemanticsNode().boundsInRoot
+		val button = upload.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+		// It sits right before "Nueva nota", on the same line.
+		assertEquals(create.center.y, button.center.y, 1f)
+		assertTrue(button.right <= create.left)
+		screenshot("home-upload-dark")
+		upload.performClick()
+		compose.waitForIdle()
+		assertArrayEquals(arrayOf("application/pdf", "image/jpeg"), asked)
+		assertEquals(chosen, sent)
+		compose.onNodeWithText("2 archivos subidos a Documentos").assertIsDisplayed()
+		// With no web to send them to there is no button.
+		phase = com.example.cleannotes.sync.SyncPhase.UNLINKED
+		upload.assertDoesNotExist()
+	}
+
+	@Test
+	fun uploadResultReadsAsOneSentence() {
+		fun message(added: Int = 0, reused: Int = 0, failed: List<String> = emptyList()) =
+			com.example.cleannotes.sync.DocumentUpload(added, reused, failed).message
+		assertEquals("1 archivo subido a Documentos", message(added = 1))
+		assertEquals("3 archivos subidos a Documentos · 1 ya estaba en Documentos", message(3, 1))
+		assertEquals("2 ya estaban en Documentos", message(reused = 2))
+		assertEquals("No se pudo subir vídeo.mp4 (formato no compatible)", message(failed = listOf("vídeo.mp4 (formato no compatible)")))
+		assertEquals(
+			"1 archivo subido a Documentos · No se pudieron subir 2 archivos: a (x); b (y)",
+			message(1, failed = listOf("a (x)", "b (y)")),
+		)
+		assertEquals("No se ha subido ningún archivo", message())
+	}
+
+	@Test
 	fun homeDayCountsOnlyTodayAndLinksNotesThroughTaskFolders() {
 		val now = java.util.Calendar.getInstance().apply { set(2026, 11, 9, 12, 0, 0) }.timeInMillis
 		val tomorrow = now + 86_400_000L

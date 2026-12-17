@@ -543,6 +543,10 @@ object MindIcons {
 		)
 	}
 
+	val Upload: ImageVector by lazy {
+		symbol("Upload", "M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z", false)
+	}
+
 	private fun symbol(name: String, path: String, mirror: Boolean): ImageVector =
 		ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = mirror)
 			.addPath(PathParser().parsePathString(path).toNodes(), fill = SolidColor(Color.Black))

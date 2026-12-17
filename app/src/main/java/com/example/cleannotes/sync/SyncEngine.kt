@@ -6,6 +6,8 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Bundle
 import android.util.AtomicFile
 import android.util.Base64
@@ -44,6 +46,29 @@ interface SyncDatabaseEntry {
 
 internal class WebPdfDownloadException(val reason: Reason) : IOException() {
     enum class Reason { NOT_LINKED, UNAVAILABLE, CONNECTION }
+}
+
+/** What became of the files sent to the document library of the web. */
+data class DocumentUpload(
+    val added: Int = 0,
+    val reused: Int = 0,
+    /** Each file that could not be sent, with the reason. */
+    val failed: List<String> = emptyList(),
+) {
+    val message: String
+        get() =
+            listOfNotNull(
+                added.takeIf { it > 0 }?.let {
+                    if (it == 1) "1 archivo subido a Documentos" else "$it archivos subidos a Documentos"
+                },
+                reused.takeIf { it > 0 }?.let {
+                    if (it == 1) "1 ya estaba en Documentos" else "$it ya estaban en Documentos"
+                },
+                failed.takeIf { it.isNotEmpty() }?.let {
+                    if (it.size == 1) "No se pudo subir ${it[0]}"
+                    else "No se pudieron subir ${it.size} archivos: ${it.joinToString("; ")}"
+                },
+            ).joinToString(" · ").ifEmpty { "No se ha subido ningún archivo" }
 }
 
 /** Where synchronisation stands, as the top bar shows it. */
@@ -260,6 +285,9 @@ object SyncEngine {
     private class SyncHttpException(val status: Int) :
         IOException("El servidor respondió $status. Se conservan las notas locales.")
 
+    /** A body read from a stream, opened anew for each address that is tried. */
+    private class Upload(val size: Long, val open: () -> java.io.InputStream)
+
     private fun <T> requestWithResponse(
         urls: String,
         route: String,
@@ -267,6 +295,8 @@ object SyncEngine {
         token: String,
         body: ByteArray? = null,
         binary: Boolean = false,
+        headers: Map<String, String> = emptyMap(),
+        upload: Upload? = null,
         readResponse: (HttpURLConnection) -> T,
     ): T {
         var failure: Exception? = null
@@ -281,6 +311,15 @@ object SyncEngine {
                 connection.readTimeout = 15000
                 if (token.isNotBlank())
                     connection.setRequestProperty("Authorization", "Bearer $token")
+                headers.forEach(connection::setRequestProperty)
+                if (upload != null) {
+                    // The server stores and checks the whole file before it answers.
+                    connection.readTimeout = 60000
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/octet-stream")
+                    connection.setFixedLengthStreamingMode(upload.size)
+                    upload.open().use { input -> connection.outputStream.use { input.copyTo(it) } }
+                }
                 if (body != null) {
                     connection.doOutput = true
                     connection.setRequestProperty(
@@ -308,6 +347,122 @@ object SyncEngine {
             }
         }
         throw failure ?: java.io.IOException("Configura la dirección de tu servidor.")
+    }
+
+    private const val MAX_DOCUMENT = 64L * 1024 * 1024
+
+    /** The kinds of file the document library of the web accepts. */
+    val documentTypes =
+        arrayOf(
+            "application/pdf",
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "text/plain",
+            "text/markdown",
+            "text/x-markdown",
+        )
+
+    /** Sends [files] to the document library of the linked web, one after the other. */
+    suspend fun uploadDocuments(context: Context, files: List<Uri>): DocumentUpload =
+        withContext(Dispatchers.IO) {
+            val state = read(context)
+            val token = state.optString("token")
+            val urls = state.optString("urls")
+            if (token.isBlank() || urls.isBlank())
+                return@withContext DocumentUpload(
+                    failed = listOf("los archivos: vincula el móvil con la web en Ajustes")
+                )
+            var result = DocumentUpload()
+            for (uri in files) {
+                ensureActive()
+                val (name, size) = describe(context, uri)
+                val failure =
+                    try {
+                        val existing = sendDocument(context, urls, token, uri, name, size)
+                        result =
+                            if (existing) result.copy(reused = result.reused + 1)
+                            else result.copy(added = result.added + 1)
+                        null
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: SyncHttpException) {
+                        when (e.status) {
+                            413 -> "supera el límite de 64 MB"
+                            415 -> "formato no compatible"
+                            403 -> "la web no admite subidas desde el móvil; actualízala"
+                            else -> "el servidor respondió ${e.status}"
+                        }
+                    } catch (e: IllegalArgumentException) {
+                        e.message ?: "archivo no válido"
+                    } catch (_: Exception) {
+                        "sin conexión con la web"
+                    }
+                if (failure != null) result = result.copy(failed = result.failed + "$name ($failure)")
+            }
+            result
+        }
+
+    private fun describe(context: Context, uri: Uri): Pair<String, Long?> {
+        var name: String? = null
+        var size: Long? = null
+        runCatching {
+            context.contentResolver
+                .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        name = cursor.getString(0)
+                        if (!cursor.isNull(1)) size = cursor.getLong(1)
+                    }
+                }
+        }
+        return (name?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "archivo") to size
+    }
+
+    /** True when the web already had the same file. */
+    private fun sendDocument(
+        context: Context,
+        urls: String,
+        token: String,
+        uri: Uri,
+        name: String,
+        size: Long?,
+    ): Boolean {
+        val resolver = context.contentResolver
+        fun open() = resolver.openInputStream(uri) ?: throw IOException("No se pudo leer el archivo")
+        require(size == null || size in 1..MAX_DOCUMENT) {
+            if (size == 0L) "está vacío" else "supera el límite de 64 MB"
+        }
+        // Without a known size the file is read first, so the request can say how long it is.
+        val upload =
+            if (size != null) Upload(size, ::open)
+            else {
+                val bytes =
+                    open().use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(32 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            require(output.size() + count <= MAX_DOCUMENT) { "supera el límite de 64 MB" }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    }
+                require(bytes.isNotEmpty()) { "está vacío" }
+                Upload(bytes.size.toLong()) { bytes.inputStream() }
+            }
+        val encoded = java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+        return requestWithResponse(
+            urls,
+            "/api/sync/documents",
+            "POST",
+            token,
+            headers = mapOf("X-File-Name" to encoded),
+            upload = upload,
+        ) { response ->
+            JSONObject(response.inputStream.bufferedReader().use { it.readText() }).optBoolean("existing")
+        }
     }
 
     internal suspend fun downloadReferencedPdf(context: Context, reference: WebPdfReference, target: File) {

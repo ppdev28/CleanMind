@@ -331,3 +331,12 @@ La versión con los cambios no se probó con una clave real: la instalación de 
   - El escáner QR abre en vertical, tras conceder la cámara solo esa vez.
   - Splash y tema claro con la paleta invertida.
 - No se probó una sincronización real en el teléfono: la instalación de prueba no estaba vinculada.
+
+## Subir archivos a Documentos desde Inicio y línea de arrastre persistente · 17 de diciembre de 2026
+
+- **Pruebas locales:** 401, 0 fallos y 3 omitidas (Gemini en vivo).
+  - `homeUploadsChosenFilesToDocumentsWhileLinked` sustituye el selector del sistema por un registro de resultados falso. Comprueba que el botón está antes de **Nueva nota** en la misma línea, que pide los tipos admitidos, que envía los archivos elegidos, que muestra el resultado y que desaparece sin vinculación.
+  - `uploadResultReadsAsOneSentence` cubre el texto del aviso.
+  - `noDropLineLingersOnceTheDragIsOver` cubre la línea de destino que quedaba pintada tras soltar un bloque.
+- Lint debug sin errores.
+- **Clean Mind Web:** la prueba `a paired phone adds files to the document library` sube un Markdown con un dispositivo vinculado. Comprueba que no se duplica, que se rechaza el contenido inválido (415) y que la ruta no admite sesión web ni peticiones sin credenciales (403).

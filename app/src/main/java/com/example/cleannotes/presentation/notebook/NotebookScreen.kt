@@ -1,6 +1,11 @@
 package com.example.cleannotes.presentation.notebook
 
 import androidx.activity.compose.BackHandler
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -150,6 +155,10 @@ fun NotebookScreen(
 	/** Web synchronisation, shown next to Settings while the phone is linked. */
 	sync: SyncIndicator? = null,
 	onSync: () -> Unit = {},
+	/** Sends the chosen files to Documentos on the web and says how it went. */
+	onUploadDocuments: (suspend (List<Uri>) -> String)? = null,
+	/** The kinds of file offered by the picker for [onUploadDocuments]. */
+	documentTypes: Array<String> = arrayOf("*/*"),
 ) {
 	var searchFocusRequest by rememberSaveable { mutableIntStateOf(0) }
 	val topBarScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
@@ -240,6 +249,23 @@ fun NotebookScreen(
 		)
 	}
 	val snackbar = remember { SnackbarHostState() }
+	val uploadScope = rememberCoroutineScope()
+	var uploading by remember { mutableStateOf(false) }
+	val uploadPicker =
+		rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
+			val upload = onUploadDocuments
+			if (files.isEmpty() || upload == null) return@rememberLauncherForActivityResult
+			uploading = true
+			uploadScope.launch {
+				val message =
+					try {
+						upload(files)
+					} finally {
+						uploading = false
+					}
+				snackbar.showSnackbar(message, withDismissAction = true)
+			}
+		}
 	val tabStates = rememberSaveableStateHolder()
 	val notes = remember(state.allNotes) { state.allNotes.filterNot { it.isReminder } }
 	val tasks = remember(state.allNotes) { state.allNotes.filter { it.isTask } }
@@ -448,6 +474,11 @@ fun NotebookScreen(
 										onSeeAll = { onQueryChange(""); onTabSelected(NotesTab.NOTES) },
 										selectedIds = selection,
 										bottomSpace = listEnd,
+										onUpload =
+											if (onUploadDocuments != null && sync?.visible == true)
+												({ uploadPicker.launch(documentTypes) })
+											else null,
+										uploading = uploading,
 									)
 
 								selectedTab == NotesTab.STUDY -> studyContent(listEnd)
