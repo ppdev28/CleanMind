@@ -178,6 +178,8 @@ fun NotesApp(
 										onAssistant = openAssistant,
 										sync = SyncIndicator(syncPhase, syncMessage),
 										onSync = { SyncEngine.request(appContext) },
+										onUploadDocuments = { SyncEngine.uploadDocuments(appContext, it).message },
+										documentTypes = SyncEngine.documentTypes,
 										studyContent = { bottomSpace ->
 											StudyScreen(
 												hiltViewModel<StudyViewModel>(),
