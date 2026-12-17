@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -141,6 +142,9 @@ fun HomeDashboard(
 	selectedIds: Set<Int> = emptySet(),
 	bottomSpace: Dp = ListEndSpace,
 	now: Long = remember { System.currentTimeMillis() },
+	/** Sends files to Documentos on the web; absent while the phone is not linked. */
+	onUpload: (() -> Unit)? = null,
+	uploading: Boolean = false,
 ) {
 	val day = remember(notes, tasks, now) { homeDay(notes, tasks, now) }
 	var pendingOnly by rememberSaveable { mutableStateOf(false) }
@@ -150,7 +154,7 @@ fun HomeDashboard(
 		contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = bottomSpace),
 		verticalArrangement = Arrangement.spacedBy(8.dp),
 	) {
-		item(key = "date") { DateRow(todayLabel(now), onCreate, enabled = !selecting) }
+		item(key = "date") { DateRow(todayLabel(now), onCreate, enabled = !selecting, onUpload, uploading) }
 		item(key = "summary") {
 			SummaryStrip(day, notes.size, Modifier.padding(top = 8.dp, bottom = 16.dp))
 		}
@@ -213,7 +217,13 @@ fun HomeDashboard(
 }
 
 @Composable
-private fun DateRow(date: String, onCreate: () -> Unit, enabled: Boolean) {
+private fun DateRow(
+	date: String,
+	onCreate: () -> Unit,
+	enabled: Boolean,
+	onUpload: (() -> Unit)?,
+	uploading: Boolean,
+) {
 	Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 		Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
 			Text(date, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -223,7 +233,33 @@ private fun DateRow(date: String, onCreate: () -> Unit, enabled: Boolean) {
 				color = MaterialTheme.colorScheme.onSurfaceVariant,
 			)
 		}
+		if (onUpload != null) {
+			UploadButton(onUpload, uploading, enabled)
+			Spacer(Modifier.width(8.dp))
+		}
 		PillButton("Nueva nota", onCreate, icon = MindIcons.Add, enabled = enabled)
+	}
+}
+
+/** A quiet round button beside "Nueva nota" that sends files to Documentos on the web. */
+@Composable
+private fun UploadButton(onClick: () -> Unit, uploading: Boolean, enabled: Boolean) {
+	val colors = MaterialTheme.colorScheme
+	Surface(
+		onClick = onClick,
+		enabled = enabled && !uploading,
+		shape = CircleShape,
+		color = colors.surfaceContainer,
+		contentColor = colors.onSurface,
+		border = BorderStroke(1.dp, colors.surfaceVariant),
+		modifier = Modifier.size(40.dp).semantics {
+			contentDescription = if (uploading) "Subiendo archivos a Documentos" else "Subir archivos a Documentos"
+		},
+	) {
+		Box(contentAlignment = Alignment.Center) {
+			if (uploading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+			else Icon(MindIcons.Upload, null, Modifier.size(20.dp))
+		}
 	}
 }
 
