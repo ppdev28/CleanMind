@@ -349,3 +349,11 @@ La versión con los cambios no se probó con una clave real: la instalación de 
   - `homeUploadsChosenFilesToDocumentsWhileLinked` sitúa ahora **Subir** a la derecha de **Nueva nota**, más estrecho y con al menos 48 dp de alto.
   - `homeDayKeepsOnlyTodaysTasksInTimeOrder` comprueba también que la fecha sale en español con el idioma del sistema en inglés.
 - **Xiaomi (instalación `.prueba`, idioma del sistema en inglés):** la fecha aparece como «Viernes, 18 de diciembre», **Nueva nota** ocupa todo el ancho y las notas recientes muestran el título y el resumen completos.
+
+## Estudio más cómodo, eficiente y accesible · 18 de diciembre de 2026
+
+- **Pruebas locales:** 404, 0 fallos y 3 omitidas (Gemini en vivo). Lint debug sin errores.
+  - `studyMovesFromNotebookToTopicWithFewTapsAndReadsWellWithTalkBack` (320 dp) recorre cuadernos, cuaderno y tema. Comprueba la flecha atrás y el menú de 48 dp, el progreso leído como una sola frase, «En curso · 2 apuntes» en la fila, las acciones de TalkBack (el primer tema no ofrece **Subir tema**) y que **Bajar tema** reordena. También comprueba que la tarjeta **Siguiente tema** abre el tema, que el selector de estado mide al menos 48 dp, que al marcar **Repasado** aparece el siguiente pendiente y que el progreso pasa a «2 de 5».
+  - `studyKeepsEveryWordWithLargeText` (320 dp, texto al 150 %) comprueba que **Nuevo tema** y **Con IA** se apilan y que el estado pasa a una lista de opciones con palabras completas que sigue funcionando.
+  - Las pruebas de Inicio siguen pasando con los componentes compartidos (`DesignGroup`, `ActionRow`, `PillAction`).
+- **Xiaomi (instalación `.prueba`):** se creó un cuaderno con dos temas desde la app. **Siguiente tema** abrió DNS, el selector lo marcó como **Repasado**, el botón atrás del sistema volvió al cuaderno y la tarjeta pasó a «Siguiente tema: Subredes». No hubo cierres.

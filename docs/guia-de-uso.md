@@ -99,13 +99,13 @@ El botón de borrar vacía la consulta. Si no hay resultados, prueba con un frag
 
 ## Estudio
 
-Abre **Estudio** en la barra inferior y toca **Nuevo cuaderno**. Dale un nombre y, si te ayuda a orientar el repaso, añade un objetivo.
+Abre **Estudio** en la barra inferior y toca **Nuevo cuaderno**. Dale un nombre y, si te ayuda a orientar el repaso, añade un objetivo. La lista de cuadernos muestra en un solo bloque el nombre, el objetivo y una barra con los temas repasados de cada uno.
 
-Dentro del cuaderno, usa **Nuevo tema** para organizar el temario. Puedes reordenar, renombrar o eliminar temas desde su menú. Abre un tema para marcarlo como **Pendiente**, **En curso** o **Repasado**. **Siguiente tema** abre el primero del temario que aún está por repasar.
+Cada nivel tiene una cabecera con la flecha para volver, el título y un menú **⋮**: el del cuaderno permite editarlo o eliminarlo, y el del tema, renombrarlo o eliminarlo. El botón atrás del sistema también sube un nivel. Dentro del cuaderno, el progreso aparece arriba y, debajo, la tarjeta **Siguiente tema** abre de un toque el primero que aún está por repasar. Usa **Nuevo tema** o **Con IA** para organizar el temario. Cada tema muestra su estado con un círculo (vacío, medio lleno o con un check) y en palabras, junto con el número de apuntes. Su menú permite subirlo, bajarlo, renombrarlo o eliminarlo; con TalkBack, esas mismas acciones están en el menú de acciones de la fila. Dentro de un tema, el estado se cambia con un toque en **Pendiente**, **En curso** o **Repasado**; con texto grande, las tres opciones aparecen como una lista. Al marcarlo como **Repasado**, al final aparece el siguiente tema pendiente.
 
 En cada tema puedes buscar y vincular notas de la biblioteca o escribir un **Nuevo apunte** con el editor. Una nota puede aparecer en varios temas. Al desvincularla o eliminar su tema, la nota sigue en la biblioteca. Si la nota se borra, el tema muestra **Nota no disponible** y permite quitar ese vínculo.
 
-Con Gemini configurado, **Crear cuaderno con IA** y **Añadir temas con IA** preparan un temario editable. Para ampliar uno existente, activa el permiso para consultar notas en Ajustes de IA. Gemini recibe tu petición y, en ese caso, el nombre, el objetivo y los títulos del cuaderno. Los temas nuevos empiezan como **Pendiente**.
+Con Gemini configurado, el botón **Con IA** (que TalkBack anuncia como «Crear cuaderno con IA» o «Añadir temas con IA») prepara un temario editable. Para ampliar uno existente, activa el permiso para consultar notas en Ajustes de IA. Gemini recibe tu petición y, en ese caso, el nombre, el objetivo y los títulos del cuaderno. Los temas nuevos empiezan como **Pendiente**.
 
 Cuando Android está vinculado a un servidor compatible, los cuadernos, el temario, el progreso y los vínculos se sincronizan en ambos sentidos. Puedes seguir editándolos sin conexión. Si el mismo cuaderno cambia a la vez en Web y Android, se conserva una copia del conflicto. Los apuntes siguen formando parte de la biblioteca.
 
