@@ -27,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import androidx.compose.ui.test.onRoot
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -277,11 +278,10 @@ class DesignUiTest {
 			}
 		}
 		compose.onNodeWithContentDescription("Ver en cuadrícula").assertDoesNotExist()
-		compose.onNodeWithText("Tareas de hoy y notas").assertIsDisplayed()
-		compose.onNodeWithText("1 / 2").assertIsDisplayed()
-		compose.onNodeWithText("50%").assertIsDisplayed()
-		compose.onNodeWithContentDescription("5 nuevas").assertIsDisplayed()
-		compose.onNodeWithText("1 vinculada a hoy").assertIsDisplayed()
+		// The date reads in Spanish and stands alone; the day's progress lives with its tasks.
+		compose.onNodeWithText(com.example.cleannotes.presentation.ui.home.todayLabel(now)).assertIsDisplayed()
+		compose.onNodeWithText("Tareas de hoy y notas").assertDoesNotExist()
+		compose.onNodeWithContentDescription("1 de 2 tareas hechas").assertIsDisplayed()
 		compose.onNodeWithText("Mañana no cuenta").assertDoesNotExist()
 		// Tasks follow their time; the folder link appears as a chip.
 		val first = compose.onNodeWithText("Revisar NIST SP 800-82").fetchSemanticsNode().boundsInRoot
@@ -290,22 +290,24 @@ class DesignUiTest {
 		compose.onNodeWithText("Apuntes de Kubernetes").assertIsDisplayed()
 		compose.onNodeWithText("11:30").assertIsDisplayed()
 		screenshot("home-dashboard-dark")
-		// Four recent notes in two columns, newest first.
-		fun bounds(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
+		// Four recent notes, newest first, each on a full-width row.
+		fun bounds(title: String) = compose.onNodeWithText(title).performScrollTo().fetchSemanticsNode().boundsInRoot
 		compose.onNodeWithText("Nota 0").assertDoesNotExist()
-		assertEquals(bounds("Nota 4").top, bounds("Nota 3").top, 1f)
-		assertTrue(bounds("Nota 4").right < bounds("Nota 3").left)
-		assertTrue(bounds("Nota 2").top > bounds("Nota 4").bottom)
+		listOf("Nota 4", "Nota 3", "Nota 2", "Nota 1").map(::bounds).zipWithNext().forEach { (upper, lower) ->
+			assertEquals(upper.left, lower.left, 1f)
+			assertTrue(upper.bottom < lower.top)
+		}
 		compose.onNodeWithContentDescription("5 notas").assertExists()
-		// The pending filter hides finished tasks; checking one off persists it.
-		compose.onNodeWithText("Pendientes").performClick()
+		// Hiding finished tasks leaves the pending one; checking it off persists it.
+		compose.onNodeWithText("Ocultar hechas").performScrollTo().performClick()
 		compose.onNodeWithText("Revisar NIST SP 800-82").assertDoesNotExist()
 		compose.onNodeWithContentDescription("Completar Estudiar pods").performClick()
 		assertTrue(notes.first { it.id == 20 }.document.reminderCompleted)
 		compose.onNodeWithText("Todo hecho por hoy.").assertIsDisplayed()
-		compose.onNodeWithText("Todas").performClick()
+		compose.onNodeWithText("Ocultar hechas").performClick()
 		compose.onNodeWithContentDescription("Marcar como pendiente: Estudiar pods").performClick()
 		assertFalse(notes.first { it.id == 20 }.document.reminderCompleted)
+		compose.onNodeWithText("Nueva nota").performScrollTo()
 		compose.onNodeWithText("Nueva nota").performClick()
 		assertEquals(false, created)
 		compose.onNodeWithText("Ver todas").performScrollTo().performClick()
@@ -342,6 +344,41 @@ class DesignUiTest {
 		// Without a linked server there is nothing to report.
 		phase = com.example.cleannotes.sync.SyncPhase.UNLINKED
 		compose.onNodeWithContentDescription("Sincronización: Sincronizado · 10:30").assertDoesNotExist()
+	}
+
+	@Test
+	@Config(qualifiers = "es-w360dp-h800dp-mdpi")
+	fun homeKeepsItsRowsApartWithLargeText() {
+		org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+		val now = System.currentTimeMillis()
+		fun task(id: Int, title: String, done: Boolean) =
+			Note(id, title, NoteDocument(reminder = ReminderConfig(now), reminderCompleted = done).encode(), now, isReminder = true)
+		compose.setContent {
+			CleanMindTheme(darkTheme = false) {
+				NotebookScreen(
+					NotesUiState(allNotes = sample + task(30, "Hecha", true) + task(31, "Pendiente", false), isLoading = false),
+					{}, {}, {}, {}, {}, {}, {},
+					sync = com.example.cleannotes.presentation.ui.components.SyncIndicator(
+						com.example.cleannotes.sync.SyncPhase.SYNCED, "Sincronizado"),
+					onUploadDocuments = { "" },
+				)
+			}
+		}
+		screenshot("home-large-text")
+		fun bounds(node: androidx.compose.ui.test.SemanticsNodeInteraction) = node.fetchSemanticsNode().boundsInRoot
+		val width = compose.onRoot().fetchSemanticsNode().boundsInRoot.width
+		val title = bounds(compose.onNodeWithText("Tareas de hoy"))
+		val progress = bounds(compose.onNodeWithContentDescription("1 de 3 tareas hechas"))
+		val filter = bounds(compose.onNodeWithText("Ocultar hechas"))
+		val create = bounds(compose.onNodeWithText("Nueva nota"))
+		val upload = bounds(compose.onNodeWithContentDescription("Subir archivos a Documentos"))
+		assertTrue(title.right <= progress.left)
+		assertTrue(progress.right <= filter.left || progress.bottom <= filter.top)
+		// Every label shows in full: the buttons stack rather than cut "Subir" off.
+		val label = bounds(compose.onNodeWithText("Nueva nota", useUnmergedTree = true))
+		assertTrue(label.right <= create.right && upload.right <= width)
+		assertTrue(create.bottom <= upload.top || create.right <= upload.left)
+		assertTrue(filter.right <= width)
 	}
 
 	@Test
@@ -384,9 +421,10 @@ class DesignUiTest {
 		val upload = compose.onNodeWithContentDescription("Subir archivos a Documentos")
 		val create = compose.onNodeWithText("Nueva nota").fetchSemanticsNode().boundsInRoot
 		val button = upload.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-		// It sits right before "Nueva nota", on the same line.
+		// It shares the action row with "Nueva nota", which comes first and takes the room.
 		assertEquals(create.center.y, button.center.y, 1f)
-		assertTrue(button.right <= create.left)
+		assertTrue(create.right <= button.left)
+		assertTrue(button.height >= 48f && button.width < create.width)
 		screenshot("home-upload-dark")
 		upload.performClick()
 		compose.waitForIdle()
@@ -414,7 +452,7 @@ class DesignUiTest {
 	}
 
 	@Test
-	fun homeDayCountsOnlyTodayAndLinksNotesThroughTaskFolders() {
+	fun homeDayKeepsOnlyTodaysTasksInTimeOrder() {
 		val now = java.util.Calendar.getInstance().apply { set(2026, 11, 9, 12, 0, 0) }.timeInMillis
 		val tomorrow = now + 86_400_000L
 		val tasks = listOf(
@@ -429,9 +467,15 @@ class DesignUiTest {
 		val day = com.example.cleannotes.presentation.ui.home.homeDay(notes, tasks, now)
 		assertEquals(listOf("Hecha", "Hoy"), day.tasks.map { it.title })
 		assertEquals(1, day.done)
-		assertEquals(1, day.newNotes)
-		assertEquals(1, day.linkedNotes)
 		assertEquals(listOf("Nueva", "Antigua"), day.recent.map { it.title })
+		// The app is in Spanish, so the date is too, even on a phone set to English.
+		val phone = java.util.Locale.getDefault()
+		try {
+			java.util.Locale.setDefault(java.util.Locale.ENGLISH)
+			assertEquals("Miércoles, 9 de diciembre", com.example.cleannotes.presentation.ui.home.todayLabel(now))
+		} finally {
+			java.util.Locale.setDefault(phone)
+		}
 	}
 
 	@Test

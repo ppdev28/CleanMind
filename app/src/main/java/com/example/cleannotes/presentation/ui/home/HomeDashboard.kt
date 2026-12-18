@@ -7,12 +7,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -20,15 +18,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -38,9 +35,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,11 +45,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -60,10 +57,11 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
-import com.example.cleannotes.model.creationTimestamp
 import com.example.cleannotes.presentation.ui.components.ListEndSpace
 import com.example.cleannotes.presentation.ui.design.MindIcons
 import com.example.cleannotes.presentation.ui.theme.InkMuted
@@ -75,35 +73,28 @@ import com.example.cleannotes.presentation.ui.theme.ObsidianMuted
 import com.example.cleannotes.presentation.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 private val CardShape = RoundedCornerShape(16.dp)
 private const val RecentNotes = 4
 private val Tabular = TextStyle(fontFeatureSettings = "tnum")
 
-/** What the summary strip and the task list show for one day. */
+/** What the home screen shows for one day: its tasks, in time order, and the latest notes. */
 internal data class HomeDay(
 	val tasks: List<Note>,
 	val done: Int,
-	val newNotes: Int,
-	val linkedNotes: Int,
 	val recent: List<Note>,
 )
 
-/**
- * Tasks due on the day of [now], ordered by time. "Linked" notes share a folder with one of
- * those tasks, which is the link the task cards show.
- */
+/** Tasks due on the day of [now], ordered by time, and the most recently edited notes. */
 internal fun homeDay(notes: List<Note>, tasks: List<Note>, now: Long): HomeDay {
 	val today = DateUtils.dayKey(now)
 	val due = tasks
 		.filter { task -> task.document.reminder?.at?.let { DateUtils.dayKey(it) == today } == true }
 		.sortedWith(compareBy<Note> { it.document.reminder?.at }.thenBy { it.id })
-	val folders = due.mapNotNull { it.folderId }.toSet()
 	return HomeDay(
 		tasks = due,
 		done = due.count { it.document.reminderCompleted },
-		newNotes = notes.count { DateUtils.dayKey(it.creationTimestamp()) == today },
-		linkedNotes = notes.count { it.folderId != null && it.folderId in folders },
 		recent = notes.sortedWith(compareByDescending<Note> { it.timestamp }.thenByDescending { it.id })
 			.take(RecentNotes),
 	)
@@ -119,16 +110,17 @@ private fun homeTones(): HomeTones {
 	else HomeTones(MauveBadgeLight, MauveBadgeLightInk, InkMuted)
 }
 
-@Composable
-private fun todayLabel(now: Long): String {
-	val locale = LocalConfiguration.current.locales[0]
-	return remember(now, locale) {
-		// Spanish abbreviations come with a trailing dot on some Android versions.
-		SimpleDateFormat("EEEE, d MMM yyyy", locale).format(Date(now)).replace(".", "")
-	}
-}
+/** The app speaks Spanish, so the date does too, whatever language the phone uses. */
+private val Spanish: Locale = Locale.forLanguageTag("es-ES")
 
-/** Today's tasks and the latest notes, with a summary of both on top. */
+internal fun todayLabel(now: Long): String =
+	SimpleDateFormat("EEEE, d 'de' MMMM", Spanish).format(Date(now))
+		.replaceFirstChar { it.titlecase(Spanish) }
+
+/**
+ * Today at a glance: the date, the two things to do from here (write, or send files to the
+ * web), the day's tasks and the latest notes. Each fact appears once.
+ */
 @Composable
 fun HomeDashboard(
 	notes: List<Note>,
@@ -148,207 +140,192 @@ fun HomeDashboard(
 ) {
 	val day = remember(notes, tasks, now) { homeDay(notes, tasks, now) }
 	var pendingOnly by rememberSaveable { mutableStateOf(false) }
-	val shownTasks = if (pendingOnly) day.tasks.filterNot { it.document.reminderCompleted } else day.tasks
+	// With nothing done yet there is nothing to hide, so the filter only applies once it can.
+	val hiding = pendingOnly && day.done > 0
+	val shownTasks = if (hiding) day.tasks.filterNot { it.document.reminderCompleted } else day.tasks
 	val selecting = selectedIds.isNotEmpty()
 	LazyColumn(
-		contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = bottomSpace),
-		verticalArrangement = Arrangement.spacedBy(8.dp),
+		contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottomSpace),
 	) {
-		item(key = "date") { DateRow(todayLabel(now), onCreate, enabled = !selecting, onUpload, uploading) }
-		item(key = "summary") {
-			SummaryStrip(day, notes.size, Modifier.padding(top = 8.dp, bottom = 16.dp))
+		item(key = "today") {
+			Text(
+				todayLabel(now),
+				Modifier.semantics { heading() },
+				style = MaterialTheme.typography.headlineSmall,
+				fontWeight = FontWeight.SemiBold,
+			)
+		}
+		item(key = "actions") {
+			QuickActions(onCreate, enabled = !selecting, onUpload, uploading,
+				Modifier.padding(top = 16.dp, bottom = 28.dp))
 		}
 		item(key = "tasks-header") {
-			TasksHeader(
-				pending = day.tasks.size - day.done,
-				pendingOnly = pendingOnly,
-				onFilter = { pendingOnly = it },
-			)
+			TasksHeader(day, hiding, onFilter = { pendingOnly = it })
 		}
-		items(shownTasks, key = { "task-${it.id}" }) { task ->
-			TaskCard(
-				task,
-				link = task.folderId?.let(folderNames::get) ?: task.document.tags.firstOrNull()?.let { "#$it" },
-				linkIsFolder = task.folderId?.let(folderNames::get) != null,
-				selecting = selecting,
-				selected = task.id in selectedIds,
-				onToggle = { if (selecting) onSelect(task) else onToggleTask(task) },
-				onOpen = { onOpen(task) },
-				onSelect = { onSelect(task) },
-				modifier = Modifier.animateItem(),
-			)
-		}
-		if (shownTasks.isEmpty()) item(key = "tasks-empty") {
-			Text(
-				if (day.tasks.isEmpty()) "No tienes tareas para hoy." else "Todo hecho por hoy.",
-				Modifier.padding(vertical = 12.dp),
-				style = MaterialTheme.typography.bodyMedium,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-			)
-		}
-		item(key = "notes-header") {
-			NotesHeader(notes.size, onSeeAll, Modifier.padding(top = 20.dp))
-		}
-		day.recent.chunked(2).forEachIndexed { index, pair ->
-			item(key = "notes-row-$index") {
-				Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-					horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					pair.forEach { note ->
-						RecentNoteCard(
-							note,
-							selecting = selecting,
-							selected = note.id in selectedIds,
-							onOpen = { onOpen(note) },
-							onSelect = { onSelect(note) },
-							modifier = Modifier.weight(1f).fillMaxHeight(),
-						)
-					}
-					if (pair.size == 1) Spacer(Modifier.weight(1f))
+		item(key = "tasks") {
+			Group(Modifier.padding(top = 12.dp)) {
+				if (shownTasks.isEmpty()) Text(
+					if (day.tasks.isEmpty()) "No tienes tareas para hoy." else "Todo hecho por hoy.",
+					Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+					style = MaterialTheme.typography.bodyMedium,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+				)
+				shownTasks.forEachIndexed { index, task ->
+					if (index > 0) RowDivider()
+					val folder = task.folderId?.let(folderNames::get)
+					TaskRow(
+						task,
+						link = folder ?: task.document.tags.firstOrNull()?.let { "#$it" },
+						linkIsFolder = folder != null,
+						selecting = selecting,
+						selected = task.id in selectedIds,
+						onToggle = { if (selecting) onSelect(task) else onToggleTask(task) },
+						onOpen = { onOpen(task) },
+						onSelect = { onSelect(task) },
+					)
 				}
 			}
 		}
-		if (notes.isEmpty()) item(key = "notes-empty") {
-			Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-				Text("Todavía no hay notas.", style = MaterialTheme.typography.bodyMedium)
-				PillButton("Crear una nota", onCreate)
+		item(key = "notes-header") {
+			NotesHeader(notes.size, onSeeAll, Modifier.padding(top = 28.dp))
+		}
+		item(key = "notes") {
+			Group(Modifier.padding(top = 4.dp)) {
+				if (notes.isEmpty()) Text(
+					"Todavía no hay notas.",
+					Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+					style = MaterialTheme.typography.bodyMedium,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+				)
+				day.recent.forEachIndexed { index, note ->
+					if (index > 0) RowDivider()
+					RecentNoteRow(
+						note,
+						selecting = selecting,
+						selected = note.id in selectedIds,
+						onOpen = { onOpen(note) },
+						onSelect = { onSelect(note) },
+					)
+				}
 			}
 		}
 	}
 }
 
+/** Writing comes first and takes the room; sending files to the web sits beside it. */
 @Composable
-private fun DateRow(
-	date: String,
+private fun QuickActions(
 	onCreate: () -> Unit,
 	enabled: Boolean,
 	onUpload: (() -> Unit)?,
 	uploading: Boolean,
+	modifier: Modifier,
 ) {
-	Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-		Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-			Text(date, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-			Text(
-				"Tareas de hoy y notas",
-				style = MaterialTheme.typography.bodySmall,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-			)
-		}
-		if (onUpload != null) {
-			UploadButton(onUpload, uploading, enabled)
-			Spacer(Modifier.width(8.dp))
-		}
-		PillButton("Nueva nota", onCreate, icon = MindIcons.Add, enabled = enabled)
+	val colors = MaterialTheme.colorScheme
+	ActionRow(modifier) {
+		ActionButton(
+			"Nueva nota", MindIcons.Add, onCreate, enabled,
+			container = colors.onSurface, content = colors.surface,
+		)
+		if (onUpload != null) ActionButton(
+			if (uploading) "Subiendo…" else "Subir",
+			MindIcons.Upload, onUpload, enabled && !uploading,
+			container = colors.surfaceContainer, content = colors.onSurface,
+			border = BorderStroke(1.dp, colors.surfaceVariant),
+			description = if (uploading) "Subiendo archivos a Documentos" else "Subir archivos a Documentos",
+			busy = uploading,
+		)
 	}
 }
 
-/** A quiet round button beside "Nueva nota" that sends files to Documentos on the web. */
+/**
+ * The first button takes whatever the others leave on the line. When large text leaves no room
+ * for every label in full, the buttons stack, each the full width.
+ */
 @Composable
-private fun UploadButton(onClick: () -> Unit, uploading: Boolean, enabled: Boolean) {
-	val colors = MaterialTheme.colorScheme
-	Surface(
-		onClick = onClick,
-		enabled = enabled && !uploading,
-		shape = CircleShape,
-		color = colors.surfaceContainer,
-		contentColor = colors.onSurface,
-		border = BorderStroke(1.dp, colors.surfaceVariant),
-		modifier = Modifier.size(40.dp).semantics {
-			contentDescription = if (uploading) "Subiendo archivos a Documentos" else "Subir archivos a Documentos"
-		},
-	) {
-		Box(contentAlignment = Alignment.Center) {
-			if (uploading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-			else Icon(MindIcons.Upload, null, Modifier.size(20.dp))
+private fun ActionRow(modifier: Modifier, content: @Composable () -> Unit) {
+	Layout(content, modifier.fillMaxWidth()) { measurables, constraints ->
+		val gap = 8.dp.roundToPx()
+		val width = constraints.maxWidth
+		val natural = measurables.map { it.maxIntrinsicWidth(constraints.maxHeight) }
+		val rest = natural.drop(1).sum() + gap * (measurables.size - 1)
+		val fits = natural.first() + rest <= width
+		val placeables =
+			if (fits) measurables.mapIndexed { index, item ->
+				val w = if (index == 0) width - rest else natural[index]
+				item.measure(Constraints.fixedWidth(w))
+			}
+			else measurables.map { it.measure(Constraints.fixedWidth(width)) }
+		val height =
+			if (fits) placeables.maxOf { it.height }
+			else placeables.sumOf { it.height } + gap * (placeables.size - 1)
+		layout(width, height) {
+			var x = 0
+			var y = 0
+			placeables.forEach {
+				it.placeRelative(x, if (fits) (height - it.height) / 2 else y)
+				if (fits) x += it.width + gap else y += it.height + gap
+			}
 		}
 	}
 }
 
 @Composable
-private fun PillButton(label: String, onClick: () -> Unit, icon: ImageVector? = null, enabled: Boolean = true) {
-	val colors = MaterialTheme.colorScheme
+private fun ActionButton(
+	label: String,
+	icon: ImageVector,
+	onClick: () -> Unit,
+	enabled: Boolean,
+	container: Color,
+	content: Color,
+	modifier: Modifier = Modifier,
+	border: BorderStroke? = null,
+	description: String? = null,
+	busy: Boolean = false,
+) {
 	Surface(
 		onClick = onClick,
 		enabled = enabled,
 		shape = CircleShape,
-		color = colors.onSurface,
-		contentColor = colors.surface,
+		color = container,
+		contentColor = content,
+		border = border,
+		modifier = modifier.then(
+			if (description != null) Modifier.clearAndSetSemantics {
+				contentDescription = description
+				role = Role.Button
+			} else Modifier
+		),
 	) {
 		Row(
-			Modifier.heightIn(min = 40.dp).padding(start = if (icon != null) 12.dp else 16.dp, end = 16.dp),
+			Modifier.heightIn(min = 48.dp).padding(horizontal = 20.dp),
 			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(6.dp),
+			horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
 		) {
-			icon?.let { Icon(it, null, Modifier.size(18.dp)) }
-			Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+			if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = content, strokeWidth = 2.dp)
+			else Icon(icon, null, Modifier.size(20.dp))
+			Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, softWrap = false)
 		}
 	}
 }
 
+/** One rounded block holding a list of rows, so a section reads as a single thing. */
 @Composable
-private fun SummaryCard(modifier: Modifier, content: @Composable () -> Unit) {
+private fun Group(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 	val colors = MaterialTheme.colorScheme
 	Surface(
-		modifier = modifier,
+		modifier = modifier.fillMaxWidth(),
 		shape = CardShape,
 		color = colors.surfaceContainerLowest,
 		border = BorderStroke(1.dp, colors.surfaceVariant),
 	) {
-		Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+		Column { content() }
 	}
 }
 
 @Composable
-private fun SummaryStrip(day: HomeDay, noteCount: Int, modifier: Modifier) {
-	val colors = MaterialTheme.colorScheme
-	val tones = homeTones()
-	val total = day.tasks.size
-	val progress = if (total == 0) 0f else day.done.toFloat() / total
-	Row(modifier.fillMaxWidth().height(IntrinsicSize.Min),
-		horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-		SummaryCard(Modifier.weight(1f).fillMaxHeight()) {
-			Text("Tareas de hoy", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-			Row(verticalAlignment = Alignment.Bottom) {
-				Text(
-					"${day.done} / $total",
-					Modifier.weight(1f),
-					style = MaterialTheme.typography.headlineSmall.merge(Tabular),
-					fontWeight = FontWeight.SemiBold,
-				)
-				Text(
-					"${(progress * 100).toInt()}%",
-					style = MaterialTheme.typography.labelMedium.merge(Tabular),
-					color = tones.muted,
-				)
-			}
-			LinearProgressIndicator(
-				progress = { progress },
-				modifier = Modifier.fillMaxWidth().height(4.dp)
-					.semantics { contentDescription = "${day.done} de $total tareas completadas" },
-				color = colors.onSurface,
-				trackColor = colors.surfaceVariant,
-				strokeCap = StrokeCap.Round,
-				gapSize = 0.dp,
-				drawStopIndicator = {},
-			)
-		}
-		SummaryCard(Modifier.weight(1f).fillMaxHeight()) {
-			Text("Notas", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				Text(
-					"$noteCount",
-					style = MaterialTheme.typography.headlineSmall.merge(Tabular),
-					fontWeight = FontWeight.SemiBold,
-				)
-				if (day.newNotes > 0) CountBadge(if (day.newNotes == 1) "1 nueva" else "${day.newNotes} nuevas")
-			}
-			Text(
-				if (day.linkedNotes == 1) "1 vinculada a hoy" else "${day.linkedNotes} vinculadas a hoy",
-				style = MaterialTheme.typography.bodySmall,
-				color = tones.muted,
-			)
-		}
-	}
-}
+private fun RowDivider() =
+	HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.surfaceVariant)
 
 @Composable
 private fun CountBadge(text: String, description: String = text) {
@@ -364,6 +341,22 @@ private fun CountBadge(text: String, description: String = text) {
 	}
 }
 
+/**
+ * A section title on the left and its control on the right; when large text leaves no room
+ * for both, the control moves under the title rather than breaking its words.
+ */
+@Composable
+private fun HeaderRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+	FlowRow(
+		modifier.fillMaxWidth(),
+		horizontalArrangement = Arrangement.SpaceBetween,
+		verticalArrangement = Arrangement.spacedBy(4.dp),
+		itemVerticalAlignment = Alignment.CenterVertically,
+	) {
+		content()
+	}
+}
+
 @Composable
 private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 	Text(
@@ -374,20 +367,36 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 	)
 }
 
+/** The section title with how far the day has got, and a way to hide what is done. */
 @Composable
-private fun TasksHeader(pending: Int, pendingOnly: Boolean, onFilter: (Boolean) -> Unit) {
-	Row(
-		Modifier.fillMaxWidth().padding(bottom = 4.dp),
-		verticalAlignment = Alignment.CenterVertically,
-		horizontalArrangement = Arrangement.spacedBy(8.dp),
-	) {
-		SectionTitle("Tareas de hoy")
-		CountBadge("$pending", if (pending == 1) "1 pendiente" else "$pending pendientes")
-		Spacer(Modifier.weight(1f))
-		Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-			FilterPill("Todas", !pendingOnly) { onFilter(false) }
-			FilterPill("Pendientes", pendingOnly) { onFilter(true) }
+private fun TasksHeader(day: HomeDay, hiding: Boolean, onFilter: (Boolean) -> Unit) {
+	val colors = MaterialTheme.colorScheme
+	val tones = homeTones()
+	val total = day.tasks.size
+	Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+		HeaderRow {
+			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+				SectionTitle("Tareas de hoy")
+				if (total > 0) Text(
+				"${day.done} de $total",
+				Modifier.semantics {
+					contentDescription = if (total == 1) "${day.done} de 1 tarea hecha" else "${day.done} de $total tareas hechas"
+				},
+				style = MaterialTheme.typography.labelLarge.merge(Tabular),
+				color = tones.muted,
+			)
+			}
+			if (day.done > 0) FilterPill("Ocultar hechas", hiding) { onFilter(!hiding) }
 		}
+		if (total > 0) LinearProgressIndicator(
+			progress = { day.done.toFloat() / total },
+			modifier = Modifier.fillMaxWidth().height(4.dp).clearAndSetSemantics {},
+			color = colors.onSurface,
+			trackColor = colors.surfaceVariant,
+			strokeCap = StrokeCap.Round,
+			gapSize = 0.dp,
+			drawStopIndicator = {},
+		)
 	}
 }
 
@@ -396,24 +405,25 @@ private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
 	val colors = MaterialTheme.colorScheme
 	Box(
 		Modifier.clip(CircleShape)
-			.selectable(selected, role = Role.Tab, onClick = onClick)
+			.toggleable(selected, role = Role.Switch, onValueChange = { onClick() })
 			.background(if (selected) colors.onSurface else Color.Transparent, CircleShape)
 			.border(1.dp, if (selected) colors.onSurface else colors.surfaceVariant, CircleShape)
-			.heightIn(min = 32.dp)
-			.padding(horizontal = 12.dp),
+			.heightIn(min = 36.dp)
+			.padding(horizontal = 14.dp),
 		contentAlignment = Alignment.Center,
 	) {
 		Text(
 			label,
 			style = MaterialTheme.typography.labelMedium,
 			color = if (selected) colors.surface else colors.onSurfaceVariant,
+			softWrap = false,
 		)
 	}
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TaskCard(
+private fun TaskRow(
 	task: Note,
 	link: String?,
 	linkIsFolder: Boolean,
@@ -422,65 +432,59 @@ private fun TaskCard(
 	onToggle: () -> Unit,
 	onOpen: () -> Unit,
 	onSelect: () -> Unit,
-	modifier: Modifier = Modifier,
 ) {
 	val colors = MaterialTheme.colorScheme
 	val tones = homeTones()
 	val done = task.document.reminderCompleted
 	val title = task.title.ifBlank { "Sin título" }
-	Surface(
-		modifier = modifier.fillMaxWidth(),
-		shape = CardShape,
-		color = if (selected) colors.surfaceContainerLow else colors.surfaceContainerLowest,
-		border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.surfaceVariant),
-	) {
-		Row(
-			Modifier.combinedClickable(
+	Row(
+		Modifier.fillMaxWidth()
+			.background(if (selected) colors.surfaceContainerHigh else Color.Transparent)
+			.combinedClickable(
 				onClick = { if (selecting) onSelect() else onOpen() },
 				onLongClick = onSelect,
 				onLongClickLabel = "Seleccionar tarea",
 			)
-				.semantics { if (selecting) this.selected = selected }
-				.heightIn(min = 64.dp)
-				.padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-			verticalAlignment = Alignment.CenterVertically,
-		) {
-			Checkbox(
-				if (selecting) selected else done,
-				{ onToggle() },
-				modifier = Modifier.semantics {
-					contentDescription = when {
-						selecting -> "Seleccionar $title"
-						done -> "Marcar como pendiente: $title"
-						else -> "Completar $title"
-					}
-				},
-				colors = CheckboxDefaults.colors(
-					checkedColor = colors.onSurface,
-					checkmarkColor = colors.surface,
-					uncheckedColor = colors.outline,
-				),
+			.semantics { if (selecting) this.selected = selected }
+			.heightIn(min = 60.dp)
+			.padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Checkbox(
+			if (selecting) selected else done,
+			{ onToggle() },
+			modifier = Modifier.semantics {
+				contentDescription = when {
+					selecting -> "Seleccionar $title"
+					done -> "Marcar como pendiente: $title"
+					else -> "Completar $title"
+				}
+			},
+			colors = CheckboxDefaults.colors(
+				checkedColor = colors.onSurface,
+				checkmarkColor = colors.surface,
+				uncheckedColor = colors.outline,
+			),
+		)
+		Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+			Text(
+				title,
+				style = MaterialTheme.typography.bodyLarge,
+				fontWeight = FontWeight.Medium,
+				textDecoration = if (done) TextDecoration.LineThrough else null,
+				color = if (done) tones.muted else colors.onSurface,
+				maxLines = 2,
+				overflow = TextOverflow.Ellipsis,
 			)
-			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-				Text(
-					title,
-					style = MaterialTheme.typography.bodyLarge,
-					fontWeight = FontWeight.Medium,
-					textDecoration = if (done) TextDecoration.LineThrough else null,
-					color = if (done) tones.muted else colors.onSurface,
-					maxLines = 2,
-					overflow = TextOverflow.Ellipsis,
-				)
-				link?.let { LinkChip(it, if (linkIsFolder) MindIcons.FolderOpen else MindIcons.Label) }
-			}
-			task.document.reminder?.at?.let { at ->
-				Text(
-					DateUtils.getTime(at),
-					Modifier.padding(start = 8.dp),
-					style = MaterialTheme.typography.labelLarge.merge(Tabular),
-					color = tones.muted,
-				)
-			}
+			link?.let { LinkChip(it, if (linkIsFolder) MindIcons.FolderOpen else MindIcons.Label) }
+		}
+		task.document.reminder?.at?.let { at ->
+			Text(
+				DateUtils.getTime(at),
+				Modifier.padding(start = 12.dp),
+				style = MaterialTheme.typography.labelLarge.merge(Tabular),
+				color = tones.muted,
+			)
 		}
 	}
 }
@@ -502,81 +506,74 @@ private fun LinkChip(text: String, icon: ImageVector) {
 
 @Composable
 private fun NotesHeader(count: Int, onSeeAll: () -> Unit, modifier: Modifier) {
-	Row(
-		modifier.fillMaxWidth(),
-		verticalAlignment = Alignment.CenterVertically,
-		horizontalArrangement = Arrangement.spacedBy(8.dp),
-	) {
-		SectionTitle("Notas recientes")
-		CountBadge("$count", if (count == 1) "1 nota" else "$count notas")
-		Spacer(Modifier.weight(1f))
-		TextButton(
+	HeaderRow(modifier) {
+		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			SectionTitle("Notas recientes")
+			if (count > 0) CountBadge("$count", if (count == 1) "1 nota" else "$count notas")
+		}
+		if (count > 0) TextButton(
 			onClick = onSeeAll,
 			colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
 		) {
-			Text("Ver todas", style = MaterialTheme.typography.labelLarge)
+			Text("Ver todas", style = MaterialTheme.typography.labelLarge, softWrap = false)
 			Icon(MindIcons.Arrow, null, Modifier.padding(start = 4.dp).size(16.dp))
 		}
 	}
 }
 
+/** A full-width row, so titles and summaries get the whole line instead of half of it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RecentNoteCard(
+private fun RecentNoteRow(
 	note: Note,
 	selecting: Boolean,
 	selected: Boolean,
 	onOpen: () -> Unit,
 	onSelect: () -> Unit,
-	modifier: Modifier,
 ) {
 	val colors = MaterialTheme.colorScheme
 	val tones = homeTones()
 	val title = note.title.ifBlank { "Sin título" }
 	val edited = note.timestamp
 	val date = when {
-		DateUtils.isToday(edited) -> "Hoy, ${DateUtils.getTime(edited)}"
+		DateUtils.isToday(edited) -> DateUtils.getTime(edited)
 		DateUtils.isYesterday(edited) -> "Ayer"
 		else -> DateUtils.shortDate(edited)
 	}
-	Surface(
-		modifier = modifier,
-		shape = CardShape,
-		color = if (selected) colors.surfaceContainerLow else colors.surfaceContainer,
-		border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.surfaceVariant),
-	) {
-		Column(
-			Modifier.combinedClickable(
+	Row(
+		Modifier.fillMaxWidth()
+			.background(if (selected) colors.surfaceContainerHigh else Color.Transparent)
+			.combinedClickable(
 				onClick = { if (selecting) onSelect() else onOpen() },
 				onLongClick = onSelect,
 				onLongClickLabel = if (selecting) "Alternar selección" else "Seleccionar nota",
 			)
-				.semantics { if (selecting) this.selected = selected }
-				.padding(14.dp),
-			verticalArrangement = Arrangement.spacedBy(4.dp),
-		) {
-			Row(verticalAlignment = Alignment.Top) {
-				Text(
-					title,
-					Modifier.weight(1f),
-					style = MaterialTheme.typography.titleSmall,
-					fontStyle = if (note.title.isBlank()) FontStyle.Italic else FontStyle.Normal,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-				)
-				Spacer(Modifier.width(6.dp))
-				Icon(MindIcons.OpenInNew, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
-			}
-			// Only the note's own summary: the body stays private on the home screen.
+			.semantics { if (selecting) this.selected = selected }
+			.heightIn(min = 60.dp)
+			.padding(horizontal = 16.dp, vertical = 10.dp),
+		verticalAlignment = Alignment.CenterVertically,
+		horizontalArrangement = Arrangement.spacedBy(12.dp),
+	) {
+		Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
 			Text(
-				note.document.subtitle.ifBlank { "Sin resumen" },
-				style = MaterialTheme.typography.bodySmall,
-				color = colors.onSurfaceVariant,
+				title,
+				style = MaterialTheme.typography.titleSmall,
+				fontStyle = if (note.title.isBlank()) FontStyle.Italic else FontStyle.Normal,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
 			)
-			Spacer(Modifier.weight(1f, fill = false))
-			Text(date, style = MaterialTheme.typography.labelSmall.merge(Tabular), color = tones.muted)
+			// Only the note's own summary: the body stays private on the home screen.
+			note.document.subtitle.takeIf { it.isNotBlank() }?.let {
+				Text(
+					it,
+					style = MaterialTheme.typography.bodySmall,
+					color = colors.onSurfaceVariant,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+				)
+			}
 		}
+		if (selected) Icon(MindIcons.CheckCircle, null, Modifier.size(20.dp), tint = colors.onSurface)
+		else Text(date, style = MaterialTheme.typography.labelMedium.merge(Tabular), color = tones.muted)
 	}
 }
