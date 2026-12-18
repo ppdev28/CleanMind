@@ -1,6 +1,5 @@
 package com.example.cleannotes.presentation.ui.home
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,12 +19,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -57,13 +53,16 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.presentation.ui.components.ListEndSpace
+import com.example.cleannotes.presentation.ui.design.ActionRow
+import com.example.cleannotes.presentation.ui.design.DesignGroup
+import com.example.cleannotes.presentation.ui.design.GroupDivider
+import com.example.cleannotes.presentation.ui.design.GroupEmpty
 import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.presentation.ui.design.PillAction
 import com.example.cleannotes.presentation.ui.theme.InkMuted
 import com.example.cleannotes.presentation.ui.theme.MauveBadge
 import com.example.cleannotes.presentation.ui.theme.MauveBadgeInk
@@ -75,7 +74,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val CardShape = RoundedCornerShape(16.dp)
 private const val RecentNotes = 4
 private val Tabular = TextStyle(fontFeatureSettings = "tnum")
 
@@ -163,15 +161,11 @@ fun HomeDashboard(
 			TasksHeader(day, hiding, onFilter = { pendingOnly = it })
 		}
 		item(key = "tasks") {
-			Group(Modifier.padding(top = 12.dp)) {
-				if (shownTasks.isEmpty()) Text(
-					if (day.tasks.isEmpty()) "No tienes tareas para hoy." else "Todo hecho por hoy.",
-					Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
-					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
+			DesignGroup(Modifier.padding(top = 12.dp)) {
+				if (shownTasks.isEmpty())
+					GroupEmpty(if (day.tasks.isEmpty()) "No tienes tareas para hoy." else "Todo hecho por hoy.")
 				shownTasks.forEachIndexed { index, task ->
-					if (index > 0) RowDivider()
+					if (index > 0) GroupDivider()
 					val folder = task.folderId?.let(folderNames::get)
 					TaskRow(
 						task,
@@ -190,15 +184,10 @@ fun HomeDashboard(
 			NotesHeader(notes.size, onSeeAll, Modifier.padding(top = 28.dp))
 		}
 		item(key = "notes") {
-			Group(Modifier.padding(top = 4.dp)) {
-				if (notes.isEmpty()) Text(
-					"Todavía no hay notas.",
-					Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
-					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
+			DesignGroup(Modifier.padding(top = 4.dp)) {
+				if (notes.isEmpty()) GroupEmpty("Todavía no hay notas.")
 				day.recent.forEachIndexed { index, note ->
-					if (index > 0) RowDivider()
+					if (index > 0) GroupDivider()
 					RecentNoteRow(
 						note,
 						selecting = selecting,
@@ -221,111 +210,17 @@ private fun QuickActions(
 	uploading: Boolean,
 	modifier: Modifier,
 ) {
-	val colors = MaterialTheme.colorScheme
 	ActionRow(modifier) {
-		ActionButton(
-			"Nueva nota", MindIcons.Add, onCreate, enabled,
-			container = colors.onSurface, content = colors.surface,
-		)
-		if (onUpload != null) ActionButton(
+		PillAction("Nueva nota", MindIcons.Add, onCreate, enabled = enabled, primary = true)
+		if (onUpload != null) PillAction(
 			if (uploading) "Subiendo…" else "Subir",
-			MindIcons.Upload, onUpload, enabled && !uploading,
-			container = colors.surfaceContainer, content = colors.onSurface,
-			border = BorderStroke(1.dp, colors.surfaceVariant),
+			MindIcons.Upload, onUpload,
+			enabled = enabled && !uploading,
 			description = if (uploading) "Subiendo archivos a Documentos" else "Subir archivos a Documentos",
 			busy = uploading,
 		)
 	}
 }
-
-/**
- * The first button takes whatever the others leave on the line. When large text leaves no room
- * for every label in full, the buttons stack, each the full width.
- */
-@Composable
-private fun ActionRow(modifier: Modifier, content: @Composable () -> Unit) {
-	Layout(content, modifier.fillMaxWidth()) { measurables, constraints ->
-		val gap = 8.dp.roundToPx()
-		val width = constraints.maxWidth
-		val natural = measurables.map { it.maxIntrinsicWidth(constraints.maxHeight) }
-		val rest = natural.drop(1).sum() + gap * (measurables.size - 1)
-		val fits = natural.first() + rest <= width
-		val placeables =
-			if (fits) measurables.mapIndexed { index, item ->
-				val w = if (index == 0) width - rest else natural[index]
-				item.measure(Constraints.fixedWidth(w))
-			}
-			else measurables.map { it.measure(Constraints.fixedWidth(width)) }
-		val height =
-			if (fits) placeables.maxOf { it.height }
-			else placeables.sumOf { it.height } + gap * (placeables.size - 1)
-		layout(width, height) {
-			var x = 0
-			var y = 0
-			placeables.forEach {
-				it.placeRelative(x, if (fits) (height - it.height) / 2 else y)
-				if (fits) x += it.width + gap else y += it.height + gap
-			}
-		}
-	}
-}
-
-@Composable
-private fun ActionButton(
-	label: String,
-	icon: ImageVector,
-	onClick: () -> Unit,
-	enabled: Boolean,
-	container: Color,
-	content: Color,
-	modifier: Modifier = Modifier,
-	border: BorderStroke? = null,
-	description: String? = null,
-	busy: Boolean = false,
-) {
-	Surface(
-		onClick = onClick,
-		enabled = enabled,
-		shape = CircleShape,
-		color = container,
-		contentColor = content,
-		border = border,
-		modifier = modifier.then(
-			if (description != null) Modifier.clearAndSetSemantics {
-				contentDescription = description
-				role = Role.Button
-			} else Modifier
-		),
-	) {
-		Row(
-			Modifier.heightIn(min = 48.dp).padding(horizontal = 20.dp),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-		) {
-			if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = content, strokeWidth = 2.dp)
-			else Icon(icon, null, Modifier.size(20.dp))
-			Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, softWrap = false)
-		}
-	}
-}
-
-/** One rounded block holding a list of rows, so a section reads as a single thing. */
-@Composable
-private fun Group(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-	val colors = MaterialTheme.colorScheme
-	Surface(
-		modifier = modifier.fillMaxWidth(),
-		shape = CardShape,
-		color = colors.surfaceContainerLowest,
-		border = BorderStroke(1.dp, colors.surfaceVariant),
-	) {
-		Column { content() }
-	}
-}
-
-@Composable
-private fun RowDivider() =
-	HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.surfaceVariant)
 
 @Composable
 private fun CountBadge(text: String, description: String = text) {
