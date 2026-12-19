@@ -94,7 +94,6 @@ import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.model.isTask
 import com.example.cleannotes.presentation.ui.home.HomeDashboard
-import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.components.ContentSheet
 import com.example.cleannotes.presentation.ui.components.CustomTopBar
 import com.example.cleannotes.presentation.ui.components.ListEndSpace
@@ -116,7 +115,6 @@ import com.example.cleannotes.presentation.ui.folders.FolderManager
 import com.example.cleannotes.presentation.ui.folders.FolderSection
 import com.example.cleannotes.presentation.ui.folders.MoveNoteSheet
 import com.example.cleannotes.presentation.ui.motion.AppMotion
-import androidx.compose.foundation.BorderStroke
 import com.example.cleannotes.presentation.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -125,8 +123,6 @@ typealias NoteChange = (Note, (NoteDocument) -> NoteDocument) -> Unit
 
 /** The strip above the navigation row where scrolled content fades away. */
 private val BottomFade = 4.dp
-private val AssistantFabSize = 48.dp
-private val BottomFabSpacing = 8.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -140,7 +136,6 @@ fun NotebookScreen(
 	onCreate: (Boolean) -> Unit,
 	onSettings: () -> Unit,
 	onUpdateNote: NoteChange = { _, _ -> },
-	onQuickCreate: () -> Unit = { onCreate(false) },
 	onFolderSelected: (Int?) -> Unit = {},
 	onSaveFolder: (Int?, String) -> Unit = { _, _ -> },
 	onDeleteFolder: (Int) -> Unit = {},
@@ -317,9 +312,9 @@ fun NotebookScreen(
 						NotesTab.REMINDERS, NotesTab.STUDY -> null
 					},
 					gridLayout = grid,
-					// Home keeps the dock to navigation only, so the assistant moves up here.
-					onAssistant = onAssistant.takeIf { state.selectedTab == NotesTab.HOME && !selecting },
-					assistantEnabled = active && !state.deletion.busy,
+					// The assistant lives here on every tab, so the bottom row never changes shape.
+					onAssistant = onAssistant,
+					assistantEnabled = active && !selecting && !state.deletion.busy,
 					beforeSettings = sync?.takeIf { it.visible }?.let { indicator ->
 						{ SyncStatusButton(indicator, onSync, onSettings) }
 					},
@@ -350,10 +345,9 @@ fun NotebookScreen(
 			}
 		},
 		bottomBar = {
-			// Home creates notes from its header, so its dock holds navigation alone.
-			val showNoteActions =
-				!selecting && state.selectedTab != NotesTab.STUDY && state.selectedTab != NotesTab.HOME
-			val assistant = onAssistant.takeIf { showNoteActions }
+			// The same row on every tab: the destinations and one button to create a note or a
+			// reminder. While notes are selected both stay in place, just disabled.
+			val enabled = !selecting && active && !state.deletion.busy
 			if (!keyboardVisible) BoxWithConstraints(
 				Modifier
 					.fillMaxWidth()
@@ -366,12 +360,11 @@ fun NotebookScreen(
 				contentAlignment = Alignment.TopCenter,
 			) {
 				val compact = maxWidth < 356.dp
-				val sidePadding = if (compact && showNoteActions)
-					((maxWidth - 312.dp) / 2).coerceIn(0.dp, 20.dp) else 20.dp
+				val sidePadding = if (compact) ((maxWidth - 312.dp) / 2).coerceIn(0.dp, 20.dp) else 20.dp
 				Row(
 					Modifier.padding(horizontal = sidePadding, vertical = 10.dp),
 					horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
-					verticalAlignment = Alignment.Bottom,
+					verticalAlignment = Alignment.CenterVertically,
 				) {
 					NotebookBottomBar(
 						selectedTab = state.selectedTab,
@@ -380,27 +373,9 @@ fun NotebookScreen(
 							if (tab == NotesTab.SEARCH) searchFocusRequest++
 						},
 						modifier = Modifier.weight(1f, fill = false),
-						enabled = !selecting && active && !state.deletion.busy,
+						enabled = enabled,
 					)
-					if (showNoteActions) Column(
-						horizontalAlignment = Alignment.CenterHorizontally,
-						verticalArrangement = Arrangement.spacedBy(BottomFabSpacing),
-					) {
-						if (assistant != null) {
-							NotebookActionFab(
-								icon = AIIcons.Spark,
-								label = "Abrir asistente",
-								onClick = assistant,
-								size = AssistantFabSize,
-								containerColor = MaterialTheme.colorScheme.primary,
-								contentColor = MaterialTheme.colorScheme.onPrimary,
-								border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
-								iconOffsetX = (-0.5).dp,
-								enabled = active && !state.deletion.busy,
-							)
-						}
-						NewNoteFab(create, folderName = folderName)
-					}
+					NewNoteFab(create, folderName = folderName, enabled = enabled)
 				}
 			}
 		},
@@ -464,7 +439,6 @@ fun NotebookScreen(
 										folderNames = folderNames,
 										onOpen = ::openOrSelect,
 										onSelect = { toggleSelection(it); onClearDeletionError() },
-										onCreate = onQuickCreate,
 										onToggleTask = { task ->
 											onUpdateNote(task) {
 												if (it.reminderCompleted) it.copy(reminderCompleted = false)
