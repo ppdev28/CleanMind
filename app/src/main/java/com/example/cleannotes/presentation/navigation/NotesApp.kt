@@ -172,9 +172,6 @@ fun NotesApp(
 										active = backStack.lastOrNull() == Destination.Notebook,
 										onSettings = { open(Destination.Settings) },
 										onUpdateNote = viewModel::updateNote,
-										onQuickCreate = {
-											open(Destination.Editor(quickCapture = true))
-										},
 										onAssistant = openAssistant,
 										sync = SyncIndicator(syncPhase, syncMessage),
 										onSync = { SyncEngine.request(appContext) },

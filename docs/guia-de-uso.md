@@ -14,9 +14,9 @@ Clean Mind permite guardar ideas y apuntes personales en Android. No necesitas u
 | Editor | Cabecera con título y propiedades, bloques, estado de guardado y barra de herramientas.  |
 | Ajustes | Apariencia, IA, almacenamiento, bloqueo biométrico , sincronización web y recordatorios. |
 
-La barra inferior es una píldora flotante con los iconos de **Inicio, Notas, Recordar, Buscar y Estudio**. La pestaña activa se distingue por su fondo de alto contraste. **Estudio** reúne las acciones de creación en sus pantallas. En las demás pestañas, el lápiz de la derecha abre una hoja con **Nueva nota** y **Nuevo recordatorio**. Con la IA activada, el botón **✦** aparece encima del lápiz y abre el asistente. Buscar enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, los botones se ocultan y las pestañas quedan desactivadas hasta cancelar o completar la selección. La cabecera da acceso directo a **Ajustes**. Con el teléfono vinculado a Clean Mind Web, a su izquierda aparece el estado de la sincronización: un check cuando todo está al día, un indicador de progreso mientras sincroniza, un aviso si hay conflictos y una nube tachada si no hay conexión. Al tocarlo se ve el detalle, se puede sincronizar en ese momento o abrir los ajustes de sincronización. En Notas y Buscar, el botón de lista o cuadrícula aparece junto al engranaje.
+La barra inferior es una píldora flotante con los iconos de **Inicio, Notas, Recordar, Buscar y Estudio**. La pestaña activa se distingue por su fondo de alto contraste. La fila es la misma en todas las pestañas: a la derecha de la píldora está el botón **+** (TalkBack lo anuncia como «Crear nota o recordatorio»), que abre una hoja con **Nueva nota** y **Nuevo recordatorio**. Con la IA activada, el botón **✦** está siempre en la cabecera, junto a Ajustes, y abre el asistente. Buscar enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, las pestañas, el **+** y el **✦** siguen en su sitio pero desactivados hasta cancelar o completar la selección. La cabecera da acceso directo a **Ajustes**. Con el teléfono vinculado a Clean Mind Web, a su izquierda aparece el estado de la sincronización: un check cuando todo está al día, un indicador de progreso mientras sincroniza, un aviso si hay conflictos y una nube tachada si no hay conexión. Al tocarlo se ve el detalle, se puede sincronizar en ese momento o abrir los ajustes de sincronización. En Notas y Buscar, el botón de lista o cuadrícula aparece junto al engranaje.
 
-**Inicio** resume el día. Arriba aparece la fecha, siempre en español, y debajo el botón **+ Nueva nota** a todo lo ancho. Con el teléfono vinculado a Clean Mind Web, a su derecha aparece **Subir** (se anuncia como «Subir archivos a Documentos»). Abre el selector de Android, admite varios PDF, imágenes (PNG, JPG, WebP), TXT o Markdown de hasta 64 MB cada uno y los envía a la sección **Documentos** de la web. Al terminar, un aviso indica cuántos se subieron, cuáles ya estaban (no se duplican) y cuáles fallaron y por qué. Con texto grande, los dos botones se apilan para que ninguna etiqueta se corte. **Tareas de hoy** indica cuántas llevas hechas (por ejemplo, «1 de 3») con una barra de progreso, y debajo agrupa en un solo bloque las tareas con aviso para hoy, ordenadas por hora, con su carpeta o etiqueta y una casilla para completarlas o reabrirlas. Cuando hay alguna hecha aparece **Ocultar hechas**. Al final, **Notas recientes** muestra en filas a todo lo ancho las cuatro últimas notas editadas, con su resumen y la hora (o «Ayer», o la fecha), y **Ver todas** abre Notas. En Inicio la barra inferior solo contiene la navegación, y con la IA activada el botón **✦** está junto a Ajustes.
+**Inicio** resume el día. Arriba aparece la fecha, siempre en español. Para crear una nota o un recordatorio se usa el **+** de la barra inferior, como en el resto de pestañas. Con el teléfono vinculado a Clean Mind Web, junto a la fecha (o debajo, si no cabe) aparece **Subir** (se anuncia como «Subir archivos a Documentos»). Abre el selector de Android, admite varios PDF, imágenes (PNG, JPG, WebP), TXT o Markdown de hasta 64 MB cada uno y los envía a la sección **Documentos** de la web. Al terminar, un aviso indica cuántos se subieron, cuáles ya estaban (no se duplican) y cuáles fallaron y por qué. Con texto grande, **Subir** pasa debajo de la fecha para que ninguna se corte. **Tareas de hoy** indica cuántas llevas hechas (por ejemplo, «1 de 3») con una barra de progreso, y debajo agrupa en un solo bloque las tareas con aviso para hoy, ordenadas por hora, con su carpeta o etiqueta y una casilla para completarlas o reabrirlas. Cuando hay alguna hecha aparece **Ocultar hechas**. Al final, **Notas recientes** muestra en filas a todo lo ancho las cuatro últimas notas editadas, con su resumen y la hora (o «Ayer», o la fecha), y **Ver todas** abre Notas.
 
 ## Bloqueo biométrico
 
@@ -26,7 +26,7 @@ Con el bloqueo activo se oculta la vista previa en Recientes. En Android 12L y a
 
 ## Crear una nota
 
-1. Pulsa el botón flotante **Nueva nota**, abajo a la derecha.
+1. Pulsa el botón **+**, abajo a la derecha, en cualquier pestaña.
 2. Elige **Nueva nota** en la hoja de creación. El cursor ya está en el cuerpo: empieza a escribir.
 3. El título es opcional; si lo dejas vacío, la app utiliza la primera línea legible al guardar.
 4. Escribe `/` o pulsa **Añadir bloque** en la barra inferior para insertar títulos, listas o tareas. **Más opciones → Tag** permite añadir y quitar etiquetas. Desde el mismo menú puedes mover la nota a una carpeta o configurar un recordatorio.
@@ -65,7 +65,7 @@ La elección de vista pertenece al estado de cada pestaña. No hay un ajuste glo
 
 ## Crear un recordatorio
 
-1. Desde Cuaderno, pulsa **Nueva nota → Nuevo recordatorio** en el botón flotante. También puedes abrir **Recordar** y pulsar el **+** de su cabecera.
+1. Desde cualquier pestaña, incluida Inicio, pulsa **+ → Nuevo recordatorio**. También puedes abrir **Recordar** y pulsar el **+** de su cabecera.
 2. Escribe **¿Qué quieres recordar?**.
 3. Activa **Avisarme** y elige la fecha y la hora, o desactívalo para guardar un pendiente sin notificación.
 4. Añade un detalle opcional y pulsa **Guardar recordatorio**.
@@ -83,7 +83,7 @@ Pulsa la notificación para abrir su nota o **Posponer** (duración configurable
 
 ## Organizar en carpetas
 
-En **Notas** cada carpeta aparece como un chip con su número de notas. Toca el recuento junto al nombre de la carpeta seleccionada para elegir **Todas**, **Fijadas** o **Con imágenes**. El icono de carpeta con **+** abre **Gestionar carpetas**, donde puedes crearlas o renombrarlas. Selecciona una para consultar sus notas; el botón flotante **Nueva nota** utiliza esa carpeta. Mantén pulsada una nota y abre **Más acciones de selección → Mover a carpeta**. **Sin carpeta** reúne las notas sin asignación. Eliminar una carpeta conserva sus notas. Notas no muestra una barra de búsqueda; utiliza la pestaña **Buscar**. Estas carpetas son independientes del directorio de copias TXT de Ajustes. Consulta [Carpetas](carpetas.md).
+En **Notas** cada carpeta aparece como un chip con su número de notas. Toca el recuento junto al nombre de la carpeta seleccionada para elegir **Todas**, **Fijadas** o **Con imágenes**. El icono de carpeta con **+** abre **Gestionar carpetas**, donde puedes crearlas o renombrarlas. Selecciona una para consultar sus notas; la **Nueva nota** que crees con el **+** va a esa carpeta. Mantén pulsada una nota y abre **Más acciones de selección → Mover a carpeta**. **Sin carpeta** reúne las notas sin asignación. Eliminar una carpeta conserva sus notas. Notas no muestra una barra de búsqueda; utiliza la pestaña **Buscar**. Estas carpetas son independientes del directorio de copias TXT de Ajustes. Consulta [Carpetas](carpetas.md).
 
 ## Buscar
 
@@ -185,6 +185,6 @@ Los enlaces HTTP/HTTPS y `www.` escritos generan hasta cinco tarjetas al final; 
 
 ## Asistente
 
-Se activa en **Ajustes → Inteligencia artificial** con una clave de Gemini. Aparecen el botón **✦** encima de **Nueva nota**, **Asistente** en el menú del editor y **Acciones de IA** en su barra de herramientas. El asistente siempre muestra una vista previa antes de aplicar cambios. Se le puede pedir crear, consultar, cambiar o eliminar notas, tareas, carpetas, etiquetas y el contenido de una nota. Eliminar pide una segunda confirmación porque no hay papelera. Sin conexión o sin cuota, el resto de la app funciona igual. Pasos, privacidad y límites en [Asistente de IA](ia.md).
+Se activa en **Ajustes → Inteligencia artificial** con una clave de Gemini. Aparecen el botón **✦** en la cabecera de todas las pestañas, **Asistente** en el menú del editor y **Acciones de IA** en su barra de herramientas. El asistente siempre muestra una vista previa antes de aplicar cambios. Se le puede pedir crear, consultar, cambiar o eliminar notas, tareas, carpetas, etiquetas y el contenido de una nota. Eliminar pide una segunda confirmación porque no hay papelera. Sin conexión o sin cuota, el resto de la app funciona igual. Pasos, privacidad y límites en [Asistente de IA](ia.md).
 
 [Índice de documentación](README.md).

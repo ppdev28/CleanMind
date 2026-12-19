@@ -23,23 +23,24 @@ import androidx.compose.foundation.BorderStroke
 /** Space a list leaves, besides the bottom bar, after its last item. */
 val ListEndSpace = 16.dp
 
-/** Creation action in the notebook's bottom row. */
+/** The notebook's create button, in the bottom row of every tab: a note or a reminder. */
 @Composable
 fun NewNoteFab(
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
 	folderName: String? = null,
+	enabled: Boolean = true,
 ) {
 	NotebookActionFab(
-		icon = MindIcons.EditNote,
-		label = "Nueva nota",
+		icon = MindIcons.Add,
+		label = "Crear nota o recordatorio",
 		onClick = onClick,
+		enabled = enabled,
 		size = 56.dp,
 		containerColor = MaterialTheme.colorScheme.onSurface,
 		contentColor = MaterialTheme.colorScheme.surface,
 		shape = RoundedCornerShape(16.dp),
-		iconSize = 30.dp,
-		iconOffsetX = (-1.5).dp,
+		iconSize = 28.dp,
 		modifier = modifier.semantics {
 			if (folderName != null) stateDescription = "Notas nuevas en $folderName"
 		},

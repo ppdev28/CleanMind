@@ -29,6 +29,7 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.onAllNodesWithText
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -190,6 +191,8 @@ class StudyUiTest {
 			}
 		}
 		awaitRoom { !vm.state.value.loading && vm.state.value.notebooks.size == 2 }
+		// The list draws a frame after the state arrives; wait for it before tapping a row.
+		awaitRoom { compose.onAllNodesWithText("Redes").fetchSemanticsNodes().isNotEmpty() }
 		return study
 	}
 
