@@ -16,7 +16,11 @@ import com.example.cleannotes.ai.domain.*
 import com.example.cleannotes.ai.services.AIMode
 import com.example.cleannotes.ai.services.AIReference
 import com.example.cleannotes.ai.services.AIScreen
+import com.example.cleannotes.presentation.CreateLabel
 import com.example.cleannotes.presentation.notebook.NotebookScreen
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.onRoot
 import com.example.cleannotes.presentation.notebook.NotesUiState
 import com.example.cleannotes.presentation.ui.ai.*
 import com.example.cleannotes.presentation.ui.edit_note.EditNoteScreen
@@ -273,14 +277,14 @@ class AIUiTest {
 	}
 
 	private fun notebook(
-		tab: com.example.cleannotes.presentation.notebook.NotesTab =
-			com.example.cleannotes.presentation.notebook.NotesTab.NOTES,
+		selectedTab: () -> com.example.cleannotes.presentation.notebook.NotesTab =
+			{ com.example.cleannotes.presentation.notebook.NotesTab.NOTES },
 		onAssistant: (() -> Unit)? = null,
 	) {
 		compose.setContent {
 			CleanMindTheme(darkTheme = false) {
 				NotebookScreen(
-					NotesUiState(selectedTab = tab, isLoading = false),
+					NotesUiState(selectedTab = selectedTab(), isLoading = false),
 					{},
 					{},
 					{},
@@ -303,45 +307,50 @@ class AIUiTest {
 	}
 
 	@Test
-	fun `home offers the assistant from its header and keeps the dock to navigation`() {
+	fun `every tab offers the assistant from its header and keeps one bottom row`() {
 		var opened = false
-		notebook(com.example.cleannotes.presentation.notebook.NotesTab.HOME) { opened = true }
-		val assistant = compose.onNodeWithContentDescription("Abrir asistente").assertIsDisplayed()
-		val settings = compose.onNodeWithContentDescription("Ajustes").fetchSemanticsNode().boundsInRoot
-		val bounds = assistant.fetchSemanticsNode().boundsInRoot
-		assertEquals(settings.center.y, bounds.center.y, 1f)
-		assertTrue(bounds.right <= settings.left)
-		compose.onNodeWithContentDescription("Nueva nota").assertDoesNotExist()
-		assistant.performClick()
+		val tabs = com.example.cleannotes.presentation.notebook.NotesTab.entries
+		var tab by androidx.compose.runtime.mutableStateOf(tabs.first())
+		notebook(selectedTab = { tab }) { opened = true }
+		fun bounds(label: String) =
+			compose.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+		val rows = tabs.map { shown ->
+			tab = shown
+			compose.waitForIdle()
+			val assistant = bounds("Abrir asistente")
+			val settings = bounds("Ajustes")
+			assertEquals(settings.center.y, assistant.center.y, 1f)
+			assertTrue(assistant.right <= settings.left)
+			listOf(compose.activity.getString(R.string.notebook), "Estudio", CreateLabel).map(::bounds)
+		}
+		// The navigation and the create button stay put whichever tab is open.
+		rows.drop(1).forEach { row ->
+			row.zip(rows.first()).forEach { (now, home) -> assertEquals(home, now) }
+		}
+		compose.onNodeWithContentDescription("Abrir asistente").performClick()
 		assertTrue(opened)
 	}
 
 	@Test
 	@Config(qualifiers = "es-w320dp-h740dp-mdpi")
-	fun `the smaller assistant sits above creation at 320 dp`() {
+	fun `the bottom row fits 320 dp with 48 dp targets`() {
 		notebook(onAssistant = {})
 		fun bounds(label: String) =
 			compose.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-		val bottomRow = listOf(compose.activity.getString(R.string.notebook), compose.activity.getString(R.string.notes), "Recordar", "Buscar", "Nueva nota").map(::bounds)
+		val bottomRow = listOf(compose.activity.getString(R.string.notebook), compose.activity.getString(R.string.notes), "Recordar", "Buscar", "Estudio", CreateLabel).map(::bounds)
 		bottomRow.forEach { assertTrue(it.width >= 48f && it.height >= 48f) }
 		bottomRow.zipWithNext().forEach { (left, right) ->
 			assertEquals(left.center.y, right.center.y, 1f)
 			assertTrue(left.right <= right.left)
 		}
-		val assistant = bounds("Abrir asistente")
-		val create = bottomRow.last()
-		assertEquals(48f, assistant.width, 1f)
-		assertEquals(48f, assistant.height, 1f)
-		assertTrue(assistant.width < create.width)
-		assertEquals(create.center.x, assistant.center.x, 1f)
-		assertTrue(assistant.bottom < create.top)
+		assertTrue(bottomRow.last().right <= compose.onRoot().fetchSemanticsNode().boundsInRoot.right)
 	}
 
 	@Test
 	fun `without ai the main screen has no trace of it`() {
 		notebook()
 		compose.onNodeWithContentDescription("Abrir asistente").assertDoesNotExist()
-		compose.onNodeWithContentDescription("Nueva nota").assertIsDisplayed()
+		compose.onNodeWithContentDescription(CreateLabel).assertIsDisplayed()
 	}
 
 	@Test

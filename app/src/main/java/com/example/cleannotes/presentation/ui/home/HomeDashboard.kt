@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.presentation.ui.components.ListEndSpace
-import com.example.cleannotes.presentation.ui.design.ActionRow
 import com.example.cleannotes.presentation.ui.design.DesignGroup
 import com.example.cleannotes.presentation.ui.design.GroupDivider
 import com.example.cleannotes.presentation.ui.design.GroupEmpty
@@ -116,8 +115,8 @@ internal fun todayLabel(now: Long): String =
 		.replaceFirstChar { it.titlecase(Spanish) }
 
 /**
- * Today at a glance: the date, the two things to do from here (write, or send files to the
- * web), the day's tasks and the latest notes. Each fact appears once.
+ * Today at a glance: the date (with sending files to the web beside it while linked), the day's
+ * tasks and the latest notes. Writing starts from the bar's create button, as on every tab.
  */
 @Composable
 fun HomeDashboard(
@@ -126,7 +125,6 @@ fun HomeDashboard(
 	folderNames: Map<Int, String>,
 	onOpen: (Note) -> Unit,
 	onSelect: (Note) -> Unit,
-	onCreate: () -> Unit,
 	onToggleTask: (Note) -> Unit,
 	onSeeAll: () -> Unit,
 	selectedIds: Set<Int> = emptySet(),
@@ -146,16 +144,15 @@ fun HomeDashboard(
 		contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottomSpace),
 	) {
 		item(key = "today") {
-			Text(
-				todayLabel(now),
-				Modifier.semantics { heading() },
-				style = MaterialTheme.typography.headlineSmall,
-				fontWeight = FontWeight.SemiBold,
-			)
-		}
-		item(key = "actions") {
-			QuickActions(onCreate, enabled = !selecting, onUpload, uploading,
-				Modifier.padding(top = 16.dp, bottom = 28.dp))
+			HeaderRow(Modifier.padding(bottom = 24.dp)) {
+				Text(
+					todayLabel(now),
+					Modifier.semantics { heading() },
+					style = MaterialTheme.typography.headlineSmall,
+					fontWeight = FontWeight.SemiBold,
+				)
+				if (onUpload != null) UploadAction(onUpload, enabled = !selecting, uploading)
+			}
 		}
 		item(key = "tasks-header") {
 			TasksHeader(day, hiding, onFilter = { pendingOnly = it })
@@ -201,25 +198,16 @@ fun HomeDashboard(
 	}
 }
 
-/** Writing comes first and takes the room; sending files to the web sits beside it. */
+/** Sends files to Documentos on the web; writing starts from the bar's create button. */
 @Composable
-private fun QuickActions(
-	onCreate: () -> Unit,
-	enabled: Boolean,
-	onUpload: (() -> Unit)?,
-	uploading: Boolean,
-	modifier: Modifier,
-) {
-	ActionRow(modifier) {
-		PillAction("Nueva nota", MindIcons.Add, onCreate, enabled = enabled, primary = true)
-		if (onUpload != null) PillAction(
-			if (uploading) "Subiendo…" else "Subir",
-			MindIcons.Upload, onUpload,
-			enabled = enabled && !uploading,
-			description = if (uploading) "Subiendo archivos a Documentos" else "Subir archivos a Documentos",
-			busy = uploading,
-		)
-	}
+private fun UploadAction(onUpload: () -> Unit, enabled: Boolean, uploading: Boolean) {
+	PillAction(
+		if (uploading) "Subiendo…" else "Subir",
+		MindIcons.Upload, onUpload,
+		enabled = enabled && !uploading,
+		description = if (uploading) "Subiendo archivos a Documentos" else "Subir archivos a Documentos",
+		busy = uploading,
+	)
 }
 
 @Composable

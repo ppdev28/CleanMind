@@ -357,3 +357,13 @@ La versión con los cambios no se probó con una clave real: la instalación de 
   - `studyKeepsEveryWordWithLargeText` (320 dp, texto al 150 %) comprueba que **Nuevo tema** y **Con IA** se apilan y que el estado pasa a una lista de opciones con palabras completas que sigue funcionando.
   - Las pruebas de Inicio siguen pasando con los componentes compartidos (`DesignGroup`, `ActionRow`, `PillAction`).
 - **Xiaomi (instalación `.prueba`):** se creó un cuaderno con dos temas desde la app. **Siguiente tema** abrió DNS, el selector lo marcó como **Repasado**, el botón atrás del sistema volvió al cuaderno y la tarjeta pasó a «Siguiente tema: Subredes». No hubo cierres.
+
+## Barra inferior igual en todas las pestañas y crear recordatorios desde Inicio · 19 de diciembre de 2026
+
+- **Pruebas locales:** 404, 0 fallos y 3 omitidas (Gemini en vivo). Lint debug sin errores.
+  - `every tab offers the assistant from its header and keeps one bottom row` recorre las cinco pestañas. Comprueba que **✦** está junto a Ajustes y que Inicio, Estudio y **+** ocupan exactamente la misma posición en todas.
+  - `the bottom row fits 320 dp with 48 dp targets` comprueba que los cinco destinos y **+** caben en fila sin solaparse.
+  - `homeCombinesTodaysTasksWithRecentNotes` comprueba que Inicio ya no tiene **Nueva nota** propio y que **+ → Nuevo recordatorio** crea un recordatorio.
+  - `homeKeepsItsRowsApartWithLargeText` y `homeUploadsChosenFilesToDocumentsWhileLinked` sitúan **Subir** junto a la fecha o debajo, sin cortarse y con 48 dp de alto.
+  - `studyScreen` espera a que la lista de cuadernos esté dibujada antes de tocarla; antes podía tocar demasiado pronto y fallar de forma intermitente.
+- **Xiaomi (instalación `.prueba`):** en Inicio, **+ → Nuevo recordatorio** abrió el formulario de recordatorio. La barra y el **+** quedan en el mismo sitio en Inicio y Estudio. La instalación de prueba se desinstaló después.

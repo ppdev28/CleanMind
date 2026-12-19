@@ -31,6 +31,9 @@ import androidx.compose.ui.test.onRoot
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/** How the bottom row's create button reads to TalkBack, on every tab. */
+internal const val CreateLabel = "Crear nota o recordatorio"
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "es-w390dp-h844dp-mdpi", application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -307,9 +310,11 @@ class DesignUiTest {
 		compose.onNodeWithText("Ocultar hechas").performClick()
 		compose.onNodeWithContentDescription("Marcar como pendiente: Estudiar pods").performClick()
 		assertFalse(notes.first { it.id == 20 }.document.reminderCompleted)
-		compose.onNodeWithText("Nueva nota").performScrollTo()
-		compose.onNodeWithText("Nueva nota").performClick()
-		assertEquals(false, created)
+		// Home creates from the same bar button as every tab, reminders included.
+		compose.onNodeWithText("Nueva nota").assertDoesNotExist()
+		compose.onNodeWithContentDescription(CreateLabel).performClick()
+		compose.onNodeWithText("Nuevo recordatorio").performClick()
+		assertEquals(true, created)
 		compose.onNodeWithText("Ver todas").performScrollTo().performClick()
 		assertEquals(NotesTab.NOTES, tab)
 	}
@@ -370,14 +375,15 @@ class DesignUiTest {
 		val title = bounds(compose.onNodeWithText("Tareas de hoy"))
 		val progress = bounds(compose.onNodeWithContentDescription("1 de 3 tareas hechas"))
 		val filter = bounds(compose.onNodeWithText("Ocultar hechas"))
-		val create = bounds(compose.onNodeWithText("Nueva nota"))
+		val date = bounds(compose.onNodeWithText(com.example.cleannotes.presentation.ui.home.todayLabel(System.currentTimeMillis())))
 		val upload = bounds(compose.onNodeWithContentDescription("Subir archivos a Documentos"))
 		assertTrue(title.right <= progress.left)
 		assertTrue(progress.right <= filter.left || progress.bottom <= filter.top)
-		// Every label shows in full: the buttons stack rather than cut "Subir" off.
-		val label = bounds(compose.onNodeWithText("Nueva nota", useUnmergedTree = true))
-		assertTrue(label.right <= create.right && upload.right <= width)
-		assertTrue(create.bottom <= upload.top || create.right <= upload.left)
+		// Every label shows in full: "Subir" moves under the date rather than squeezing it.
+		val label = bounds(compose.onNodeWithText("Subir", useUnmergedTree = true))
+		assertTrue(label.right <= upload.right && upload.right <= width)
+		assertTrue(date.bottom <= upload.top || date.right <= upload.left)
+		assertTrue(upload.bottom <= title.top)
 		assertTrue(filter.right <= width)
 	}
 
@@ -419,12 +425,12 @@ class DesignUiTest {
 			}
 		}
 		val upload = compose.onNodeWithContentDescription("Subir archivos a Documentos")
-		val create = compose.onNodeWithText("Nueva nota").fetchSemanticsNode().boundsInRoot
+		val date = compose.onNodeWithText(com.example.cleannotes.presentation.ui.home.todayLabel(System.currentTimeMillis()))
+			.fetchSemanticsNode().boundsInRoot
 		val button = upload.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-		// It shares the action row with "Nueva nota", which comes first and takes the room.
-		assertEquals(create.center.y, button.center.y, 1f)
-		assertTrue(create.right <= button.left)
-		assertTrue(button.height >= 48f && button.width < create.width)
+		// It goes with the date, on its line or just under it, as a compact 48 dp pill.
+		assertTrue(date.right <= button.left || date.bottom <= button.top)
+		assertTrue(button.height >= 48f && button.width < compose.onRoot().fetchSemanticsNode().boundsInRoot.width / 2)
 		screenshot("home-upload-dark")
 		upload.performClick()
 		compose.waitForIdle()
@@ -562,7 +568,7 @@ class DesignUiTest {
 		}
 		assertTrue(scrollPosition() > 0f)
 		compose.onAllNodesWithText("Notas").onFirst().assertIsNotDisplayed()
-		compose.onNodeWithContentDescription("Nueva nota").assertIsDisplayed()
+		compose.onNodeWithContentDescription(CreateLabel).assertIsDisplayed()
 		compose.onNode(verticalScroll).performTouchInput {
 			swipe(Offset(centerX, height * 0.4f), Offset(centerX, height * 0.5f), 500)
 		}
@@ -678,7 +684,7 @@ class DesignUiTest {
 				}
 			}
 		}
-		val labels = listOf(homeLabel, "Notas", "Recordar", "Buscar", "Estudio", "Nueva nota")
+		val labels = listOf(homeLabel, "Notas", "Recordar", "Buscar", "Estudio", CreateLabel)
 		val bounds = labels.map {
 			compose.onNodeWithContentDescription(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 		}
@@ -722,11 +728,11 @@ class DesignUiTest {
 		val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
 		fun bounds(name: String) =
 			compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
-		// Home's dock holds navigation alone, centred on screen.
-		compose.onNodeWithContentDescription("Nueva nota").assertDoesNotExist()
+		// Home's row is the same as every tab's: navigation and the create button, centred.
+		// The destinations sit 4 dp inside their pill.
 		assertEquals(
-			bounds(homeLabel).left - root.left,
-			root.right - bounds("Estudio").right,
+			bounds(homeLabel).left - 4f - root.left,
+			root.right - bounds(CreateLabel).right,
 			1f,
 		)
 		assertTrue(bounds(homeLabel).left > 16f)
@@ -752,13 +758,13 @@ class DesignUiTest {
 		var reminder: Boolean? = null
 		screen(onCreate = { reminder = it })
 		compose.onNodeWithContentDescription("Notas").performClick()
-		compose.onNodeWithContentDescription("Nueva nota").performClick()
+		compose.onNodeWithContentDescription(CreateLabel).performClick()
 		compose.onNodeWithText("Crear").assertIsDisplayed()
 		compose.onNodeWithText("Nuevo recordatorio").assertIsDisplayed()
 		screenshot("creation-sheet-dark", dialog = true)
 		compose.onNode(hasText("Nueva nota") and hasAnyAncestor(isDialog())).performClick()
 		assertEquals(false, reminder)
-		compose.onNodeWithContentDescription("Nueva nota").performClick()
+		compose.onNodeWithContentDescription(CreateLabel).performClick()
 		compose.onNodeWithText("Nuevo recordatorio").performClick()
 		assertEquals(true, reminder)
 		compose.onNodeWithContentDescription("Recordar").performClick()
