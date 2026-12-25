@@ -280,7 +280,9 @@ class DesignUiTest {
 				)
 			}
 		}
-		compose.onNodeWithContentDescription("Ver en cuadrícula").assertDoesNotExist()
+		compose.onNodeWithContentDescription("Más opciones").performClick()
+		compose.onNodeWithText("Ver en cuadrícula").assertDoesNotExist()
+		compose.onNodeWithText("Ajustes").performClick()
 		// The date reads in Spanish and stands alone; the day's progress lives with its tasks.
 		compose.onNodeWithText(com.example.cleannotes.presentation.ui.home.todayLabel(now)).assertIsDisplayed()
 		compose.onNodeWithText("Tareas de hoy y notas").assertDoesNotExist()
@@ -320,35 +322,48 @@ class DesignUiTest {
 	}
 
 	@Test
-	fun syncStatusSitsNextToSettingsAndSyncsOnRequest() {
+	fun theHeaderKeepsOneMenuThatWarnsOnlyWhenSomethingNeedsALook() {
 		var phase by mutableStateOf(com.example.cleannotes.sync.SyncPhase.SYNCED)
+		var update by mutableStateOf<String?>(null)
 		var synced = 0
 		var settings = 0
+		var updates = 0
 		compose.setContent {
 			CleanMindTheme(darkTheme = true) {
 				NotebookScreen(
 					NotesUiState(allNotes = sample, isLoading = false),
 					{}, {}, {}, {}, {}, {}, onSettings = { settings++ },
+					onAssistant = {},
 					sync = com.example.cleannotes.presentation.ui.components.SyncIndicator(phase, "Sincronizado · 10:30"),
 					onSync = { synced++ },
+					update = update,
+					onUpdate = { updates++ },
+					homeNotice = update?.let { { com.example.cleannotes.presentation.update.UpdateCard(it, {}, {}) } },
 				)
 			}
 		}
-		val status = compose.onNodeWithContentDescription("Sincronización: Sincronizado · 10:30")
-		val gear = compose.onNodeWithContentDescription("Ajustes").fetchSemanticsNode().boundsInRoot
-		val check = status.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-		assertEquals(gear.center.y, check.center.y, 1f)
-		assertTrue(check.right <= gear.left)
-		screenshot("sync-status-dark")
-		status.performClick()
+		val menu = compose.onNodeWithContentDescription("Más opciones")
+		val state = androidx.compose.ui.semantics.SemanticsProperties.StateDescription
+		menu.assert(SemanticsMatcher.keyNotDefined(state))
+		screenshot("header-dark")
+		menu.performClick()
+		compose.onNodeWithText("Sincronizado · 10:30").assertIsDisplayed()
 		compose.onNodeWithText("Sincronizar ahora").performClick()
 		assertEquals(1, synced)
-		status.performClick()
-		compose.onNodeWithText("Ajustes de sincronización").performClick()
+		menu.performClick()
+		compose.onNodeWithText("Ajustes").performClick()
 		assertEquals(1, settings)
+		phase = com.example.cleannotes.sync.SyncPhase.OFFLINE
+		update = "1.9.0"
+		menu.assert(SemanticsMatcher.expectValue(state, "Sincronizado · 10:30. Versión 1.9.0 disponible"))
+		screenshot("header-update-dark")
+		menu.performClick()
+		compose.onNodeWithText("Actualizar a la 1.9.0").performClick()
+		assertEquals(1, updates)
 		// Without a linked server there is nothing to report.
 		phase = com.example.cleannotes.sync.SyncPhase.UNLINKED
-		compose.onNodeWithContentDescription("Sincronización: Sincronizado · 10:30").assertDoesNotExist()
+		menu.performClick()
+		compose.onNodeWithText("Sincronizar ahora").assertDoesNotExist()
 	}
 
 	@Test
@@ -901,12 +916,14 @@ class DesignUiTest {
 	fun folderChipsShowCountsAndKeepNoteFiltersAvailable() {
 		var settingsOpened = false
 		screen(dark = false, onSettings = { settingsOpened = true })
-		compose.onNodeWithContentDescription("Ajustes").assertIsDisplayed().performClick()
+		compose.onNodeWithContentDescription("Más opciones").performClick()
+		compose.onNodeWithText("Ajustes").assertIsDisplayed().performClick()
 		assertTrue(settingsOpened)
 		compose.onNodeWithContentDescription("Notas").performClick()
-		compose.onNodeWithContentDescription("Ajustes").assertDoesNotExist()
-		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
-		compose.onNodeWithContentDescription("Ver como lista").performClick()
+		listOf("Ver en cuadrícula", "Ver como lista").forEach {
+			compose.onNodeWithContentDescription("Más opciones").performClick()
+			compose.onNodeWithText(it).performClick()
+		}
 		compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
 		compose.onNodeWithContentDescription("Abrir carpeta Todas las notas").assertIsSelected()
 		compose.onNodeWithText("Projects  1").assertIsDisplayed()

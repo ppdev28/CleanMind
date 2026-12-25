@@ -299,10 +299,11 @@ class AIUiTest {
 	}
 
 	@Test
-	fun `the assistant button opens the assistant`() {
+	fun `the menu opens the assistant`() {
 		var opened = false
 		notebook { opened = true }
-		compose.onNodeWithContentDescription("Abrir asistente").assertIsDisplayed().performClick()
+		compose.onNodeWithContentDescription("Más opciones").assertIsDisplayed().performClick()
+		compose.onNodeWithText("Asistente").performClick()
 		assertTrue(opened)
 	}
 
@@ -317,15 +318,16 @@ class AIUiTest {
 		val rows = tabs.map { shown ->
 			tab = shown
 			compose.waitForIdle()
-			val assistant = bounds("Abrir asistente")
-			assertTrue(assistant.bottom < bounds(CreateLabel).top)
+			val menu = bounds("Más opciones")
+			assertTrue(menu.bottom < bounds(CreateLabel).top)
 			listOf(compose.activity.getString(R.string.notebook), "Espacios", CreateLabel).map(::bounds)
 		}
 		// The navigation and the create button stay put whichever tab is open.
 		rows.drop(1).forEach { row ->
 			row.zip(rows.first()).forEach { (now, home) -> assertEquals(home, now) }
 		}
-		compose.onNodeWithContentDescription("Abrir asistente").performClick()
+		compose.onNodeWithContentDescription("Más opciones").performClick()
+		compose.onNodeWithText("Asistente").performClick()
 		assertTrue(opened)
 	}
 
@@ -347,7 +349,9 @@ class AIUiTest {
 	@Test
 	fun `without ai the main screen has no trace of it`() {
 		notebook()
-		compose.onNodeWithContentDescription("Abrir asistente").assertDoesNotExist()
+		compose.onNodeWithContentDescription("Más opciones").performClick()
+		compose.onNodeWithText("Asistente").assertDoesNotExist()
+		compose.onNodeWithText("Ajustes").performClick()
 		compose.onNodeWithContentDescription(CreateLabel).assertIsDisplayed()
 	}
 

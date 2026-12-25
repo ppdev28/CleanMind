@@ -118,7 +118,7 @@ import com.example.cleannotes.presentation.ui.components.NoteCreationSheet
 import com.example.cleannotes.presentation.ui.components.NotebookActionFab
 import com.example.cleannotes.presentation.ui.components.NotebookBottomBar
 import com.example.cleannotes.presentation.ui.components.SyncIndicator
-import com.example.cleannotes.presentation.ui.components.SyncStatusButton
+import com.example.cleannotes.presentation.ui.components.AppMenuButton
 import com.example.cleannotes.presentation.ui.design.DesignIcon
 import com.example.cleannotes.presentation.ui.design.DesignNoteCard
 import com.example.cleannotes.presentation.ui.design.DesignSnackbarHost
@@ -165,7 +165,7 @@ fun NotebookScreen(
 	/** Inside a study notebook, which shows its own way back. */
 	studyNested: Boolean = false,
 	studyContent: @Composable (Dp) -> Unit = {},
-	/** Web synchronisation, shown next to Settings while the phone is linked. */
+	/** Web synchronisation, shown in the menu while the phone is linked. */
 	sync: SyncIndicator? = null,
 	onSync: () -> Unit = {},
 	/** Sends the chosen files to Documentos on the web and says how it went. */
@@ -174,6 +174,11 @@ fun NotebookScreen(
 	spaceActions: SpaceActions = NoSpaceActions,
 	/** What the spaces have to say, shown over the list. */
 	messages: Flow<String> = emptyFlow(),
+	/** The version that can be installed, if there is one. */
+	update: String? = null,
+	onUpdate: () -> Unit = {},
+	/** A notice above the day on Inicio. */
+	homeNotice: (@Composable () -> Unit)? = null,
 ) {
 	var searchFocusRequest by rememberSaveable { mutableIntStateOf(0) }
 	val topBarScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
@@ -362,15 +367,9 @@ fun NotebookScreen(
 						.background(background)
 				)
 				CustomTopBar(
-					// Where the app as a whole is looked after: Inicio and Espacios.
-					onSettings.takeIf { state.selectedTab == NotesTab.HOME || state.selectedTab == NotesTab.SPACES },
 					scrollBehavior = topBarScroll,
 					windowInsets = WindowInsets(0.dp),
-					onToggleLayout = if (state.selectedTab == NotesTab.NOTES) ({ grid = !grid }) else null,
-					gridLayout = grid,
-					// The assistant lives here on every tab, so the bottom row never changes shape.
-					onAssistant = onAssistant,
-					assistantEnabled = active && !selecting && !state.deletion.busy,
+					searchEnabled = active && !selecting && !state.deletion.busy,
 					onSearch =
 						if (state.selectedTab == NotesTab.SEARCH) null
 						else ({
@@ -384,10 +383,19 @@ fun NotebookScreen(
 							state.selectedTab.isSection && !(state.selectedTab == NotesTab.STUDY && studyNested)
 					},
 					backLabel = if (state.selectedTab.isSection) "Volver a Espacios" else "Cerrar búsqueda",
-					beforeSettings = sync?.takeIf { it.visible && (state.selectedTab == NotesTab.HOME || state.selectedTab == NotesTab.SPACES) }?.let { indicator ->
-						{ SyncStatusButton(indicator, onSync, onSettings) }
+					menu = {
+						AppMenuButton(
+							onSettings,
+							sync = sync,
+							onSync = onSync,
+							onAssistant = onAssistant,
+							assistantEnabled = active && !selecting && !state.deletion.busy,
+							onToggleLayout = if (state.selectedTab == NotesTab.NOTES) ({ grid = !grid }) else null,
+							gridLayout = grid,
+							update = update,
+							onUpdate = onUpdate,
+						)
 					},
-					layoutLabel = if (grid) "Ver como lista" else "Ver en cuadrícula",
 					title =
 						when (state.selectedTab) {
 							NotesTab.HOME -> stringResource(R.string.notebook)
@@ -516,6 +524,7 @@ fun NotebookScreen(
 										onSeeAll = { onQueryChange(""); onTabSelected(NotesTab.NOTES) },
 										selectedIds = selection,
 										bottomSpace = listEnd,
+										notice = homeNotice,
 									)
 
 								selectedTab == NotesTab.STUDY -> studyContent(listEnd)

@@ -113,6 +113,7 @@ fun HomeDashboard(
 	selectedIds: Set<Int> = emptySet(),
 	bottomSpace: Dp = ListEndSpace,
 	now: Long = remember { System.currentTimeMillis() },
+	notice: (@Composable () -> Unit)? = null,
 ) {
 	val day = remember(notes, tasks, now) { homeDay(notes, tasks, now) }
 	var pendingOnly by rememberSaveable { mutableStateOf(false) }
@@ -123,6 +124,7 @@ fun HomeDashboard(
 	LazyColumn(
 		contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottomSpace),
 	) {
+		notice?.let { item(key = "notice") { it() } }
 		item(key = "today") {
 			Text(
 				todayLabel(now),

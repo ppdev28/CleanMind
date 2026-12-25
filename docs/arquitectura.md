@@ -198,7 +198,7 @@ Las carpetas usan la misma capa de datos, con `FolderEntity` y una clave externa
 
 `BlockMigration` convierte en memoria el texto plano, el texto con formato y las notas Markdown. Abrirlas no escribe; el primer guardado conserva una copia del contenido anterior. `MarkdownText` y `MarkdownRendering` siguen leyendo documentos antiguos para búsqueda y exportación. El esquema Room continúa en versión 4.
 
-`NotebookBottomBar` presenta Inicio, Notas, Recordar, Buscar y Estudio como iconos seleccionables en una píldora flotante. `NewNoteFab` (el **+**, que abre `NoteCreationSheet`) se coloca a su derecha en la misma fila en todas las pestañas, de modo que la fila nunca cambia de forma; durante una selección ambos se desactivan en lugar de ocultarse. El asistente está siempre en `CustomTopBar`, junto a Ajustes. `NotebookScreen` suma el margen inferior del Scaffold al final de cada lista para dejar espacio bajo el último elemento. El estado de pestaña sigue perteneciendo a NotesViewModel. Buscar solicita foco con un contador de petición. La creación de recordatorios está en la cabecera de su colección. El control de vista se compone en `CustomTopBar`, junto a Ajustes. Se retira NotebookFab.
+`NotebookBottomBar` presenta Inicio, Notas, Recordar, Buscar y Estudio como iconos seleccionables en una píldora flotante. `NewNoteFab` (el **+**, que abre `NoteCreationSheet`) se coloca a su derecha en la misma fila en todas las pestañas, de modo que la fila nunca cambia de forma; durante una selección ambos se desactivan en lugar de ocultarse. `CustomTopBar` tiene solo la búsqueda y `AppMenuButton`, el menú con el asistente, la vista, la sincronización, la actualización y Ajustes. `NotebookScreen` suma el margen inferior del Scaffold al final de cada lista para dejar espacio bajo el último elemento. El estado de pestaña sigue perteneciendo a NotesViewModel. Buscar solicita foco con un contador de petición. La creación de recordatorios está en la cabecera de su colección. Se retira NotebookFab.
 
 ## Extensiones de To Dos · 28 de noviembre de 2026
 
@@ -230,3 +230,9 @@ El borrado individual y múltiple comparten `deleteNotes`, con transacción del 
 ## Módulo de IA
 
 `ai/` es una tercera zona dentro del mismo módulo Gradle: dominio independiente del proveedor, el adaptador de Gemini, herramientas con permisos y servicios. Lee mediante `NoteRepository` y solo `ActionExecutor` escribe, tras la confirmación. La UI depende de servicios y modelos de dominio, nunca del protocolo del proveedor. Detalle y diagrama de paquetes en [Asistente de IA](ia.md).
+
+## Contenido compartido y actualizaciones
+
+`ShareActivity` recibe `SEND`, `SEND_MULTIPLE` y `PROCESS_TEXT`, y reenvía el contenido a `MainActivity` con el permiso de lectura de los archivos; así se abre en la ventana de la app y detrás de su bloqueo. Solo admite URI `content://`. `ShareViewModel` lo guarda hasta que el usuario elige destino en `ShareSheet`; si algo falla, borra las copias que haya hecho.
+
+`AppUpdater` lee la última release de GitHub, descarga su `.apk` solo de ese repositorio y comprueba el tamaño, el SHA-256 que publica GitHub, el identificador y que `versionCode` sea mayor. Después abre el instalador de Android, que exige la misma firma. Para que una release llegue a los móviles debe ser la última, con etiqueta `vX.Y.Z`, `versionCode` mayor y el APK firmado adjunto.

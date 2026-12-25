@@ -15,7 +15,9 @@ Clean Mind permite guardar ideas y apuntes personales en Android. No necesitas u
 | Editor | Cabecera con título y propiedades, bloques, estado de guardado y barra de herramientas.  |
 | Ajustes | Apariencia, IA, almacenamiento, bloqueo biométrico , sincronización web y recordatorios. |
 
-La barra inferior es una píldora flotante con los iconos de **Inicio, Notas, Recordar y Espacios** (con texto grande se ocultan los nombres). La pestaña activa se distingue por su fondo de alto contraste. La fila es la misma en todas las pestañas: a la derecha de la píldora está el botón **+** (TalkBack lo anuncia como «Crear»), que abre una hoja con **Nueva nota**, **Nuevo recordatorio**, **Nuevo proyecto**, **Nueva hoja** y, con el teléfono vinculado, **Subir archivo**. Primero aparece lo propio de la sección abierta. Con la IA activada, el botón **✦** está en la cabecera y abre el asistente. A su lado, la lupa busca en todo desde cualquier pestaña y enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, las pestañas, el **+** y el **✦** siguen en su sitio pero desactivados hasta cancelar o completar la selección. La cabecera de Inicio y Espacios da acceso directo a **Ajustes**. Con el teléfono vinculado a Clean Mind Web, a su izquierda aparece el estado de la sincronización: un check cuando todo está al día, un indicador de progreso mientras sincroniza, un aviso si hay conflictos y una nube tachada si no hay conexión. Al tocarlo se ve el detalle, se puede sincronizar en ese momento o abrir los ajustes de sincronización. En Notas, el botón de lista o cuadrícula está en la cabecera.
+La barra inferior es una píldora flotante con los iconos de **Inicio, Notas, Recordar y Espacios** (con texto grande se ocultan los nombres). La pestaña activa se distingue por su fondo de alto contraste. La fila es la misma en todas las pestañas: a la derecha de la píldora está el botón **+** (TalkBack lo anuncia como «Crear»), que abre una hoja con **Nueva nota**, **Nuevo recordatorio**, **Nuevo proyecto**, **Nueva hoja** y, con el teléfono vinculado, **Subir archivo**. Primero aparece lo propio de la sección abierta. La cabecera solo tiene la **lupa**, que busca en todo desde cualquier pestaña, y el menú **⋮**. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, las pestañas y el **+** siguen en su sitio pero desactivados hasta cancelar o completar la selección.
+
+El menú **⋮** es el mismo en todas las pestañas y reúne el **Asistente** (con la IA activada), la vista de lista o cuadrícula (en Notas), **Sincronizar ahora** con el estado de la web (con el teléfono vinculado) y **Ajustes**. Un punto sobre el icono avisa de que algo necesita atención: un problema de sincronización o una versión nueva.
 
 **Inicio** resume el día. Arriba aparece la fecha, siempre en español. Para crear una nota o un recordatorio se usa el **+** de la barra inferior, como en el resto de pestañas. **Tareas de hoy** indica cuántas llevas hechas (por ejemplo, «1 de 3») con una barra de progreso, y debajo agrupa en un solo bloque las tareas con aviso para hoy, ordenadas por hora, con su carpeta o etiqueta y una casilla para completarlas o reabrirlas. Cuando hay alguna hecha aparece **Ocultar hechas**. Al final, **Notas recientes** muestra en filas a todo lo ancho las cuatro últimas notas editadas, con su resumen y la hora (o «Ayer», o la fecha), y **Ver todas** abre Notas.
 
@@ -60,7 +62,7 @@ Mantén pulsada una tarjeta para seleccionarla inmediatamente. Toca otras tarjet
 
 Toca una tarjeta para abrir su contenido. Los cambios se guardan en la misma nota, manteniendo su identificador. Las colecciones conservan la fecha de última escritura para su orden habitual. Cuaderno ordena las notas por fecha de creación.
 
-Cuaderno abre en una columna por defecto. El botón junto a **Ajustes** alterna entre **Ver en cuadrícula** y **Ver como lista**. En cuadrícula, las notas fijadas aparecen primero. Tanto las fijadas como las demás se agrupan por fecha de creación, de más reciente a más antigua. Dentro de cada día, cada tarjeta ocupa la columna más corta. Notas y Buscar también tienen este botón en la cabecera.
+Cuaderno abre en una columna por defecto. El menú **⋮** alterna entre **Ver en cuadrícula** y **Ver como lista**. En cuadrícula, las notas fijadas aparecen primero. Tanto las fijadas como las demás se agrupan por fecha de creación, de más reciente a más antigua. Dentro de cada día, cada tarjeta ocupa la columna más corta.
 
 La elección de vista pertenece al estado de cada pestaña. No hay un ajuste global de vista persistido en las preferencias.
 
@@ -206,6 +208,19 @@ Los enlaces HTTP/HTTPS y `www.` escritos generan hasta cinco tarjetas al final; 
 
 ## Asistente
 
-Se activa en **Ajustes → Inteligencia artificial** con una clave de Gemini. Aparecen el botón **✦** en la cabecera de todas las pestañas, **Asistente** en el menú del editor y **Acciones de IA** en su barra de herramientas. El asistente siempre muestra una vista previa antes de aplicar cambios. Se le puede pedir crear, consultar, cambiar o eliminar notas, tareas, carpetas, etiquetas y el contenido de una nota. Eliminar pide una segunda confirmación porque no hay papelera. Sin conexión o sin cuota, el resto de la app funciona igual. Pasos, privacidad y límites en [Asistente de IA](ia.md).
+Se activa en **Ajustes → Inteligencia artificial** con una clave de Gemini. Aparecen **Asistente** en el menú **⋮** de todas las pestañas y en el del editor, y **Acciones de IA** en su barra de herramientas. El asistente siempre muestra una vista previa antes de aplicar cambios. Se le puede pedir crear, consultar, cambiar o eliminar notas, tareas, carpetas, etiquetas y el contenido de una nota. Eliminar pide una segunda confirmación porque no hay papelera. Sin conexión o sin cuota, el resto de la app funciona igual. Pasos, privacidad y límites en [Asistente de IA](ia.md).
 
 [Índice de documentación](README.md).
+
+## Guardar desde otras aplicaciones
+
+- **Compartir → Clean Mind** acepta texto, enlaces, imágenes y cualquier archivo, uno o varios.
+- Al **seleccionar texto** en otra app, el menú de la selección ofrece **Guardar en Clean Mind**.
+
+La app pregunta dónde guardarlo: en una **nota nueva**, al final de **una que ya tengas** o, si son archivos y el teléfono está vinculado, en **Documentos**. Las imágenes entran en la nota y el resto queda como adjunto (hasta 25 MB cada uno; 64 MB en Documentos). Con el bloqueo activado, primero hay que desbloquear.
+
+## Actualizar la app
+
+La app consulta en GitHub si hay una versión nueva, como mucho dos veces al día, al abrirla. Si la hay, aparece un aviso en Inicio y en el menú **⋮**. También se puede buscar en **Ajustes → Buscar actualizaciones**.
+
+**Descargar e instalar** baja el APK, comprueba que ha llegado íntegro y abre el instalador de Android, que siempre pide confirmación. La primera vez hay que permitir a Clean Mind instalar aplicaciones; Android puede reiniciar la app al darlo, y basta con volver a pulsar el botón. Play Protect puede ofrecer analizar la app. Las notas se conservan.
