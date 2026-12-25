@@ -13,6 +13,10 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import com.example.cleannotes.presentation.spaces.SearchTarget
+import com.example.cleannotes.presentation.spaces.SpacesState
+import com.example.cleannotes.presentation.spaces.search
+import com.example.cleannotes.presentation.spaces.searchIndex
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NotesViewModelTest {
@@ -29,6 +33,10 @@ class NotesViewModelTest {
 		Dispatchers.resetMain()
 	}
 
+	private fun found(note: Note, query: String): List<Note> =
+		search(searchIndex(listOf(note), emptyList(), SpacesState()), query, null)
+			.map { (it.target as SearchTarget.OpenNote).note }
+
 	@Test
 	fun editedCopiesRefreshSearchAndMetadataWithoutChangingTheOriginal() {
 		val original = Note(
@@ -39,13 +47,7 @@ class NotesViewModelTest {
 		)
 		assertEquals(
 			listOf(original),
-			visibleNotes(
-				NotesUiState(
-					allNotes = listOf(original),
-					selectedTab = NotesTab.SEARCH,
-					query = "Antes"
-				), "Todas"
-			)
+			found(original, "Antes")
 		)
 		val edited = original.copy(
 			content = com.example.cleannotes.model.NoteDocument(
@@ -54,10 +56,10 @@ class NotesViewModelTest {
 				images = listOf("photo.jpg")
 			).encode()
 		)
-		val state =
-			NotesUiState(allNotes = listOf(edited), selectedTab = NotesTab.SEARCH, query = "  DESPUÉS  ")
+		assertEquals(listOf(edited), found(edited, "  DESPUES  "))
+		assertTrue(found(edited, "Antiguo").isEmpty())
+		val state = NotesUiState(allNotes = listOf(edited, original), selectedTab = NotesTab.NOTES)
 		assertEquals(listOf(edited), visibleNotes(state, "Con imágenes"))
-		assertTrue(visibleNotes(state.copy(query = "Antiguo"), "Todas").isEmpty())
 		assertEquals("Antiguo", original.document.subtitle)
 		assertEquals("Nuevo", edited.document.subtitle)
 	}
@@ -70,7 +72,7 @@ class NotesViewModelTest {
 			com.example.cleannotes.model.NoteDocument(text = "Original", archived = true).encode(),
 			1
 		)
-		for (tab in listOf(NotesTab.HOME, NotesTab.NOTES, NotesTab.SEARCH)) {
+		for (tab in listOf(NotesTab.HOME, NotesTab.NOTES)) {
 			assertEquals(
 				listOf(note),
 				visibleNotes(NotesUiState(allNotes = listOf(note), selectedTab = tab), "Todas")
@@ -132,10 +134,9 @@ class NotesViewModelTest {
 			runCurrent()
 			assertEquals(
 				listOf(1),
-				visibleNotes(
-					viewModel.uiState.value.copy(selectedTab = NotesTab.SEARCH),
-					"Todas"
-				).map { it.id })
+				viewModel.uiState.value.let { state ->
+					state.allNotes.flatMap { found(it, state.query) }.map { it.id }
+				})
 		}
 
 	@Test

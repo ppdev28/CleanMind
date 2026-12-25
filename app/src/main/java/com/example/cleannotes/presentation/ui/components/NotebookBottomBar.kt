@@ -5,23 +5,34 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.cleannotes.R
 import com.example.cleannotes.presentation.notebook.NotesTab
 import com.example.cleannotes.presentation.ui.design.MindIcons
 
+private val BarTabs = listOf(NotesTab.HOME, NotesTab.NOTES, NotesTab.REMINDERS, NotesTab.SPACES)
+
+/** From this font scale the names no longer fit under their icons, so TalkBack keeps them alone. */
+private const val LargeText = 1.3f
+
 /**
- * Icon destinations in a floating pill that can narrow alongside the creation button.
+ * Four named destinations in a floating pill beside the create button. A section of Espacios
+ * keeps Espacios marked, and touching it goes back to the hub.
  */
 @Composable
 fun NotebookBottomBar(
@@ -31,41 +42,39 @@ fun NotebookBottomBar(
 	enabled: Boolean = true,
 ) {
 	val colors = MaterialTheme.colorScheme
+	val current = if (selectedTab.isSection) NotesTab.SPACES else selectedTab
+	val named = LocalDensity.current.fontScale < LargeText
 	Surface(
 		modifier = modifier,
-		shape = CircleShape,
-		color = colors.surfaceContainer,
+		shape = RoundedCornerShape(20.dp),
+		color = colors.surfaceContainerLowest,
 		contentColor = colors.onSurface,
 		border = BorderStroke(1.dp, colors.surfaceVariant),
 		shadowElevation = 6.dp,
 	) {
 		Row(
-			Modifier.widthIn(max = 300.dp).fillMaxWidth().padding(4.dp).selectableGroup(),
+			Modifier.widthIn(max = 340.dp).fillMaxWidth().padding(4.dp).selectableGroup(),
 			horizontalArrangement = Arrangement.SpaceBetween,
 		) {
-			NotesTab.entries.forEach { tab ->
-				val label =
-					stringResource(
-						when (tab) {
-							NotesTab.HOME -> R.string.notebook
-							NotesTab.NOTES -> R.string.notes
-							NotesTab.REMINDERS -> R.string.nav_reminders
-							NotesTab.SEARCH -> R.string.search
-							NotesTab.STUDY -> R.string.study
-						}
-					)
-				val icon =
-					when (tab) {
-						NotesTab.HOME -> MindIcons.Home
-						NotesTab.NOTES -> MindIcons.StickyNote2
-						NotesTab.REMINDERS -> MindIcons.Notifications
-						NotesTab.SEARCH -> MindIcons.Search
-						NotesTab.STUDY -> MindIcons.School
-					}
-				val selected = selectedTab == tab
-				Box(
+			BarTabs.forEach { tab ->
+				val label = when (tab) {
+					NotesTab.HOME -> stringResource(R.string.notebook)
+					NotesTab.NOTES -> stringResource(R.string.notes)
+					NotesTab.REMINDERS -> stringResource(R.string.nav_reminders)
+					else -> stringResource(R.string.spaces)
+				}
+				val icon = when (tab) {
+					NotesTab.HOME -> MindIcons.Home
+					NotesTab.NOTES -> MindIcons.StickyNote2
+					NotesTab.REMINDERS -> MindIcons.Notifications
+					else -> MindIcons.Spaces
+				}
+				val selected = current == tab
+				val tint = (if (selected) colors.tertiary else colors.onSurfaceVariant).copy(alpha = if (enabled) 1f else 0.38f)
+				Column(
 					Modifier.weight(1f).height(48.dp)
-						.clip(CircleShape)
+						.clip(RoundedCornerShape(16.dp))
+						.background(if (selected) colors.tertiaryContainer else Color.Transparent)
 						.selectable(
 							selected,
 							enabled = enabled,
@@ -73,19 +82,16 @@ fun NotebookBottomBar(
 							onClick = { onTabSelected(tab) },
 						)
 						.semantics { contentDescription = label },
-					contentAlignment = Alignment.Center,
+					verticalArrangement = Arrangement.Center,
+					horizontalAlignment = Alignment.CenterHorizontally,
 				) {
-					if (selected) {
-						Box(
-							Modifier.matchParentSize()
-								.background(colors.onSurface, CircleShape),
-						)
-					}
-					Icon(
-						icon,
-						null,
-						tint = (if (selected) colors.surface else colors.onSurface)
-							.copy(alpha = if (enabled) 1f else 0.38f),
+					Icon(icon, null, Modifier.size(22.dp), tint = tint)
+					if (named) Text(
+						label,
+						Modifier.clearAndSetSemantics {},
+						style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
+						fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+						color = tint, maxLines = 1, softWrap = false,
 					)
 				}
 			}

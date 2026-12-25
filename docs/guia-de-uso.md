@@ -9,14 +9,15 @@ Clean Mind permite guardar ideas y apuntes personales en Android. No necesitas u
 | Cuaderno | Lista de notas agrupadas por fecha de creación, con opción de cuadrícula. |
 | Notas | Notas normales, sin incluir recordatorios.                                               |
 | Recordar | Acceso a la colección de recordatorios. Su pantalla se titula «Recordatorios».           |
-| Buscar | Resultados por título o contenido.                                                       |
+| Espacios | Entrada a Documentos, Proyectos, Cuentas y Estudio, y lo último que has usado.         |
+| Buscar | Resultados en notas, recordatorios, documentos, proyectos, hojas y Estudio.              |
 | Estudio | Cuadernos, temario, progreso de repaso y apuntes vinculados.                              |
 | Editor | Cabecera con título y propiedades, bloques, estado de guardado y barra de herramientas.  |
 | Ajustes | Apariencia, IA, almacenamiento, bloqueo biométrico , sincronización web y recordatorios. |
 
-La barra inferior es una píldora flotante con los iconos de **Inicio, Notas, Recordar, Buscar y Estudio**. La pestaña activa se distingue por su fondo de alto contraste. La fila es la misma en todas las pestañas: a la derecha de la píldora está el botón **+** (TalkBack lo anuncia como «Crear nota o recordatorio»), que abre una hoja con **Nueva nota** y **Nuevo recordatorio**. Con la IA activada, el botón **✦** está siempre en la cabecera, junto a Ajustes, y abre el asistente. Buscar enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, las pestañas, el **+** y el **✦** siguen en su sitio pero desactivados hasta cancelar o completar la selección. La cabecera da acceso directo a **Ajustes**. Con el teléfono vinculado a Clean Mind Web, a su izquierda aparece el estado de la sincronización: un check cuando todo está al día, un indicador de progreso mientras sincroniza, un aviso si hay conflictos y una nube tachada si no hay conexión. Al tocarlo se ve el detalle, se puede sincronizar en ese momento o abrir los ajustes de sincronización. En Notas y Buscar, el botón de lista o cuadrícula aparece junto al engranaje.
+La barra inferior es una píldora flotante con los iconos de **Inicio, Notas, Recordar y Espacios** (con texto grande se ocultan los nombres). La pestaña activa se distingue por su fondo de alto contraste. La fila es la misma en todas las pestañas: a la derecha de la píldora está el botón **+** (TalkBack lo anuncia como «Crear»), que abre una hoja con **Nueva nota**, **Nuevo recordatorio**, **Nuevo proyecto**, **Nueva hoja** y, con el teléfono vinculado, **Subir archivo**. Primero aparece lo propio de la sección abierta. Con la IA activada, el botón **✦** está en la cabecera y abre el asistente. A su lado, la lupa busca en todo desde cualquier pestaña y enfoca el campo de consulta. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, las pestañas, el **+** y el **✦** siguen en su sitio pero desactivados hasta cancelar o completar la selección. La cabecera de Inicio y Espacios da acceso directo a **Ajustes**. Con el teléfono vinculado a Clean Mind Web, a su izquierda aparece el estado de la sincronización: un check cuando todo está al día, un indicador de progreso mientras sincroniza, un aviso si hay conflictos y una nube tachada si no hay conexión. Al tocarlo se ve el detalle, se puede sincronizar en ese momento o abrir los ajustes de sincronización. En Notas, el botón de lista o cuadrícula está en la cabecera.
 
-**Inicio** resume el día. Arriba aparece la fecha, siempre en español. Para crear una nota o un recordatorio se usa el **+** de la barra inferior, como en el resto de pestañas. Con el teléfono vinculado a Clean Mind Web, junto a la fecha (o debajo, si no cabe) aparece **Subir** (se anuncia como «Subir archivos a Documentos»). Abre el selector de Android, admite varios PDF, imágenes (PNG, JPG, WebP), TXT o Markdown de hasta 64 MB cada uno y los envía a la sección **Documentos** de la web. Al terminar, un aviso indica cuántos se subieron, cuáles ya estaban (no se duplican) y cuáles fallaron y por qué. Con texto grande, **Subir** pasa debajo de la fecha para que ninguna se corte. **Tareas de hoy** indica cuántas llevas hechas (por ejemplo, «1 de 3») con una barra de progreso, y debajo agrupa en un solo bloque las tareas con aviso para hoy, ordenadas por hora, con su carpeta o etiqueta y una casilla para completarlas o reabrirlas. Cuando hay alguna hecha aparece **Ocultar hechas**. Al final, **Notas recientes** muestra en filas a todo lo ancho las cuatro últimas notas editadas, con su resumen y la hora (o «Ayer», o la fecha), y **Ver todas** abre Notas.
+**Inicio** resume el día. Arriba aparece la fecha, siempre en español. Para crear una nota o un recordatorio se usa el **+** de la barra inferior, como en el resto de pestañas. **Tareas de hoy** indica cuántas llevas hechas (por ejemplo, «1 de 3») con una barra de progreso, y debajo agrupa en un solo bloque las tareas con aviso para hoy, ordenadas por hora, con su carpeta o etiqueta y una casilla para completarlas o reabrirlas. Cuando hay alguna hecha aparece **Ocultar hechas**. Al final, **Notas recientes** muestra en filas a todo lo ancho las cuatro últimas notas editadas, con su resumen y la hora (o «Ayer», o la fecha), y **Ver todas** abre Notas.
 
 ## Bloqueo biométrico
 
@@ -83,13 +84,13 @@ Pulsa la notificación para abrir su nota o **Posponer** (duración configurable
 
 ## Organizar en carpetas
 
-En **Notas** cada carpeta aparece como un chip con su número de notas. Toca el recuento junto al nombre de la carpeta seleccionada para elegir **Todas**, **Fijadas** o **Con imágenes**. El icono de carpeta con **+** abre **Gestionar carpetas**, donde puedes crearlas o renombrarlas. Selecciona una para consultar sus notas; la **Nueva nota** que crees con el **+** va a esa carpeta. Mantén pulsada una nota y abre **Más acciones de selección → Mover a carpeta**. **Sin carpeta** reúne las notas sin asignación. Eliminar una carpeta conserva sus notas. Notas no muestra una barra de búsqueda; utiliza la pestaña **Buscar**. Estas carpetas son independientes del directorio de copias TXT de Ajustes. Consulta [Carpetas](carpetas.md).
+En **Notas** cada carpeta aparece como un chip con su número de notas. Toca el recuento junto al nombre de la carpeta seleccionada para elegir **Todas**, **Fijadas** o **Con imágenes**. El icono de carpeta con **+** abre **Gestionar carpetas**, donde puedes crearlas o renombrarlas. Selecciona una para consultar sus notas; la **Nueva nota** que crees con el **+** va a esa carpeta. Mantén pulsada una nota y abre **Más acciones de selección → Mover a carpeta**. **Sin carpeta** reúne las notas sin asignación. Eliminar una carpeta conserva sus notas. Notas no muestra una barra de búsqueda; utiliza la lupa de la cabecera. Estas carpetas son independientes del directorio de copias TXT de Ajustes. Consulta [Carpetas](carpetas.md).
 
 ## Buscar
 
-Abre **Buscar** y escribe una parte del título o del contenido. La búsqueda:
+Toca la lupa de la cabecera y escribe. Los resultados se agrupan por tipo y los filtros de arriba los reducen a uno solo. La búsqueda:
 
-- Incluye notas y recordatorios.
+- Incluye notas, recordatorios, documentos (por nombre o etiqueta), proyectos y sus tareas, hojas y cuadernos.
 - No distingue mayúsculas y minúsculas.
 - Ignora los espacios al principio y al final de la consulta.
 - Compara fragmentos literales; no implementa búsqueda aproximada ni normalización de tildes.
@@ -97,9 +98,29 @@ Abre **Buscar** y escribe una parte del título o del contenido. La búsqueda:
 
 El botón de borrar vacía la consulta. Si no hay resultados, prueba con un fragmento más corto o con otra palabra.
 
+## Espacios
+
+**Espacios** reúne Documentos, Proyectos, Cuentas y Estudio. Cada tarjeta resume su contenido y **Seguir por aquí** muestra lo último que has abierto o editado. Dentro de una sección, la flecha vuelve a Espacios.
+
+### Documentos
+
+Muestra la biblioteca de Clean Mind Web cuando el teléfono está vinculado. Puedes filtrar por tipo o favoritos, ordenar y buscar por nombre o etiqueta. PDF, imágenes, texto y Markdown se abren en la app; el resto, con otra aplicación. En un PDF se recuerda la página y el icono de marcador abre las **Notas de lectura**: marcadores, notas de página y los resaltados hechos en la web.
+
+Los archivos abiertos quedan en la caché del teléfono y se pueden releer sin conexión, hasta que Android la libere. Marcar favoritos, editar, anotar, eliminar o subir archivos necesita conexión. **+ → Subir archivo** admite varios archivos de hasta 64 MB cada uno; un aviso indica cuáles se subieron, cuáles ya estaban y cuáles fallaron.
+
+### Proyectos
+
+Tableros con columnas y tareas, con prioridad, fecha y nota vinculada. Desliza entre columnas o toca su nombre. La casilla completa una tarea y al tocarla se edita o se mueve de columna. El icono de columnas permite añadirlas, renombrarlas, ordenarlas o eliminarlas.
+
+### Cuentas
+
+Hojas de cálculo compatibles con las de la web, con plantillas de **Deudas** y **Gastos**, hoja en blanco e importación de CSV o TSV. Toca una celda para editarla en la barra inferior. Al escribir una fórmula, tocar otra celda inserta su referencia. **Añadir fila**, o el número de una fila, la abre como formulario con las fórmulas ya calculadas. También hay deshacer, rehacer y **Exportar CSV**.
+
+Proyectos y Cuentas funcionan sin conexión y sin vincular la web. Al sincronizar, si lo mismo cambió en los dos lados se conserva la versión de la web y la del teléfono se guarda como **(conflicto)**. Eliminar un proyecto o una hoja también lo elimina en la web.
+
 ## Estudio
 
-Abre **Estudio** en la barra inferior y toca **Nuevo cuaderno**. Dale un nombre y, si te ayuda a orientar el repaso, añade un objetivo. La lista de cuadernos muestra en un solo bloque el nombre, el objetivo y una barra con los temas repasados de cada uno.
+Abre **Espacios → Estudio** y toca **Nuevo cuaderno**. Dale un nombre y, si te ayuda a orientar el repaso, añade un objetivo. La lista de cuadernos muestra en un solo bloque el nombre, el objetivo y una barra con los temas repasados de cada uno.
 
 Cada nivel tiene una cabecera con la flecha para volver, el título y un menú **⋮**: el del cuaderno permite editarlo o eliminarlo, y el del tema, renombrarlo o eliminarlo. El botón atrás del sistema también sube un nivel. Dentro del cuaderno, el progreso aparece arriba y, debajo, la tarjeta **Siguiente tema** abre de un toque el primero que aún está por repasar. Usa **Nuevo tema** o **Con IA** para organizar el temario. Cada tema muestra su estado con un círculo (vacío, medio lleno o con un check) y en palabras, junto con el número de apuntes. Su menú permite subirlo, bajarlo, renombrarlo o eliminarlo; con TalkBack, esas mismas acciones están en el menú de acciones de la fila. Dentro de un tema, el estado se cambia con un toque en **Pendiente**, **En curso** o **Repasado**; con texto grande, las tres opciones aparecen como una lista. Al marcarlo como **Repasado**, al final aparece el siguiente tema pendiente.
 
@@ -147,7 +168,7 @@ Las notas se guardan localmente y se pueden consultar sin conexión. Android pue
 2. En Android, abre **Ajustes → Sincronización web** e introduce la dirección de tu servidor. Puedes añadir una segunda dirección en otra línea para alternar entre Tailscale y Wi-Fi local.
 3. Pulsa **Escanear QR** para rellenar los campos con el QR de la web. También puedes escribir las direcciones y el código manualmente. Revisa los campos y pulsa **Vincular** para iniciar el intercambio. El estado muestra cuándo terminó. Puedes pulsar **Sincronizar** para pedir otro.
 
-Las notas y recordatorios se guardan primero en el dispositivo y se intercambian en ambos sentidos cuando hay conexión. La app busca cambios cada 20 segundos en primer plano con el editor cerrado. En segundo plano, Android decide cuándo ejecutar el trabajo periódico. Si se edita la misma nota en ambos lados, el servidor conserva una copia del conflicto. Puedes desvincular el dispositivo desde Android conservando sus notas locales o revocar su acceso desde la web.
+Las notas, recordatorios, cuadernos, proyectos y hojas se guardan primero en el dispositivo y se intercambian en ambos sentidos cuando hay conexión. La app busca cambios cada 20 segundos en primer plano con el editor cerrado. En segundo plano, Android decide cuándo ejecutar el trabajo periódico. Si se edita la misma nota en ambos lados, el servidor conserva una copia del conflicto. Puedes desvincular el dispositivo desde Android conservando sus notas locales o revocar su acceso desde la web. Un teléfono vinculado puede leer toda la biblioteca de Documentos. Proyectos, Cuentas y Documentos necesitan un servidor actualizado; si no lo está, la app avisa y el resto sigue sincronizando.
 
 El historial de pruebas físicas está en [Pruebas](pruebas.md). Consulta la revisión de restauración del editor, FAB desplegable y cuadrícula en [Pruebas](pruebas.md).
 

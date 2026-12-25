@@ -7,7 +7,7 @@ import org.junit.Test
 
 class DateUtilsTest {
 	@Test
-	fun cachedFormatsFollowLocaleAndTimezoneAndAreSafeAcrossThreads() {
+	fun cachedFormatsFollowTheTimezoneStaySpanishAndAreSafeAcrossThreads() {
 		val beforeLocale = java.util.Locale.getDefault()
 		val beforeZone = java.util.TimeZone.getDefault()
 		val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
@@ -19,9 +19,7 @@ class DateUtilsTest {
 			assertEquals("1970-01-01", DateUtils.dayKey(0))
 			java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Los_Angeles"))
 			assertEquals("1969-12-31", DateUtils.dayKey(0))
-			val english = DateUtils.shortDate(0)
-			java.util.Locale.setDefault(java.util.Locale.FRANCE)
-			assertNotEquals(english, DateUtils.shortDate(0))
+			assertTrue(DateUtils.shortDate(0).startsWith("31 dic"))
 		} finally {
 			pool.shutdownNow(); java.util.Locale.setDefault(beforeLocale); java.util.TimeZone.setDefault(
 				beforeZone

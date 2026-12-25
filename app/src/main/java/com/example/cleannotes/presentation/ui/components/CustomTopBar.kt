@@ -2,6 +2,7 @@ package com.example.cleannotes.presentation.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -11,6 +12,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.cleannotes.R
 import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.design.MindIcons
@@ -18,7 +20,7 @@ import com.example.cleannotes.presentation.ui.design.MindIcons
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomTopBar(
-	onSettings: () -> Unit,
+	onSettings: (() -> Unit)?,
 	title: String,
 	windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
 	scrollBehavior: TopAppBarScrollBehavior? = null,
@@ -27,6 +29,11 @@ fun CustomTopBar(
 	layoutLabel: String = "Cambiar vista",
 	onAssistant: (() -> Unit)? = null,
 	assistantEnabled: Boolean = true,
+	/** Opens the search of everything; absent while searching. */
+	onSearch: (() -> Unit)? = null,
+	/** The way back from a section, with where it leads. */
+	onBack: (() -> Unit)? = null,
+	backLabel: String = "Volver",
 	/** Shown just before Settings, such as the synchronisation status. */
 	beforeSettings: (@Composable () -> Unit)? = null,
 ) {
@@ -49,10 +56,23 @@ fun CustomTopBar(
 				style = MaterialTheme.typography.headlineLarge,
 				fontWeight = FontWeight.Bold,
 				maxLines = 1,
-				overflow = TextOverflow.Ellipsis
+				softWrap = false,
+				// Shrinks beside the actions instead of losing letters with large text.
+				autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.headlineLarge.fontSize),
+				overflow = TextOverflow.Clip,
 			)
 		},
+		navigationIcon = {
+			onBack?.let {
+				IconButton(onClick = it, modifier = Modifier.size(48.dp)) { Icon(MindIcons.ArrowBack, backLabel) }
+			}
+		},
 		actions = {
+			onSearch?.let { open ->
+				IconButton(onClick = open, enabled = assistantEnabled, modifier = Modifier.size(48.dp)) {
+					Icon(MindIcons.Search, stringResource(R.string.search))
+				}
+			}
 			onAssistant?.let { open ->
 				IconButton(onClick = open, enabled = assistantEnabled, modifier = Modifier.size(48.dp)) {
 					Icon(AIIcons.Spark, "Abrir asistente")
@@ -67,8 +87,10 @@ fun CustomTopBar(
 				}
 			}
 			beforeSettings?.invoke()
-			IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
-				Icon(MindIcons.Settings, stringResource(R.string.settings))
+			onSettings?.let {
+				IconButton(onClick = it, modifier = Modifier.size(48.dp)) {
+					Icon(MindIcons.Settings, stringResource(R.string.settings))
+				}
 			}
 		},
 	)
