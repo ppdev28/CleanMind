@@ -1,0 +1,279 @@
+package com.example.cleannotes.presentation
+
+import android.app.Application
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.*
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import com.example.cleannotes.model.Note
+import com.example.cleannotes.presentation.notebook.*
+import com.example.cleannotes.presentation.spaces.*
+import com.example.cleannotes.presentation.ui.components.SyncIndicator
+import com.example.cleannotes.presentation.ui.theme.CleanMindTheme
+import com.example.cleannotes.sync.SyncPhase
+import com.example.cleannotes.workspace.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "es-w393dp-h852dp-xhdpi", application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SpacesUiTest {
+	@get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+	private val now = System.currentTimeMillis()
+
+	private fun <T> tracked(id: String, value: T, minutes: Int) =
+		Tracked(id, value, createdAt = isoNow(now), updatedAt = isoNow(now - minutes * 60_000L))
+
+	private val project = Project(
+		"Reforma del baño",
+		cards = listOf(
+			BoardCard("1", "todo", "Pedir presupuesto de fontanería", "Tres opciones antes del viernes", CardPriority.HIGH, "2026-01-10"),
+			BoardCard("2", "todo", "Elegir azulejos", noteId = 70),
+			BoardCard("3", "progress", "Medir el hueco de la ducha", priority = CardPriority.MEDIUM),
+			BoardCard("4", "done", "Vaciar los armarios"),
+		),
+	)
+	private val debts = SheetTemplate.DEBTS.sheet("Deudas")
+		.withFormRow(1, mapOf(0 to "Ana", 1 to "Cena", 2 to "2026-12-20", 3 to "45,5", 4 to "20"))
+		.withFormRow(2, mapOf(0 to "Luis", 1 to "Entradas", 2 to "2026-12-22", 3 to "60", 4 to "60"))
+		.withFormRow(3, mapOf(0 to "Ana", 1 to "Taxi", 2 to "2026-12-23", 3 to "12", 4 to ""))
+	private val state = SpacesState(
+		Workspace(
+			projects = listOf(tracked("p", project, 30), tracked("q", Project("Viaje a Lisboa"), 3000)),
+			sheets = listOf(tracked("s", debts, 5)),
+			documents = listOf(
+				DocumentItem("d1", "Contrato de alquiler.pdf", "application/pdf", 2_400_000, 24, listOf("casa"), true,
+					isoNow(now), isoNow(now), isoNow(now), DocumentReading(7), 3),
+				DocumentItem("d2", "plano.jpg", "image/jpeg", 800_000, createdAt = isoNow(now - 90_000_000)),
+				DocumentItem("d3", "notas.md", "text/markdown", 3_000, createdAt = isoNow(now - 200_000_000)),
+			),
+		),
+		notes = listOf(Note(3, "Ideas de azulejos", "Verde mate", now)),
+		noteIds = mapOf(3 to 70),
+		loading = false,
+	)
+
+	private fun screenshot(name: String) {
+		compose.waitForIdle()
+		compose.runOnIdle {
+			val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
+			val view = dialog?.window?.decorView ?: compose.activity.window.decorView
+			val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+			fun invalidate(node: android.view.View) {
+				node.javaClass.methods.firstOrNull { it.name == "invalidateDescendants" && it.parameterCount == 0 }?.invoke(node)
+				if (node is android.view.ViewGroup) for (i in 0 until node.childCount) invalidate(node.getChildAt(i))
+			}
+			invalidate(view)
+			view.draw(android.graphics.Canvas(bitmap))
+			java.io.File("/tmp/cleanmind-ui-$name.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+		}
+	}
+
+	private fun main(dark: Boolean = true, initial: NotesTab = NotesTab.SPACES, state: SpacesState = this.state, actions: SpaceActions = NoSpaceActions, phase: SyncPhase = SyncPhase.SYNCED) {
+		compose.setContent {
+			var tab by remember { mutableStateOf(initial) }
+			var query by remember { mutableStateOf("") }
+			CleanMindTheme(dark) {
+				NotebookScreen(
+					NotesUiState(allNotes = state.notes, selectedTab = tab, query = query, isLoading = false),
+					{ tab = it }, { query = it }, {}, {}, {}, {}, {},
+					onAssistant = {}, sync = SyncIndicator(phase, "Sincronizado"), onUploadDocuments = { "" },
+					spaces = state, spaceActions = actions,
+				)
+			}
+		}
+	}
+
+	@Test
+	fun theHubLeadsToEachSpaceAndBack() {
+		main()
+		screenshot("spaces-dark")
+		compose.onNodeWithContentDescription("Proyectos, 1 tarea vence").performClick()
+		compose.onNodeWithText("Viaje a Lisboa").assertIsDisplayed()
+		compose.onNodeWithContentDescription("Espacios").assertIsSelected()
+		screenshot("projects-dark")
+		compose.onNodeWithContentDescription("Volver a Espacios").performClick()
+		compose.onNodeWithContentDescription("Cuentas, 1 hoja").performClick()
+		compose.onNodeWithText("Deudas").assertIsDisplayed()
+		screenshot("sheets-dark")
+		// The bar always returns to the hub.
+		compose.onNodeWithContentDescription("Espacios").performClick()
+		compose.onNodeWithContentDescription("Documentos, 3 archivos").performClick()
+		screenshot("documents-dark")
+		compose.onNodeWithText("Favoritos").performClick()
+		compose.onNodeWithText("plano.jpg").assertDoesNotExist()
+		compose.onNodeWithText("Contrato de alquiler.pdf").assertIsDisplayed()
+	}
+
+	@Test
+	fun lightHubWithoutALinkOffersToMakeOne() {
+		main(dark = false, state = state.copy(workspace = state.workspace.copy(documents = emptyList())), phase = SyncPhase.UNLINKED)
+		compose.onNodeWithText("Vincular con la web").performScrollTo().assertIsDisplayed()
+		screenshot("spaces-light")
+		compose.onNodeWithContentDescription("Documentos, Vincula la web").performScrollTo().performClick()
+		compose.onNodeWithText("Tus documentos viven en la web").assertIsDisplayed()
+	}
+
+	@Test
+	@Config(qualifiers = "es-w320dp-h640dp-mdpi")
+	fun theHubFitsLargeTextOnASmallPhone() {
+		org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+		main()
+		screenshot("spaces-large-text")
+		compose.onNodeWithContentDescription("Estudio, Crea un cuaderno").performScrollTo().assertIsDisplayed()
+	}
+
+	@Test
+	fun searchingFindsATaskAndOpensItsBoard() {
+		var opened: Pair<String, String?>? = null
+		main(actions = object : SpaceActions {
+			override fun openProject(id: String, cardId: String?) { opened = id to cardId }
+		})
+		compose.onNodeWithContentDescription("Buscar").performClick()
+		compose.onNode(hasSetTextAction()).performTextInput("azulejos")
+		compose.onNodeWithText("Ideas de azulejos").assertIsDisplayed()
+		screenshot("search-all-dark")
+		compose.onNodeWithText("Elegir azulejos").performClick()
+		assertEquals("p" to "2", opened)
+	}
+
+	@Test
+	fun creatingStartsWithWhatTheSectionHolds() {
+		var made: Sheet? = null
+		main(initial = NotesTab.SHEETS, actions = object : SpaceActions {
+			override fun createSheet(sheet: Sheet) { made = sheet }
+		})
+		compose.onNodeWithContentDescription("Crear").performClick()
+		screenshot("create-dark")
+		val top = compose.onNodeWithText("Nueva hoja").fetchSemanticsNode().boundsInRoot.top
+		assertTrue(top < compose.onNodeWithText("Nueva nota").fetchSemanticsNode().boundsInRoot.top)
+		compose.onNodeWithText("Nueva hoja").performClick()
+		screenshot("new-sheet-dark")
+		compose.onNodeWithText("Gastos").performClick()
+		assertEquals("Gastos", made?.name)
+	}
+
+	@Test
+	fun theBoardCompletesMovesAndEditsTasks() {
+		var board by mutableStateOf(project)
+		var note: Int? = null
+		compose.setContent {
+			CleanMindTheme(true) { ProjectBoardScreen(board, state, null, {}, { board = it(board) }, {}, { note = it }) }
+		}
+		screenshot("board-dark")
+		compose.onNodeWithContentDescription("Completar Elegir azulejos").performClick()
+		assertTrue(board.isDone(board.cards.single { it.id == "2" }))
+		compose.onNodeWithText("Pedir presupuesto de fontanería").performClick()
+		screenshot("card-dark")
+		compose.onNode(hasText("Pedir presupuesto de fontanería") and hasSetTextAction()).performTextReplacement("Pedir tres presupuestos")
+		compose.onNode(hasText("En curso") and hasAnyAncestor(isDialog())).performClick()
+		compose.onNodeWithText("Listo").performScrollTo().performClick()
+		compose.waitForIdle()
+		assertEquals("Pedir tres presupuestos" to "progress", board.cards.single { it.id == "1" }.let { it.title to it.columnId })
+		compose.onNodeWithContentDescription("Añadir tarea").performClick()
+		compose.onNode(hasText("Título") and hasSetTextAction()).performTextInput("Llamar")
+		compose.onNodeWithText("Añadir").performScrollTo().performClick()
+		assertEquals("Llamar", board.cards.last().title)
+		compose.onNodeWithContentDescription("Columnas del tablero").performClick()
+		screenshot("columns-dark")
+		assertNull(note)
+	}
+
+	@Test
+	fun theSheetEditsCellsBuildsFormulasAndFillsRows() {
+		var sheet by mutableStateOf(debts)
+		compose.setContent {
+			CleanMindTheme(true) { SheetEditorScreen(sheet, {}, { sheet = it(sheet) }, {}, {}, {}) }
+		}
+		screenshot("sheet-dark")
+		compose.onNodeWithContentDescription("A2: Ana").performClick()
+		screenshot("sheet-cell-dark")
+		compose.onNodeWithContentDescription("Contenido de A2").performTextReplacement("Eva")
+		compose.onNodeWithContentDescription("Guardar celda").performClick()
+		assertEquals("Eva", sheet.raw(0, 1))
+		compose.onNodeWithContentDescription("Deshacer").performClick()
+		assertEquals("Ana", sheet.raw(0, 1))
+		compose.onNodeWithContentDescription("Rehacer").performClick()
+		assertEquals("Eva", sheet.raw(0, 1))
+
+		// Writing a formula, a touched cell becomes its reference, and touching another replaces it.
+		compose.onNodeWithContentDescription("B6: vacía").performClick()
+		compose.onNodeWithContentDescription("Contenido de B6").performTextInput("=CONCATENAR(")
+		screenshot("sheet-formula-dark")
+		compose.onNodeWithContentDescription("A3: Luis").performClick()
+		compose.onNodeWithContentDescription("A2: Eva").performClick()
+		compose.onNodeWithContentDescription("Guardar celda").performClick()
+		assertEquals("=CONCATENAR(A2)", sheet.raw(1, 5))
+		compose.onNodeWithContentDescription("Deshacer").performClick()
+
+		compose.onNodeWithContentDescription("Añadir fila").performClick()
+		compose.onNode(hasText("Persona") and hasSetTextAction()).performTextInput("Marta")
+		compose.onNode(hasText("Importe") and hasSetTextAction()).performScrollTo().performTextInput("30")
+		screenshot("row-form-dark")
+		compose.onNodeWithText("Guardar").performClick()
+		assertEquals("Marta", sheet.raw(0, 4))
+		assertEquals("30", sheet.raw(3, 4))
+	}
+
+	/** On the phone the saved sheet comes back a little after the screen has redrawn without it. */
+	@Test
+	fun undoWaitsForAChangeThatArrivesLate() {
+		var sheet by mutableStateOf(debts)
+		var stored = debts
+		compose.setContent {
+			CleanMindTheme(true) { SheetEditorScreen(sheet, {}, { stored = it(stored) }, {}, {}, {}) }
+		}
+		compose.onNodeWithContentDescription("Añadir fila").performClick()
+		compose.onNode(hasText("Persona") and hasSetTextAction()).performTextInput("Marta")
+		compose.onNodeWithText("Guardar").performClick()
+		compose.waitForIdle()
+		sheet = stored
+		compose.waitForIdle()
+		assertEquals("Marta", sheet.raw(0, 4))
+		compose.onNodeWithContentDescription("Deshacer").assertIsEnabled().performClick()
+		assertEquals("", stored.raw(0, 4))
+	}
+
+	@Test
+	fun markdownOpensInTheApp() {
+		val file = java.io.File.createTempFile("doc", ".md").apply { writeText("# Título\n\nTexto **fuerte**\n\n- uno\n- dos"); deleteOnExit() }
+		compose.setContent {
+			CleanMindTheme(false) {
+				DocumentViewerScreen(state.workspace.documents[2], object : DocumentReader {
+					override suspend fun file(document: DocumentItem) = file
+				}, NoSpaceActions) {}
+			}
+		}
+		compose.waitUntil(5_000) {
+			org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+			compose.onAllNodes(hasContentDescription("Descargando", substring = true) or hasContentDescription("Abriendo", substring = true))
+				.fetchSemanticsNodes().isEmpty()
+		}
+		screenshot("document-light")
+	}
+
+	@Test
+	fun aFailedDownloadSaysWhyAndCanBeRetried() {
+		var tries = 0
+		compose.setContent {
+			CleanMindTheme(true) {
+				DocumentViewerScreen(state.workspace.documents[1], object : DocumentReader {
+					override suspend fun file(document: DocumentItem): java.io.File {
+						tries++
+						throw DocumentException("Sin conexión con la web. Vuelve a intentarlo.")
+					}
+				}, NoSpaceActions) {}
+			}
+		}
+		compose.onNodeWithText("Sin conexión con la web. Vuelve a intentarlo.").assertIsDisplayed()
+		compose.onNodeWithText("Reintentar").performClick()
+		compose.waitForIdle()
+		assertEquals(2, tries)
+	}
+}

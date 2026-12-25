@@ -50,9 +50,11 @@ com/example/cleannotes/
 │   ├── repository/     # Contrato y repositorio de notas
 │   ├── source/         # DAO, entidad, base de datos y migración
 │   └── preferences/    # Contrato y repositorio de preferencias
+├── workspace/          # Proyectos, hojas e índice de documentos: modelos, almacén, motor de fórmulas e intercambio
 ├── di/                 # StorageModule y RepositoryModule
 └── presentation/
     ├── navigation/     # Destinos y conexión de pantallas con ViewModels
+    ├── spaces/         # Espacios, Documentos, Proyectos, Cuentas y búsqueda
     ├── notebook/       # Estado y lógica del cuaderno y sus pestañas
     ├── ui/
     │   ├── home/
@@ -79,6 +81,10 @@ com/example/cleannotes/
 | `NoteRepositoryImpl` | Validar el título y traducir entre modelos y entidades usando el DAO. |
 | `UserPreferencesRepository` | Contrato de observación y cambio del tema. |
 | `NoteDao` | Consultas y escrituras SQLite mediante Room. |
+| `WorkspaceStore` | Tableros, hojas e índice de documentos en memoria y en `workspace.json`, escrito de forma atómica. Un archivo dañado se aparta, no se sobrescribe. |
+| `WorkspaceSync` | Intercambiar proyectos y hojas con `POST /api/sync/workspace` por revisión y fusionar la respuesta sin perder ediciones hechas mientras tanto. |
+| `DocumentLibrary` | Descargar documentos a la caché y enviar favoritos, cambios y anotaciones. |
+| `SheetEvaluator` | Calcular fórmulas con los mismos resultados que el motor de la web, comprobado con un modelo exportado de ella. |
 | Módulos Hilt | Mantener las instancias compartidas y enlazar contratos con implementaciones. |
 
 Las pantallas no reciben repositorios ni controladores de navegación. Las llamadas a `hiltViewModel()` y la recopilación de estado se concentran en los enlaces de `NotesApp`.
@@ -101,15 +107,16 @@ El editor mantiene un `MutableStateFlow` privado porque su estado es principalme
 
 ## Navegación
 
-[Destination.kt](../app/src/main/java/com/example/cleannotes/presentation/navigation/Destination.kt) define tres destinos serializables:
+[Destination.kt](../app/src/main/java/com/example/cleannotes/presentation/navigation/Destination.kt) define destinos serializables; los principales son:
 
 | Destino | Argumentos |
 | --- | --- |
 | `Notebook` | Ninguno. |
 | `Settings` | Ninguno. |
 | `Editor` | `noteId: Int?`, `isReminder: Boolean`, `quickCapture` y `folderId`. |
+| `Project`, `Sheet`, `Document` | Identificador del elemento. |
 
-Las cuatro pestañas son vistas del mismo cuaderno, no cuatro back stacks independientes. Comparten el ViewModel del destino `Notebook` y conservan por separado su estado visual. Volver desde una pestaña secundaria lleva a Inicio.
+Las pestañas y las secciones de Espacios son vistas del mismo cuaderno, no back stacks independientes. Comparten el ViewModel del destino `Notebook` y conservan por separado su estado visual. Volver desde una sección lleva a Espacios y desde una pestaña secundaria, a Inicio.
 
 Navigation 3 utiliza `rememberNavBackStack`, un decorador para estado guardable y otro para el ámbito de ViewModel por entrada. El editor recibe sus argumentos mediante la factoría asistida de Hilt. La nota completa no se pasa por navegación.
 

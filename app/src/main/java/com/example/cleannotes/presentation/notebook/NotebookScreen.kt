@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -81,6 +83,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -93,7 +96,20 @@ import com.example.cleannotes.R
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.model.isTask
+import com.example.cleannotes.presentation.spaces.DocumentsScreen
+import com.example.cleannotes.presentation.spaces.NameDialog
+import com.example.cleannotes.presentation.spaces.NewSheetSheet
+import com.example.cleannotes.presentation.spaces.NoSpaceActions
+import com.example.cleannotes.presentation.spaces.ProjectsScreen
+import com.example.cleannotes.presentation.spaces.SearchScreen
+import com.example.cleannotes.presentation.spaces.SearchTarget
+import com.example.cleannotes.presentation.spaces.SheetsScreen
+import com.example.cleannotes.presentation.spaces.Space
+import com.example.cleannotes.presentation.spaces.SpaceActions
+import com.example.cleannotes.presentation.spaces.SpacesScreen
+import com.example.cleannotes.presentation.spaces.SpacesState
 import com.example.cleannotes.presentation.ui.home.HomeDashboard
+import com.example.cleannotes.presentation.ui.components.CreateOption
 import com.example.cleannotes.presentation.ui.components.ContentSheet
 import com.example.cleannotes.presentation.ui.components.CustomTopBar
 import com.example.cleannotes.presentation.ui.components.ListEndSpace
@@ -146,14 +162,18 @@ fun NotebookScreen(
 	onClearDeletionError: () -> Unit = {},
 	/** Entry point to the assistant, absent while the AI is disabled. */
 	onAssistant: (() -> Unit)? = null,
+	/** Inside a study notebook, which shows its own way back. */
+	studyNested: Boolean = false,
 	studyContent: @Composable (Dp) -> Unit = {},
 	/** Web synchronisation, shown next to Settings while the phone is linked. */
 	sync: SyncIndicator? = null,
 	onSync: () -> Unit = {},
 	/** Sends the chosen files to Documentos on the web and says how it went. */
 	onUploadDocuments: (suspend (List<Uri>) -> String)? = null,
-	/** The kinds of file offered by the picker for [onUploadDocuments]. */
-	documentTypes: Array<String> = arrayOf("*/*"),
+	spaces: SpacesState = SpacesState(loading = false),
+	spaceActions: SpaceActions = NoSpaceActions,
+	/** What the spaces have to say, shown over the list. */
+	messages: Flow<String> = emptyFlow(),
 ) {
 	var searchFocusRequest by rememberSaveable { mutableIntStateOf(0) }
 	val topBarScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
@@ -163,9 +183,19 @@ fun NotebookScreen(
 		topBarScroll.state.heightOffset = 0f
 		topBarScroll.state.contentOffset = 0f
 	}
-	BackHandler(enabled = active && state.selectedTab != NotesTab.HOME) {
-		onTabSelected(NotesTab.HOME)
+	// The search opens over whatever was on screen, and closing it goes back there.
+	var searchedFrom by rememberSaveable { mutableStateOf(NotesTab.HOME) }
+	val goBack = {
+		when {
+			state.selectedTab == NotesTab.SEARCH -> {
+				onQueryChange("")
+				onTabSelected(searchedFrom)
+			}
+			state.selectedTab.isSection -> onTabSelected(NotesTab.SPACES)
+			else -> onTabSelected(NotesTab.HOME)
+		}
 	}
+	BackHandler(enabled = active && state.selectedTab != NotesTab.HOME) { goBack() }
 	var filter by rememberSaveable { mutableStateOf("Todas") }
 	var grid by rememberSaveable { mutableStateOf(false) }
 	var selectedIds by rememberSaveable { mutableStateOf(listOf<Int>()) }
@@ -244,6 +274,8 @@ fun NotebookScreen(
 		)
 	}
 	val snackbar = remember { SnackbarHostState() }
+	LaunchedEffect(messages) { messages.collect { snackbar.showSnackbar(it, withDismissAction = true) } }
+	val linked = sync?.visible == true
 	val uploadScope = rememberCoroutineScope()
 	var uploading by remember { mutableStateOf(false) }
 	val uploadPicker =
@@ -277,9 +309,36 @@ fun NotebookScreen(
 		}
 	}
 	var creating by rememberSaveable { mutableStateOf(false) }
-	if (creating) NoteCreationSheet(
-		onCreate = { reminder -> creating = false; onCreate(reminder) },
-		onDismiss = { creating = false })
+	var newProject by rememberSaveable { mutableStateOf(false) }
+	var newSheet by rememberSaveable { mutableStateOf(false) }
+	val upload = { uploadPicker.launch(arrayOf("*/*")) }
+	if (creating) {
+		fun option(title: String, icon: ImageVector, detail: String, action: () -> Unit) =
+			CreateOption(title, icon, detail) { creating = false; action() }
+		val note = option("Nueva nota", MindIcons.EditNote, "Guarda una idea o una lista") { onCreate(false) }
+		val reminder = option("Nuevo recordatorio", MindIcons.Notifications, "Programa un aviso") { onCreate(true) }
+		val project = option("Nuevo proyecto", MindIcons.Board, "Un tablero con columnas y tareas") { newProject = true }
+		val sheet = option("Nueva hoja", MindIcons.Table, "Deudas, gastos o una tabla en blanco") { newSheet = true }
+		val file =
+			if (onUploadDocuments != null && linked && !uploading)
+				option("Subir archivo", MindIcons.Upload, "A Documentos, también en la web", upload)
+			else null
+		val first = when (state.selectedTab) {
+			NotesTab.REMINDERS -> reminder
+			NotesTab.DOCUMENTS -> file
+			NotesTab.PROJECTS -> project
+			NotesTab.SHEETS -> sheet
+			else -> null
+		}
+		NoteCreationSheet(listOfNotNull(first, note, reminder, project, sheet, file).distinct(), onDismiss = { creating = false })
+	}
+	if (newProject) NameDialog(
+		"Nuevo proyecto", "Nombre", action = "Crear", secondLabel = "Descripción (opcional)", onDismiss = { newProject = false },
+	) { name, description -> newProject = false; spaceActions.createProject(name, description) }
+	if (newSheet) NewSheetSheet(
+		onDismiss = { newSheet = false },
+		onImport = { newSheet = false; spaceActions.importSheet(it) },
+	) { newSheet = false; spaceActions.createSheet(it) }
 	val keyboardVisible =
 		WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
 	val folderName =
@@ -303,19 +362,29 @@ fun NotebookScreen(
 						.background(background)
 				)
 				CustomTopBar(
-					onSettings,
+					// Where the app as a whole is looked after: Inicio and Espacios.
+					onSettings.takeIf { state.selectedTab == NotesTab.HOME || state.selectedTab == NotesTab.SPACES },
 					scrollBehavior = topBarScroll,
 					windowInsets = WindowInsets(0.dp),
-					onToggleLayout = when (state.selectedTab) {
-						NotesTab.HOME -> null
-						NotesTab.NOTES, NotesTab.SEARCH -> ({ grid = !grid })
-						NotesTab.REMINDERS, NotesTab.STUDY -> null
-					},
+					onToggleLayout = if (state.selectedTab == NotesTab.NOTES) ({ grid = !grid }) else null,
 					gridLayout = grid,
 					// The assistant lives here on every tab, so the bottom row never changes shape.
 					onAssistant = onAssistant,
 					assistantEnabled = active && !selecting && !state.deletion.busy,
-					beforeSettings = sync?.takeIf { it.visible }?.let { indicator ->
+					onSearch =
+						if (state.selectedTab == NotesTab.SEARCH) null
+						else ({
+							searchedFrom = state.selectedTab
+							onQueryChange("")
+							onTabSelected(NotesTab.SEARCH)
+							searchFocusRequest++
+						}),
+					onBack = goBack.takeIf {
+						state.selectedTab == NotesTab.SEARCH ||
+							state.selectedTab.isSection && !(state.selectedTab == NotesTab.STUDY && studyNested)
+					},
+					backLabel = if (state.selectedTab.isSection) "Volver a Espacios" else "Cerrar búsqueda",
+					beforeSettings = sync?.takeIf { it.visible && (state.selectedTab == NotesTab.HOME || state.selectedTab == NotesTab.SPACES) }?.let { indicator ->
 						{ SyncStatusButton(indicator, onSync, onSettings) }
 					},
 					layoutLabel = if (grid) "Ver como lista" else "Ver en cuadrícula",
@@ -324,6 +393,10 @@ fun NotebookScreen(
 							NotesTab.HOME -> stringResource(R.string.notebook)
 							NotesTab.NOTES -> stringResource(R.string.notes)
 							NotesTab.REMINDERS -> "Recordatorios"
+							NotesTab.SPACES -> stringResource(R.string.spaces)
+							NotesTab.DOCUMENTS -> Space.DOCUMENTS.title
+							NotesTab.PROJECTS -> Space.PROJECTS.title
+							NotesTab.SHEETS -> Space.SHEETS.title
 							NotesTab.SEARCH -> stringResource(R.string.search)
 							NotesTab.STUDY -> stringResource(R.string.study)
 						},
@@ -332,9 +405,9 @@ fun NotebookScreen(
 				if (selecting) NoteSelectionBar(
 					selectedIds.size, !state.deletion.busy,
 					onClose = { selectedIds = emptyList() },
-					onSelectAll = {
+					onSelectAll = if (state.selectedTab == NotesTab.SEARCH) null else ({
 						selectedIds = (selectedIds + visibleNotes.mapNotNull { it.id }).distinct()
-					},
+					}),
 					onDelete = { onClearDeletionError(); confirmSelectionDelete = true },
 					onShare = selectedNote?.let { note -> ({ sharing = note }) },
 					onMove = selectedNote?.takeUnless { it.isReminder }
@@ -345,8 +418,7 @@ fun NotebookScreen(
 			}
 		},
 		bottomBar = {
-			// The same row on every tab: the destinations and one button to create a note or a
-			// reminder. While notes are selected both stay in place, just disabled.
+			// The same row on every tab: the destinations and one button to create anything. While notes are selected both stay in place, just disabled.
 			val enabled = !selecting && active && !state.deletion.busy
 			if (!keyboardVisible) BoxWithConstraints(
 				Modifier
@@ -360,18 +432,15 @@ fun NotebookScreen(
 				contentAlignment = Alignment.TopCenter,
 			) {
 				val compact = maxWidth < 356.dp
-				val sidePadding = if (compact) ((maxWidth - 312.dp) / 2).coerceIn(0.dp, 20.dp) else 20.dp
+				val sidePadding = if (compact) ((maxWidth - 312.dp) / 2).coerceIn(0.dp, 12.dp) else 16.dp
 				Row(
 					Modifier.padding(horizontal = sidePadding, vertical = 10.dp),
 					horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
 					verticalAlignment = Alignment.CenterVertically,
 				) {
 					NotebookBottomBar(
-						selectedTab = state.selectedTab,
-						onTabSelected = { tab ->
-							onQueryChange(""); onTabSelected(tab)
-							if (tab == NotesTab.SEARCH) searchFocusRequest++
-						},
+						selectedTab = if (state.selectedTab == NotesTab.SEARCH) searchedFrom else state.selectedTab,
+						onTabSelected = { tab -> onQueryChange(""); onTabSelected(tab) },
 						modifier = Modifier.weight(1f, fill = false),
 						enabled = enabled,
 					)
@@ -422,7 +491,6 @@ fun NotebookScreen(
 					},
 					label = "notebookSection",
 				) { (loading, selectedTab) ->
-					val notesTab = selectedTab in listOf(NotesTab.NOTES, NotesTab.SEARCH)
 					if (loading)
 						Box(
 							Modifier.fillMaxSize(),
@@ -448,86 +516,47 @@ fun NotebookScreen(
 										onSeeAll = { onQueryChange(""); onTabSelected(NotesTab.NOTES) },
 										selectedIds = selection,
 										bottomSpace = listEnd,
-										onUpload =
-											if (onUploadDocuments != null && sync?.visible == true)
-												({ uploadPicker.launch(documentTypes) })
-											else null,
-										uploading = uploading,
 									)
 
 								selectedTab == NotesTab.STUDY -> studyContent(listEnd)
 
-								notesTab -> {
+								selectedTab == NotesTab.SPACES -> SpacesScreen(
+									spaces, linked, listEnd, spaceActions,
+									onOpen = { onTabSelected(NotesTab.valueOf(it)) }, onSettings = onSettings,
+								)
+
+								selectedTab == NotesTab.DOCUMENTS -> DocumentsScreen(
+									spaces, linked, listEnd, spaceActions, uploading, onUpload = upload, onSettings = onSettings,
+								)
+
+								selectedTab == NotesTab.PROJECTS ->
+									ProjectsScreen(spaces, listEnd, spaceActions) { newProject = true }
+
+								selectedTab == NotesTab.SHEETS ->
+									SheetsScreen(spaces, listEnd, spaceActions) { newSheet = true }
+
+								selectedTab == NotesTab.SEARCH -> SearchScreen(
+									state.query, onQueryChange, state.allNotes, state.folders, spaces,
+									searchFocusRequest, listEnd, selection,
+									onSelect = { toggleSelection(it); onClearDeletionError() },
+								) { target ->
+									when (target) {
+										is SearchTarget.OpenNote -> openOrSelect(target.note)
+										is SearchTarget.Folder -> {
+											onQueryChange("")
+											onFolderSelected(target.id)
+											onTabSelected(NotesTab.NOTES)
+										}
+										is SearchTarget.Project -> spaceActions.openProject(target.id, target.card)
+										is SearchTarget.Document -> spaceActions.openDocument(target.id)
+										is SearchTarget.Sheet -> spaceActions.openSheet(target.id)
+										is SearchTarget.Notebook -> spaceActions.openNotebook(target.id, target.topic)
+									}
+								}
+
+								selectedTab == NotesTab.NOTES -> {
 									val listLayoutState = rememberLazyStaggeredGridState()
 									val gridLayoutState = rememberLazyStaggeredGridState()
-									LaunchedEffect(searchFocusRequest) {
-										if (selectedTab == NotesTab.SEARCH && searchFocusRequest > 0) {
-											listLayoutState.requestScrollToItem(0)
-											gridLayoutState.requestScrollToItem(0)
-										}
-									}
-									val folderView = selectedTab == NotesTab.NOTES
-									val sidePadding = if (folderView) 20.dp else 24.dp
-									val searchHeader: @Composable () -> Unit = {
-										Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-											SearchEntry(state.query, onQueryChange, focusRequest = searchFocusRequest)
-											Row(
-												Modifier
-													.fillMaxWidth()
-													.horizontalScroll(rememberScrollState())
-													.selectableGroup(),
-												horizontalArrangement = Arrangement.spacedBy(4.dp),
-											) {
-												listOf("Todas", "Fijadas", "Con imágenes")
-													.forEach { label ->
-														Surface(
-															modifier =
-																Modifier
-																	.clip(RoundedCornerShape(12.dp))
-																	.selectable(
-																		filter == label,
-																		role = Role.Tab,
-																		onClick = { filter = label },
-																	),
-															color =
-																if (filter == label)
-																	MaterialTheme.colorScheme
-																		.primaryContainer
-																else androidx.compose.ui.graphics.Color.Transparent,
-															shape = RoundedCornerShape(12.dp),
-														) {
-															Row(
-																Modifier
-																	.heightIn(min = 48.dp)
-																	.padding(horizontal = 10.dp),
-																verticalAlignment =
-																	Alignment.CenterVertically,
-																horizontalArrangement =
-																	Arrangement.spacedBy(6.dp),
-															) {
-																if (filter == label)
-																	Icon(
-																		MindIcons.Check,
-																		null,
-																		Modifier.size(16.dp),
-																	)
-																Text(
-																	label,
-																	style =
-																		MaterialTheme.typography
-																			.bodySmall,
-																)
-															}
-														}
-													}
-											}
-											Text(
-												if (state.query.isBlank()) "Busca en tu libreta" else "Coincidencias en título y contenido",
-												style = MaterialTheme.typography.bodyMedium,
-												color = MaterialTheme.colorScheme.onSurfaceVariant,
-											)
-										}
-									}
 									Crossfade(
 										targetState = grid,
 										animationSpec = tween(AppMotion.Short),
@@ -540,40 +569,33 @@ fun NotebookScreen(
 											state = if (gridMode) gridLayoutState else listLayoutState,
 											contentPadding =
 												PaddingValues(
-													start = sidePadding,
-													end = sidePadding,
-													top = if (folderView) 18.dp else 8.dp,
+													start = 20.dp,
+													end = 20.dp,
+													top = 18.dp,
 													bottom = listEnd,
 												),
-											verticalItemSpacing = if (folderView) 8.dp else 16.dp,
+											verticalItemSpacing = 8.dp,
 											horizontalArrangement = Arrangement.spacedBy(16.dp),
 										) {
-											if (folderView) {
-												item(key = "folder-header", span = StaggeredGridItemSpan.FullLine) {
-													FolderHeader {
-														managingFolders = true
-														onClearFolderError()
-													}
+											item(key = "folder-header", span = StaggeredGridItemSpan.FullLine) {
+												FolderHeader {
+													managingFolders = true
+													onClearFolderError()
 												}
-												item(key = "folder-filters", span = StaggeredGridItemSpan.FullLine) {
-													FolderFilters(
-														state.folders,
-														notes.size,
-														folderCounts,
-														state.selectedFolderId,
-														onFolderSelected
-													)
-												}
-												item(key = "folder-section", span = StaggeredGridItemSpan.FullLine) {
-													val name = folderName
-														?: if (state.selectedFolderId == 0) "Sin carpeta" else "Todas las notas"
-													FolderSection(name, visibleNotes.size, filter, onFilter = { filter = it })
-												}
-											} else {
-												item(
-													key = "collection-tools",
-													span = StaggeredGridItemSpan.FullLine
-												) { searchHeader() }
+											}
+											item(key = "folder-filters", span = StaggeredGridItemSpan.FullLine) {
+												FolderFilters(
+													state.folders,
+													notes.size,
+													folderCounts,
+													state.selectedFolderId,
+													onFolderSelected
+												)
+											}
+											item(key = "folder-section", span = StaggeredGridItemSpan.FullLine) {
+												val name = folderName
+													?: if (state.selectedFolderId == 0) "Sin carpeta" else "Todas las notas"
+												FolderSection(name, visibleNotes.size, filter, onFilter = { filter = it })
 											}
 
 											items(
@@ -615,67 +637,6 @@ fun NotebookScreen(
 						}
 				}
 			}
-		}
-	}
-}
-
-@Composable
-private fun SearchEntry(
-	value: String,
-	onChange: (String) -> Unit,
-	onClick: (() -> Unit)? = null,
-	focusRequest: Int = 0
-) {
-	val requester = remember { FocusRequester() }
-	val keyboard = LocalSoftwareKeyboardController.current
-	LaunchedEffect(focusRequest) {
-		if (onClick == null && focusRequest > 0) {
-			requester.requestFocus()
-			keyboard?.show()
-		}
-	}
-	Surface(
-		shape = RoundedCornerShape(14.dp),
-		modifier = Modifier.appSurface(RoundedCornerShape(14.dp)),
-		color = androidx.compose.ui.graphics.Color.Transparent,
-	) {
-		Row(
-			Modifier
-				.fillMaxWidth()
-				.heightIn(min = 48.dp)
-				.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-				.padding(horizontal = 12.dp),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(8.dp),
-		) {
-			DesignIcon(MindIcons.Search)
-			if (onClick != null)
-				Text("Buscar en tus notas", style = MaterialTheme.typography.bodyMedium)
-			else
-				BasicTextField(
-					value,
-					onChange,
-					modifier = Modifier
-						.weight(1f)
-						.focusRequester(requester),
-					singleLine = true,
-					textStyle =
-						MaterialTheme.typography.bodyMedium.copy(
-							color = MaterialTheme.colorScheme.onSurface
-						),
-					cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-					decorationBox = { field ->
-						Box {
-							if (value.isBlank())
-								Text(
-									"Buscar en tus notas",
-									style = MaterialTheme.typography.bodyMedium,
-									color = MaterialTheme.colorScheme.onSurfaceVariant,
-								)
-							field()
-						}
-					},
-				)
 		}
 	}
 }

@@ -26,6 +26,13 @@ import com.example.cleannotes.model.ThemeMode
 import com.example.cleannotes.presentation.notebook.NotesTab
 import com.example.cleannotes.presentation.notebook.NotebookScreen
 import com.example.cleannotes.presentation.notebook.NotesViewModel
+import com.example.cleannotes.presentation.spaces.DocumentViewerScreen
+import com.example.cleannotes.presentation.spaces.LibraryReader
+import com.example.cleannotes.presentation.spaces.ProjectBoardScreen
+import com.example.cleannotes.presentation.spaces.SheetEditorScreen
+import com.example.cleannotes.presentation.spaces.WithMessages
+import com.example.cleannotes.presentation.spaces.WorkspaceViewModel
+import com.example.cleannotes.presentation.spaces.spaceActions
 import com.example.cleannotes.presentation.study.StudyScreen
 import com.example.cleannotes.presentation.study.StudyViewModel
 import com.example.cleannotes.presentation.ui.ai.AIAssistantHost
@@ -43,6 +50,7 @@ import com.example.cleannotes.presentation.ui.settings.SettingsScreen
 import com.example.cleannotes.presentation.ui.settings.SettingsViewModel
 import com.example.cleannotes.presentation.ui.theme.CleanMindTheme
 import com.example.cleannotes.sync.SyncEngine
+import com.example.cleannotes.workspace.toCsv
 
 @Composable
 fun NotesApp(
@@ -89,6 +97,7 @@ fun NotesApp(
 			} else {
 				val backStack = rememberNavBackStack(Destination.Notebook)
 				val notebookViewModel = hiltViewModel<NotesViewModel>()
+				val workspaceViewModel = hiltViewModel<WorkspaceViewModel>()
 				val editorOpen = backStack.any { it is Destination.Editor }
 				SideEffect { SyncEngine.protectEditor(editorOpen) }
 				DisposableEffect(Unit) {
@@ -130,6 +139,9 @@ fun NotesApp(
 								val state by viewModel.uiState.collectAsStateWithLifecycle()
 								val screen = AIScreenContext(state.selectedTab.assistantScreen())
 								val syncPhase by SyncEngine.phase.collectAsStateWithLifecycle()
+								val spaces by workspaceViewModel.state.collectAsStateWithLifecycle()
+								val studyViewModel = hiltViewModel<StudyViewModel>()
+								val studying by studyViewModel.state.collectAsStateWithLifecycle()
 								val syncMessage by SyncEngine.status.collectAsStateWithLifecycle()
 								val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
 								AIAssistantHost(
@@ -175,11 +187,22 @@ fun NotesApp(
 										onAssistant = openAssistant,
 										sync = SyncIndicator(syncPhase, syncMessage),
 										onSync = { SyncEngine.request(appContext) },
-										onUploadDocuments = { SyncEngine.uploadDocuments(appContext, it).message },
-										documentTypes = SyncEngine.documentTypes,
+										onUploadDocuments = { files ->
+											SyncEngine.uploadDocuments(appContext, files).message.also { SyncEngine.request(appContext) }
+										},
+										spaces = spaces,
+										spaceActions = remember(workspaceViewModel, studyViewModel) {
+											spaceActions(workspaceViewModel, open) { id, topicId ->
+												studyViewModel.selectNotebook(id)
+												studyViewModel.selectTopic(topicId)
+												viewModel.onTabSelected(NotesTab.STUDY)
+											}
+										},
+										messages = workspaceViewModel.messages,
+										studyNested = studying.notebookId != null,
 										studyContent = { bottomSpace ->
 											StudyScreen(
-												hiltViewModel<StudyViewModel>(),
+												studyViewModel,
 												bottomSpace = bottomSpace,
 												active = backStack.lastOrNull() == Destination.Notebook &&
 													state.selectedTab == NotesTab.STUDY,
@@ -190,6 +213,45 @@ fun NotesApp(
 										},
 									)
 								}
+							}
+							entry<Destination.Project> { destination ->
+								val state by workspaceViewModel.state.collectAsStateWithLifecycle()
+								val project = state.workspace.project(destination.id)
+								if (project != null) ProjectBoardScreen(
+									project.value, state, destination.cardId, goBack,
+									onChange = { workspaceViewModel.store.updateProject(destination.id, it) },
+									onDelete = { goBack(); workspaceViewModel.store.deleteProject(destination.id) },
+									onOpenNote = openNote,
+								)
+								// Deleted on the web while it was open.
+								else LaunchedEffect(state.loading) { if (!state.loading) backStack.remove(destination) }
+							}
+							entry<Destination.Sheet> { destination ->
+								val state by workspaceViewModel.state.collectAsStateWithLifecycle()
+								val sheet = state.workspace.sheet(destination.id)
+								if (sheet != null) WithMessages(workspaceViewModel) {
+									SheetEditorScreen(
+										sheet.value, goBack,
+										onChange = { workspaceViewModel.store.updateSheet(destination.id, it) },
+										onDelete = { goBack(); workspaceViewModel.store.deleteSheet(destination.id) },
+										onExport = { target ->
+											workspaceViewModel.export({ workspaceViewModel.store.ready().sheet(destination.id)!!.value.toCsv() }, target)
+										},
+										onMessage = workspaceViewModel::say,
+									)
+								}
+								else LaunchedEffect(state.loading) { if (!state.loading) backStack.remove(destination) }
+							}
+							entry<Destination.Document> { destination ->
+								val state by workspaceViewModel.state.collectAsStateWithLifecycle()
+								val document = state.workspace.documents.firstOrNull { it.id == destination.id }
+								if (document != null) WithMessages(workspaceViewModel) {
+									DocumentViewerScreen(
+										document, remember(workspaceViewModel) { LibraryReader(workspaceViewModel) },
+										remember(workspaceViewModel) { spaceActions(workspaceViewModel, open) { _, _ -> } }, goBack,
+									)
+								}
+								else LaunchedEffect(state.loading) { if (!state.loading) backStack.remove(destination) }
 							}
 							entry<Destination.Settings> {
 								SettingsScreen(
@@ -319,5 +381,5 @@ private fun NotesTab.assistantScreen() =
 		NotesTab.NOTES -> AIScreen.NOTES
 		NotesTab.REMINDERS -> AIScreen.REMINDERS
 		NotesTab.SEARCH -> AIScreen.SEARCH
-		NotesTab.STUDY -> AIScreen.HOME
+		NotesTab.SPACES, NotesTab.DOCUMENTS, NotesTab.PROJECTS, NotesTab.SHEETS, NotesTab.STUDY -> AIScreen.HOME
 	}

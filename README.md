@@ -13,7 +13,9 @@ La interfaz está construida con Jetpack Compose y Material 3. La arquitectura u
 - Con Gemini activado, transformar texto desde el editor con vista previa y confirmación.
 - Añadir icono y etiquetas opcionales a las notas.
 - Consultar la actividad por fecha o cambiar a una cuadrícula adaptable.
-- Navegar con la barra inferior Inicio, Notas, Recordar, Buscar y Estudio, igual en todas las pestañas, y crear con su botón **+**, que ofrece nota o recordatorio; búsqueda con foco directo, asistente y cambio de vista junto a Ajustes.
+- Navegar con la barra inferior Inicio, Notas, Recordar y Espacios, igual en todas las pestañas, crear cualquier cosa con su botón **+** y buscar en todo desde la cabecera.
+- Leer la biblioteca de documentos de Clean Mind Web, con favoritos, marcadores y notas de lectura.
+- Llevar proyectos en tableros y cuentas en hojas de cálculo, también sin conexión, sincronizados con la web.
 - Organizar notas en [carpetas](docs/carpetas.md) en cuadrícula, con creación, renombrado y movimiento.
 - Crear recordatorios con formulario propio de tarea, fecha y hora y guardado explícito.
 - Compartir texto mediante el selector de aplicaciones de Android.

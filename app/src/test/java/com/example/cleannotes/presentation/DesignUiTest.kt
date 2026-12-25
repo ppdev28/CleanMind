@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** How the bottom row's create button reads to TalkBack, on every tab. */
-internal const val CreateLabel = "Crear nota o recordatorio"
+internal const val CreateLabel = "Crear"
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "es-w390dp-h844dp-mdpi", application = Application::class)
@@ -376,19 +376,14 @@ class DesignUiTest {
 		val progress = bounds(compose.onNodeWithContentDescription("1 de 3 tareas hechas"))
 		val filter = bounds(compose.onNodeWithText("Ocultar hechas"))
 		val date = bounds(compose.onNodeWithText(com.example.cleannotes.presentation.ui.home.todayLabel(System.currentTimeMillis())))
-		val upload = bounds(compose.onNodeWithContentDescription("Subir archivos a Documentos"))
 		assertTrue(title.right <= progress.left)
 		assertTrue(progress.right <= filter.left || progress.bottom <= filter.top)
-		// Every label shows in full: "Subir" moves under the date rather than squeezing it.
-		val label = bounds(compose.onNodeWithText("Subir", useUnmergedTree = true))
-		assertTrue(label.right <= upload.right && upload.right <= width)
-		assertTrue(date.bottom <= upload.top || date.right <= upload.left)
-		assertTrue(upload.bottom <= title.top)
+		assertTrue(date.bottom <= title.top)
 		assertTrue(filter.right <= width)
 	}
 
 	@Test
-	fun homeUploadsChosenFilesToDocumentsWhileLinked() {
+	fun createButtonUploadsChosenFilesToDocumentsWhileLinked() {
 		var phase by mutableStateOf(com.example.cleannotes.sync.SyncPhase.SYNCED)
 		val chosen = listOf(android.net.Uri.parse("content://docs/informe.pdf"), android.net.Uri.parse("content://docs/foto.jpg"))
 		var asked: Array<String>? = null
@@ -419,27 +414,21 @@ class DesignUiTest {
 						{}, {}, {}, {}, {}, {}, {},
 						sync = com.example.cleannotes.presentation.ui.components.SyncIndicator(phase, "Sincronizado"),
 						onUploadDocuments = { files -> sent = files; "2 archivos subidos a Documentos" },
-						documentTypes = arrayOf("application/pdf", "image/jpeg"),
 					)
 				}
 			}
 		}
-		val upload = compose.onNodeWithContentDescription("Subir archivos a Documentos")
-		val date = compose.onNodeWithText(com.example.cleannotes.presentation.ui.home.todayLabel(System.currentTimeMillis()))
-			.fetchSemanticsNode().boundsInRoot
-		val button = upload.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-		// It goes with the date, on its line or just under it, as a compact 48 dp pill.
-		assertTrue(date.right <= button.left || date.bottom <= button.top)
-		assertTrue(button.height >= 48f && button.width < compose.onRoot().fetchSemanticsNode().boundsInRoot.width / 2)
-		screenshot("home-upload-dark")
-		upload.performClick()
+		compose.onNodeWithContentDescription(CreateLabel).performClick()
+		compose.onNodeWithText("Subir archivo").performClick()
 		compose.waitForIdle()
-		assertArrayEquals(arrayOf("application/pdf", "image/jpeg"), asked)
+		assertArrayEquals(arrayOf("*/*"), asked)
 		assertEquals(chosen, sent)
 		compose.onNodeWithText("2 archivos subidos a Documentos").assertIsDisplayed()
-		// With no web to send them to there is no button.
+		// With no web to send them to it is not offered.
 		phase = com.example.cleannotes.sync.SyncPhase.UNLINKED
-		upload.assertDoesNotExist()
+		compose.onNodeWithContentDescription(CreateLabel).performClick()
+		compose.onNodeWithText("Nuevo proyecto").assertExists()
+		compose.onNodeWithText("Subir archivo").assertDoesNotExist()
 	}
 
 	@Test
@@ -485,22 +474,24 @@ class DesignUiTest {
 	}
 
 	@Test
-	fun searchCanFilterAndSwitchToGrid() {
+	fun searchFindsNotesByTheirContents() {
 		screen(initial = NotesTab.SEARCH)
-		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
-		screenshot("search-grid-dark")
+		screenshot("search-dark")
 		compose.onNode(hasSetTextAction()).performTextInput("Lámpara")
 		compose.onNodeWithText("Idea para el salón").assertExists()
 		compose.onNodeWithText("Paseo del sábado").assertDoesNotExist()
 	}
 
 	@Test
-	fun bottomSearchOpensTheFieldReadyToType() {
-		screen()
+	fun searchOpensReadyToTypeAndClosesWhereItWas() {
+		screen(initial = NotesTab.NOTES)
 		compose.onNodeWithContentDescription("Buscar").performClick()
-		compose.onNode(hasSetTextAction()).assertIsFocused().performTextInput("Lámpara")
+		compose.onNode(hasSetTextAction()).assertIsFocused().performTextInput("lampara")
 		compose.onNodeWithText("Idea para el salón").assertExists()
 		compose.onNodeWithText("Paseo del sábado").assertDoesNotExist()
+		compose.onNodeWithContentDescription("Notas").assertIsSelected()
+		compose.onNodeWithContentDescription("Cerrar búsqueda").performClick()
+		compose.onNodeWithText("Todas las notas").assertExists()
 	}
 
 	@Test
@@ -684,7 +675,7 @@ class DesignUiTest {
 				}
 			}
 		}
-		val labels = listOf(homeLabel, "Notas", "Recordar", "Buscar", "Estudio", CreateLabel)
+		val labels = listOf(homeLabel, "Notas", "Recordar", "Espacios", CreateLabel)
 		val bounds = labels.map {
 			compose.onNodeWithContentDescription(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 		}
@@ -697,7 +688,7 @@ class DesignUiTest {
 			assertEquals(left.center.y, right.center.y, 1f)
 			assertTrue(left.right <= right.left)
 		}
-		// Navigation icons retain accessible names without visible labels.
+		// With large text the icons keep only their accessible names.
 		labels.dropLast(1).forEach {
 			compose.onNode(
 				hasText(it) and SemanticsMatcher.keyNotDefined(SemanticsProperties.Heading),
@@ -735,7 +726,7 @@ class DesignUiTest {
 			root.right - bounds(CreateLabel).right,
 			1f,
 		)
-		assertTrue(bounds(homeLabel).left > 16f)
+		assertTrue(bounds(homeLabel).left > 4f)
 		assertTrue(root.bottom - bounds(homeLabel).bottom >= 8f)
 		val list =
 			compose.onNode(
@@ -909,9 +900,11 @@ class DesignUiTest {
 	@Test
 	fun folderChipsShowCountsAndKeepNoteFiltersAvailable() {
 		var settingsOpened = false
-		screen(dark = false, initial = NotesTab.NOTES, onSettings = { settingsOpened = true })
+		screen(dark = false, onSettings = { settingsOpened = true })
 		compose.onNodeWithContentDescription("Ajustes").assertIsDisplayed().performClick()
 		assertTrue(settingsOpened)
+		compose.onNodeWithContentDescription("Notas").performClick()
+		compose.onNodeWithContentDescription("Ajustes").assertDoesNotExist()
 		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
 		compose.onNodeWithContentDescription("Ver como lista").performClick()
 		compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)

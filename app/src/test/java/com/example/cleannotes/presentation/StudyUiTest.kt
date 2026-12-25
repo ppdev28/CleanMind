@@ -45,6 +45,12 @@ class StudyUiTest {
 	private lateinit var vm: StudyViewModel
 	private lateinit var notebook: NotesViewModel
 
+	private fun openStudy() {
+		compose.onNodeWithContentDescription("Espacios").performClick()
+		compose.onNodeWithContentDescription("Estudio, ", substring = true).performClick()
+		compose.onNodeWithContentDescription("Espacios").assertIsSelected()
+	}
+
 	private fun awaitRoom(condition: () -> Boolean) {
 		compose.waitUntil(10_000) {
 			shadowOf(Looper.getMainLooper()).idle()
@@ -85,6 +91,7 @@ class StudyUiTest {
 				NotebookScreen(
 					state, general::onTabSelected, general::onQueryChange, {}, {}, {}, {}, {},
 					onFolderSelected = general::selectFolder,
+					studyNested = model.state.collectAsState().value.notebookId != null,
 					studyContent = { bottomSpace ->
 						StudyScreen(model, bottomSpace, state.selectedTab == NotesTab.STUDY,
 							onOpenNote = { opened = it }, onCreateNote = { createdInTopic = it }, onAISettings = {})
@@ -107,7 +114,7 @@ class StudyUiTest {
 		compose.onNodeWithText("Práctica  0").assertIsDisplayed()
 		compose.onNodeWithContentDescription("Abrir carpeta Práctica").performClick()
 		compose.onNodeWithText("Ejercicios").assertDoesNotExist()
-		compose.onNodeWithContentDescription("Estudio").performClick().assertIsSelected()
+		openStudy()
 		awaitRoom { !vm.state.value.loading }
 		compose.onNodeWithText("Redes").performClick()
 		compose.onNodeWithContentDescription("Siguiente tema: Direcciones IP", substring = true).performClick()
@@ -132,7 +139,7 @@ class StudyUiTest {
 		compose.onNodeWithText("Ejercicios").assertIsDisplayed()
 
 		runBlocking { study.linkNote(firstTopic, noteId) }
-		compose.onNodeWithContentDescription("Estudio").performClick()
+		openStudy()
 		awaitRoom { vm.state.value.topic?.notes?.isNotEmpty() == true }
 		runBlocking { database.noteDao.deleteNotes(listOf(noteId)) }
 		awaitRoom { vm.state.value.notes.isEmpty() }
@@ -184,6 +191,7 @@ class StudyUiTest {
 			CleanMindTheme(darkTheme = dark) {
 				NotebookScreen(
 					state.copy(selectedTab = NotesTab.STUDY), general::onTabSelected, general::onQueryChange, {}, {}, {}, {}, {},
+					studyNested = model.state.collectAsState().value.notebookId != null,
 					studyContent = { bottomSpace ->
 						StudyScreen(model, bottomSpace, true, onOpenNote = {}, onCreateNote = {}, onAISettings = {})
 					},

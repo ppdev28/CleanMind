@@ -367,3 +367,11 @@ La versión con los cambios no se probó con una clave real: la instalación de 
   - `homeKeepsItsRowsApartWithLargeText` y `homeUploadsChosenFilesToDocumentsWhileLinked` sitúan **Subir** junto a la fecha o debajo, sin cortarse y con 48 dp de alto.
   - `studyScreen` espera a que la lista de cuadernos esté dibujada antes de tocarla; antes podía tocar demasiado pronto y fallar de forma intermitente.
 - **Xiaomi (instalación `.prueba`):** en Inicio, **+ → Nuevo recordatorio** abrió el formulario de recordatorio. La barra y el **+** quedan en el mismo sitio en Inicio y Estudio. La instalación de prueba se desinstaló después.
+
+## Espacios: Documentos, Proyectos y Cuentas · 25 de diciembre de 2026
+
+- **Pruebas locales:** 429, 0 fallos y 3 omitidas (Gemini en vivo). Lint debug sin errores.
+  - `SheetsTest` compara el motor de fórmulas con resultados exportados del de la web.
+  - `WorkspaceTest` cubre el trabajo sin conexión, el archivo dañado, los conflictos y las ediciones hechas durante un intercambio.
+  - `SpacesUiTest` recorre Espacios, Documentos, tableros, hojas y búsqueda. `undoWaitsForAChangeThatArrivesLate` cubre un fallo visto en el teléfono: **Deshacer** quedaba desactivado tras añadir una fila.
+- **Xiaomi (instalación `.prueba`, compilación release minificada):** con un servidor aparte y datos inventados se vinculó el teléfono, se abrieron un PDF, una imagen y un Markdown, y se marcó una página. Sin conexión se editaron un tablero y una hoja que también cambiaron en la web: al volver se conservaron las dos versiones. Los borrados llegaron a la web y el PDF ya abierto se leyó sin conexión.

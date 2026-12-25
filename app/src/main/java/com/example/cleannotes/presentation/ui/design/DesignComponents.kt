@@ -51,6 +51,7 @@ fun DesignIconButton(
 		DesignIcon(
 			asset,
 			description,
+			tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
 		)
 	}
 }

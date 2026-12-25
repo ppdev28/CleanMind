@@ -25,10 +25,10 @@
     </style>
 
     <style name="Theme.CleanMind.Dialog.Dark" parent="android:Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">#D3DAD9</item>
-        <item name="android:colorBackground">#1C1A23</item>
-        <item name="android:windowBackground">#1C1A23</item>
-        <item name="android:textColorPrimary">#D3DAD9</item>
-        <item name="android:textColorSecondary">#C1C8C7</item>
+        <item name="android:colorAccent">#ECEEF2</item>
+        <item name="android:colorBackground">#1E2127</item>
+        <item name="android:windowBackground">#1E2127</item>
+        <item name="android:textColorPrimary">#ECEEF2</item>
+        <item name="android:textColorSecondary">#C6CBD3</item>
     </style>
 </resources>

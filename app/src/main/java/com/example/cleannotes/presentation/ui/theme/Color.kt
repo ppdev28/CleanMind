@@ -36,21 +36,23 @@ val ErrorContainerLight = Color(0xFFFCE8E6)
 val ErrorContainerDark = Color(0xFF5C2523)
 val ErrorInk = Color(0xFF601410)
 
-// Obsidian slate-plum palette for dark mode: low glare, warm neutrals.
-val ObsidianBase = Color(0xFF14121A)
-val ObsidianCard = Color(0xFF1C1A23)
-val ObsidianRaised = Color(0xFF24222B)
-val ObsidianChip = Color(0xFF2B2931)
-val ObsidianHigh = Color(0xFF34323B)
-val ObsidianHairline = Color(0xFF3D3A45)
-val ObsidianOutline = Color(0xFF8E8794)
-val ObsidianText = Color(0xFFD3DAD9)
-val ObsidianTextSecondary = Color(0xFFC1C8C7)
-val ObsidianMuted = Color(0xFFA59B9C)
-val MauveBadge = Color(0xFF574242)
-val MauveBadgeInk = Color(0xFFFADBDB)
+// "Carbón técnico", the web's dark palette: blue-grey layers with a soft blue accent.
+val CarbonBase = Color(0xFF121316)
+val CarbonCard = Color(0xFF1E2127)
+val CarbonRaised = Color(0xFF252830)
+val CarbonChip = Color(0xFF262A31)
+val CarbonHigh = Color(0xFF2F343C)
+val CarbonHairline = Color(0xFF2D3037)
+// A step lighter than the web's #6B7380, so controls keep 3:1 on the highest surface.
+val CarbonOutline = Color(0xFF7F8897)
+val CarbonText = Color(0xFFECEEF2)
+val CarbonTextSecondary = Color(0xFFC6CBD3)
+val CarbonMuted = Color(0xFF9AA1AC)
+val CarbonAccent = Color(0xFF6EA8FE)
+val CarbonOnAccent = Color(0xFF0E1726)
+val CarbonActive = Color(0xFF253041)
 
-// The same palette inverted for the light theme: paper surfaces with obsidian ink.
+// Paper surfaces with near-black ink, the web's light palette.
 val PaperBase = Color(0xFFEEF1F0)
 val PaperCard = Color(0xFFF8F9F9)
 val PaperRaised = Color(0xFFE8EBEA)
@@ -58,8 +60,12 @@ val PaperChip = Color(0xFFE1E5E4)
 val PaperHigh = Color(0xFFD9DDDC)
 val PaperHairline = Color(0xFFC9CDCC)
 val PaperOutline = Color(0xFF6F6A75)
-val InkText = ObsidianBase
+val InkText = Color(0xFF14121A)
 val InkSecondary = Color(0xFF3D3A45)
-val InkMuted = Color(0xFF5E5659)
-val MauveBadgeLight = MauveBadgeInk
-val MauveBadgeLightInk = MauveBadge
+val InkMuted = Color(0xFF59575E)
+
+// Labels: lilac and green, each the inverse of itself in the other appearance.
+val LilacPale = Color(0xFFE5E0F9)
+val LilacDeep = Color(0xFF494557)
+val GreenPale = Color(0xFFCEECDB)
+val GreenDeep = Color(0xFF384E42)

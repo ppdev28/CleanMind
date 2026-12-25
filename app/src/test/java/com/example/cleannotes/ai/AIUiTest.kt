@@ -318,10 +318,8 @@ class AIUiTest {
 			tab = shown
 			compose.waitForIdle()
 			val assistant = bounds("Abrir asistente")
-			val settings = bounds("Ajustes")
-			assertEquals(settings.center.y, assistant.center.y, 1f)
-			assertTrue(assistant.right <= settings.left)
-			listOf(compose.activity.getString(R.string.notebook), "Estudio", CreateLabel).map(::bounds)
+			assertTrue(assistant.bottom < bounds(CreateLabel).top)
+			listOf(compose.activity.getString(R.string.notebook), "Espacios", CreateLabel).map(::bounds)
 		}
 		// The navigation and the create button stay put whichever tab is open.
 		rows.drop(1).forEach { row ->
@@ -337,7 +335,7 @@ class AIUiTest {
 		notebook(onAssistant = {})
 		fun bounds(label: String) =
 			compose.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-		val bottomRow = listOf(compose.activity.getString(R.string.notebook), compose.activity.getString(R.string.notes), "Recordar", "Buscar", "Estudio", CreateLabel).map(::bounds)
+		val bottomRow = listOf(compose.activity.getString(R.string.notebook), compose.activity.getString(R.string.notes), "Recordar", "Espacios", CreateLabel).map(::bounds)
 		bottomRow.forEach { assertTrue(it.width >= 48f && it.height >= 48f) }
 		bottomRow.zipWithNext().forEach { (left, right) ->
 			assertEquals(left.center.y, right.center.y, 1f)

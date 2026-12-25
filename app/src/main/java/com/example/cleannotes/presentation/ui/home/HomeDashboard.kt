@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -61,13 +60,7 @@ import com.example.cleannotes.presentation.ui.design.DesignGroup
 import com.example.cleannotes.presentation.ui.design.GroupDivider
 import com.example.cleannotes.presentation.ui.design.GroupEmpty
 import com.example.cleannotes.presentation.ui.design.MindIcons
-import com.example.cleannotes.presentation.ui.design.PillAction
-import com.example.cleannotes.presentation.ui.theme.InkMuted
-import com.example.cleannotes.presentation.ui.theme.MauveBadge
-import com.example.cleannotes.presentation.ui.theme.MauveBadgeInk
-import com.example.cleannotes.presentation.ui.theme.MauveBadgeLight
-import com.example.cleannotes.presentation.ui.theme.MauveBadgeLightInk
-import com.example.cleannotes.presentation.ui.theme.ObsidianMuted
+import com.example.cleannotes.presentation.ui.theme.labelTones
 import com.example.cleannotes.presentation.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -97,16 +90,6 @@ internal fun homeDay(notes: List<Note>, tasks: List<Note>, now: Long): HomeDay {
 	)
 }
 
-private class HomeTones(val badge: Color, val badgeInk: Color, val muted: Color)
-
-@Composable
-private fun homeTones(): HomeTones {
-	val colors = MaterialTheme.colorScheme
-	return if (colors.background.luminance() < 0.5f)
-		HomeTones(MauveBadge, MauveBadgeInk, ObsidianMuted)
-	else HomeTones(MauveBadgeLight, MauveBadgeLightInk, InkMuted)
-}
-
 /** The app speaks Spanish, so the date does too, whatever language the phone uses. */
 private val Spanish: Locale = Locale.forLanguageTag("es-ES")
 
@@ -115,7 +98,7 @@ internal fun todayLabel(now: Long): String =
 		.replaceFirstChar { it.titlecase(Spanish) }
 
 /**
- * Today at a glance: the date (with sending files to the web beside it while linked), the day's
+ * Today at a glance: the date, the day's
  * tasks and the latest notes. Writing starts from the bar's create button, as on every tab.
  */
 @Composable
@@ -130,9 +113,6 @@ fun HomeDashboard(
 	selectedIds: Set<Int> = emptySet(),
 	bottomSpace: Dp = ListEndSpace,
 	now: Long = remember { System.currentTimeMillis() },
-	/** Sends files to Documentos on the web; absent while the phone is not linked. */
-	onUpload: (() -> Unit)? = null,
-	uploading: Boolean = false,
 ) {
 	val day = remember(notes, tasks, now) { homeDay(notes, tasks, now) }
 	var pendingOnly by rememberSaveable { mutableStateOf(false) }
@@ -144,15 +124,12 @@ fun HomeDashboard(
 		contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottomSpace),
 	) {
 		item(key = "today") {
-			HeaderRow(Modifier.padding(bottom = 24.dp)) {
-				Text(
-					todayLabel(now),
-					Modifier.semantics { heading() },
-					style = MaterialTheme.typography.headlineSmall,
-					fontWeight = FontWeight.SemiBold,
-				)
-				if (onUpload != null) UploadAction(onUpload, enabled = !selecting, uploading)
-			}
+			Text(
+				todayLabel(now),
+				Modifier.padding(bottom = 24.dp).semantics { heading() },
+				style = MaterialTheme.typography.headlineSmall,
+				fontWeight = FontWeight.SemiBold,
+			)
 		}
 		item(key = "tasks-header") {
 			TasksHeader(day, hiding, onFilter = { pendingOnly = it })
@@ -198,22 +175,10 @@ fun HomeDashboard(
 	}
 }
 
-/** Sends files to Documentos on the web; writing starts from the bar's create button. */
-@Composable
-private fun UploadAction(onUpload: () -> Unit, enabled: Boolean, uploading: Boolean) {
-	PillAction(
-		if (uploading) "Subiendo…" else "Subir",
-		MindIcons.Upload, onUpload,
-		enabled = enabled && !uploading,
-		description = if (uploading) "Subiendo archivos a Documentos" else "Subir archivos a Documentos",
-		busy = uploading,
-	)
-}
-
 @Composable
 private fun CountBadge(text: String, description: String = text) {
-	val tones = homeTones()
-	Surface(shape = CircleShape, color = tones.badge, contentColor = tones.badgeInk) {
+	val tones = labelTones()
+	Surface(shape = CircleShape, color = tones.lilac, contentColor = tones.onLilac) {
 		Text(
 			text,
 			Modifier.clearAndSetSemantics { contentDescription = description }
@@ -254,7 +219,7 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun TasksHeader(day: HomeDay, hiding: Boolean, onFilter: (Boolean) -> Unit) {
 	val colors = MaterialTheme.colorScheme
-	val tones = homeTones()
+	val tones = labelTones()
 	val total = day.tasks.size
 	Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 		HeaderRow {
@@ -274,7 +239,7 @@ private fun TasksHeader(day: HomeDay, hiding: Boolean, onFilter: (Boolean) -> Un
 		if (total > 0) LinearProgressIndicator(
 			progress = { day.done.toFloat() / total },
 			modifier = Modifier.fillMaxWidth().height(4.dp).clearAndSetSemantics {},
-			color = colors.onSurface,
+			color = colors.tertiary,
 			trackColor = colors.surfaceVariant,
 			strokeCap = StrokeCap.Round,
 			gapSize = 0.dp,
@@ -317,7 +282,7 @@ private fun TaskRow(
 	onSelect: () -> Unit,
 ) {
 	val colors = MaterialTheme.colorScheme
-	val tones = homeTones()
+	val tones = labelTones()
 	val done = task.document.reminderCompleted
 	val title = task.title.ifBlank { "Sin título" }
 	Row(
@@ -415,14 +380,9 @@ private fun RecentNoteRow(
 	onSelect: () -> Unit,
 ) {
 	val colors = MaterialTheme.colorScheme
-	val tones = homeTones()
+	val tones = labelTones()
 	val title = note.title.ifBlank { "Sin título" }
-	val edited = note.timestamp
-	val date = when {
-		DateUtils.isToday(edited) -> DateUtils.getTime(edited)
-		DateUtils.isYesterday(edited) -> "Ayer"
-		else -> DateUtils.shortDate(edited)
-	}
+	val date = DateUtils.recent(note.timestamp)
 	Row(
 		Modifier.fillMaxWidth()
 			.background(if (selected) colors.surfaceContainerHigh else Color.Transparent)

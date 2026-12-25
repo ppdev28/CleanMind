@@ -3,12 +3,23 @@ package com.example.cleannotes.presentation.notebook
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteFolder
 
+/**
+ * What the main screen shows. The first four are in the bottom bar; the sections of Espacios hang
+ * from it and the search opens over any of them.
+ */
 enum class NotesTab {
 	HOME,
 	NOTES,
 	REMINDERS,
-	SEARCH,
+	SPACES,
+	DOCUMENTS,
+	PROJECTS,
+	SHEETS,
 	STUDY,
+	SEARCH;
+
+	/** Reached from Espacios, where Back returns. */
+	val isSection: Boolean get() = this == DOCUMENTS || this == PROJECTS || this == SHEETS || this == STUDY
 }
 
 enum class NotesError {
