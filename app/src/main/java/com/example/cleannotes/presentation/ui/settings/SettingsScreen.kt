@@ -42,6 +42,7 @@ fun SettingsScreen(
 	biometricAvailabilityMessage: Int? = null,
 	onBiometricLockChange: (Boolean) -> Unit = {},
 	onBiometricLockDelayChange: (BiometricLockDelay) -> Unit = {},
+	updateContent: @Composable () -> Unit = {},
 ) {
 	val context = LocalContext.current
 	Scaffold(
@@ -164,6 +165,7 @@ fun SettingsScreen(
 						}
 					}
 				}
+				updateContent()
 				HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 				Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
 					Text(

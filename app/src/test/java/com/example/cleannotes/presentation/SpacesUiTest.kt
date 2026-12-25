@@ -276,4 +276,60 @@ class SpacesUiTest {
 		compose.waitForIdle()
 		assertEquals(2, tries)
 	}
+
+	@Test
+	fun sharedContentAsksWhereToGo() {
+		var added: Int? = null
+		val uri = android.net.Uri.parse("content://x/1")
+		compose.setContent {
+			CleanMindTheme(true) {
+				com.example.cleannotes.presentation.share.ShareSheet(
+					com.example.cleannotes.share.ShareState(
+						"Presupuesto de la reforma", "Te paso lo que hablamos ayer sobre el baño.",
+						listOf(
+							com.example.cleannotes.share.SharedFile(uri, "presupuesto-definitivo.pdf", false),
+							com.example.cleannotes.share.SharedFile(uri, "IMG_2041.jpg", true),
+						),
+						listOf(Note(3, "Ideas de azulejos", "Verde mate", now), Note(4, "Compra", "Pan", now)),
+						linked = true,
+					),
+					onNewNote = {}, onAddTo = { added = it }, onUpload = {}, onDismiss = {},
+				)
+			}
+		}
+		compose.onNodeWithText("Subir a Documentos").assertIsDisplayed()
+		screenshot("share-dark")
+		compose.onNodeWithText("Añadir a una nota").performClick()
+		compose.onNode(hasSetTextAction()).performTextInput("pan")
+		compose.onNodeWithText("Ideas de azulejos").assertDoesNotExist()
+		screenshot("share-note-dark")
+		compose.onNodeWithText("Compra").performClick()
+		assertEquals(4, added)
+	}
+
+	@Test
+	fun anUpdateDownloadsAndThenOpensTheInstallerOnce() {
+		var update by mutableStateOf(
+			com.example.cleannotes.update.UpdateState(
+				"1.8.0", com.example.cleannotes.update.AppRelease("1.9.0", "• Comparte desde otras apps\n• Actualizaciones desde la app", "", 4_436_085, ""),
+			)
+		)
+		var installs = 0
+		compose.setContent {
+			CleanMindTheme(true) {
+				com.example.cleannotes.presentation.update.UpdateSheet(
+					update, onDownload = { update = update.copy(step = com.example.cleannotes.update.UpdateStep.DOWNLOADING, progress = 0.4f) },
+					onCancel = {}, onInstall = { installs++ }, onDismiss = {},
+				)
+			}
+		}
+		screenshot("update-dark")
+		compose.onNodeWithText("Descargar e instalar").performClick()
+		compose.onNodeWithText("Descargando… 40 %").assertIsDisplayed()
+		update = update.copy(step = com.example.cleannotes.update.UpdateStep.READY)
+		compose.waitForIdle()
+		assertEquals(1, installs)
+		compose.onNodeWithText("Instalar").performClick()
+		assertEquals(2, installs)
+	}
 }

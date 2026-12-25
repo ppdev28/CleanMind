@@ -1,16 +1,20 @@
 package com.example.cleannotes.presentation.navigation
 
 import com.example.cleannotes.presentation.ui.components.SyncIndicator
+import android.widget.Toast
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,6 +37,13 @@ import com.example.cleannotes.presentation.spaces.SheetEditorScreen
 import com.example.cleannotes.presentation.spaces.WithMessages
 import com.example.cleannotes.presentation.spaces.WorkspaceViewModel
 import com.example.cleannotes.presentation.spaces.spaceActions
+import com.example.cleannotes.presentation.share.ShareSheet
+import com.example.cleannotes.presentation.update.UpdateCard
+import com.example.cleannotes.presentation.update.UpdateRow
+import com.example.cleannotes.presentation.update.UpdateSheet
+import com.example.cleannotes.share.ShareViewModel
+import com.example.cleannotes.share.SharedContent
+import com.example.cleannotes.update.AppUpdater
 import com.example.cleannotes.presentation.study.StudyScreen
 import com.example.cleannotes.presentation.study.StudyViewModel
 import com.example.cleannotes.presentation.ui.ai.AIAssistantHost
@@ -59,6 +70,10 @@ fun NotesApp(
 	onNotificationOpened: () -> Unit = {},
 	onReady: () -> Unit = {},
 	biometricAvailabilityMessage: Int? = null,
+	updater: AppUpdater,
+	/** What another app shared, until this one has taken it. */
+	shared: SharedContent? = null,
+	onSharedReceived: () -> Unit = {},
 	onAuthenticate: (BiometricAction) -> Unit,
 ) {
 	val settings by settingsViewModel.uiState.collectAsState()
@@ -121,6 +136,19 @@ fun NotesApp(
 					if (existing < 0) open(Destination.Editor(noteId = id))
 					else while (backStack.size > existing + 1) backStack.removeLastOrNull()
 				}
+				val shareViewModel = hiltViewModel<ShareViewModel>()
+				val sharing by shareViewModel.state.collectAsStateWithLifecycle()
+				// Counts the notes changed by sharing, so an editor already open reads its note again.
+				var sharedInto by remember { mutableIntStateOf(0) }
+				LaunchedEffect(shared) {
+					shared?.let {
+						shareViewModel.receive(it)
+						onSharedReceived()
+					}
+				}
+				val update by updater.state.collectAsStateWithLifecycle()
+				var showUpdate by rememberSaveable { mutableStateOf(false) }
+				val activity = LocalContext.current
 				NavDisplay(
 					backStack = backStack,
 					transitionSpec = { AppMotion.navigation(direction = direction) },
@@ -199,6 +227,11 @@ fun NotesApp(
 											}
 										},
 										messages = workspaceViewModel.messages,
+										update = update.release?.version,
+										onUpdate = { showUpdate = true },
+										homeNotice = update.release?.version?.takeIf { it != update.dismissed }?.let { version ->
+											{ UpdateCard(version, { showUpdate = true }, updater::dismissCard, Modifier.padding(bottom = 20.dp)) }
+										},
 										studyNested = studying.notebookId != null,
 										studyContent = { bottomSpace ->
 											StudyScreen(
@@ -264,7 +297,8 @@ fun NotesApp(
 									onBiometricLockChange = { enabled ->
 										onAuthenticate(if (enabled) BiometricAction.ENABLE else BiometricAction.DISABLE)
 									},
-										onBiometricLockDelayChange = settingsViewModel::setBiometricLockDelay,
+									onBiometricLockDelayChange = settingsViewModel::setBiometricLockDelay,
+									updateContent = { UpdateRow(update, onCheck = { updater.check() }, onOpen = { showUpdate = true }) },
 								)
 							}
 							entry<Destination.AISettings> {
@@ -317,7 +351,7 @@ fun NotesApp(
 									viewModel.setInitialFolder(destination.folderId)
 								}
 								// Runs again when the editor returns to the front.
-								LaunchedEffect(viewModel) { viewModel.refreshFromStorage() }
+								LaunchedEffect(viewModel, sharedInto) { viewModel.refreshFromStorage() }
 								LaunchedEffect(state.exitRequested) {
 									if (state.exitRequested) latestCloseEditor()
 								}
@@ -370,6 +404,29 @@ fun NotesApp(
 							}
 						},
 				)
+				sharing?.let { content ->
+					val onSaved: (Int) -> Unit = { id ->
+						sharedInto++
+						openNote(id)
+					}
+					ShareSheet(
+						content,
+						onNewNote = { shareViewModel.createNote(onSaved) },
+						onAddTo = { shareViewModel.addTo(it, onSaved) },
+						onUpload = {
+							shareViewModel.upload { Toast.makeText(activity.applicationContext, it, Toast.LENGTH_LONG).show() }
+						},
+						onDismiss = shareViewModel::dismiss,
+					)
+				}
+				if (showUpdate && sharing == null)
+					UpdateSheet(
+						update,
+						onDownload = updater::download,
+						onCancel = updater::cancel,
+						onInstall = { updater.install(activity) },
+						onDismiss = { showUpdate = false },
+					)
 			}
 		}
 	}
