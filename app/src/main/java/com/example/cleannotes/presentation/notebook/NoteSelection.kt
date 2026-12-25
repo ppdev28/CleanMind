@@ -10,30 +10,25 @@ import com.example.cleannotes.R
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.isPendingTask
-import com.example.cleannotes.model.matches
 import com.example.cleannotes.presentation.ui.design.DesignIconButton
 import com.example.cleannotes.presentation.ui.design.MindIcons
 
 /** The contextual action uses exactly the same filtered collection as the visible cards. */
 internal fun visibleNotes(state: NotesUiState, filter: String): List<Note> {
-	val term = state.query.trim()
 	val folder = state.selectedFolderId
 	val folderId = folder?.takeUnless { it == 0 }
 	return state.allNotes.filter { note ->
 		when (state.selectedTab) {
-			NotesTab.STUDY -> false
+			NotesTab.SPACES, NotesTab.DOCUMENTS, NotesTab.PROJECTS, NotesTab.SHEETS, NotesTab.STUDY, NotesTab.SEARCH -> false
 			NotesTab.HOME -> !note.isReminder
 			NotesTab.REMINDERS -> note.isPendingTask
-			NotesTab.NOTES, NotesTab.SEARCH -> {
-				if (state.selectedTab == NotesTab.NOTES &&
-					(note.isReminder || folder != null && note.folderId != folderId)
-				) return@filter false
-				val matchesFilter = when (filter) {
+			NotesTab.NOTES -> {
+				if (note.isReminder || folder != null && note.folderId != folderId) return@filter false
+				when (filter) {
 					"Fijadas" -> note.document.pinned
 					"Con imágenes" -> note.document.hasImages
 					else -> true
 				}
-				matchesFilter && (state.selectedTab != NotesTab.SEARCH || note.matches(term))
 			}
 		}
 	}
@@ -44,7 +39,8 @@ internal fun NoteSelectionBar(
 	count: Int,
 	enabled: Boolean,
 	onClose: () -> Unit,
-	onSelectAll: () -> Unit,
+	/** Absent in the search, where not every match is on screen. */
+	onSelectAll: (() -> Unit)?,
 	onDelete: () -> Unit,
 	onShare: (() -> Unit)? = null,
 	onMove: (() -> Unit)? = null,
@@ -62,7 +58,7 @@ internal fun NoteSelectionBar(
 				Modifier.weight(1f),
 				style = MaterialTheme.typography.titleSmall
 			)
-			DesignIconButton(MindIcons.CheckBox, "Seleccionar visibles", enabled, onSelectAll)
+			if (onSelectAll != null) DesignIconButton(MindIcons.CheckBox, "Seleccionar visibles", enabled, onClick = onSelectAll)
 			if (onShare != null) Box {
 				var expanded by remember { mutableStateOf(false) }
 				DesignIconButton(MindIcons.MoreVert, "Más acciones de selección", enabled) {

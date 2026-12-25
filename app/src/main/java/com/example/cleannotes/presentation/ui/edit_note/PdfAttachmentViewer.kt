@@ -145,8 +145,16 @@ private fun PdfViewer(
 	}
 }
 
+/** [onPage] hears the page in view; [overlay] draws over each page, in its own size. */
 @Composable
-private fun PdfPages(pdf: LocalPdf, initialPage: Int) {
+internal fun PdfPages(
+	pdf: LocalPdf,
+	initialPage: Int,
+	goTo: Int? = null,
+	onWent: () -> Unit = {},
+	onPage: (Int) -> Unit = {},
+	overlay: @Composable BoxScope.(Int) -> Unit = {},
+) {
 	val pages = rememberLazyListState(initialFirstVisibleItemIndex = initialPage.coerceIn(1, pdf.pageCount) - 1)
 	val currentPage by remember {
 		derivedStateOf {
@@ -156,6 +164,14 @@ private fun PdfPages(pdf: LocalPdf, initialPage: Int) {
 					maxOf(page.offset, layout.viewportStartOffset)
 			}
 			(visible?.index ?: pages.firstVisibleItemIndex) + 1
+		}
+	}
+	val latestOnPage by rememberUpdatedState(onPage)
+	LaunchedEffect(currentPage) { latestOnPage(currentPage) }
+	LaunchedEffect(goTo) {
+		if (goTo != null) {
+			pages.scrollToItem(goTo.coerceIn(1, pdf.pageCount) - 1)
+			onWent()
 		}
 	}
 	val horizontal = rememberScrollState()
@@ -198,7 +214,7 @@ private fun PdfPages(pdf: LocalPdf, initialPage: Int) {
 					verticalArrangement = Arrangement.spacedBy(8.dp),
 				) {
 					items(pdf.pageCount) { index ->
-						PdfPage(pdf, index, preferredPixels, pageWidth, pageHeightLimit)
+						PdfPage(pdf, index, preferredPixels, pageWidth, pageHeightLimit, overlay)
 					}
 				}
 			}
@@ -235,7 +251,7 @@ private fun PdfPages(pdf: LocalPdf, initialPage: Int) {
 }
 
 @Composable
-private fun PdfPage(pdf: LocalPdf, index: Int, pixels: Int, width: Dp, heightLimit: Dp) {
+private fun PdfPage(pdf: LocalPdf, index: Int, pixels: Int, width: Dp, heightLimit: Dp, overlay: @Composable BoxScope.(Int) -> Unit) {
 	var bitmap by remember(pdf, index, pixels) { mutableStateOf<Bitmap?>(null) }
 	var failed by remember(pdf, index, pixels) { mutableStateOf(false) }
 	LaunchedEffect(pdf, index, pixels) {
@@ -255,11 +271,14 @@ private fun PdfPage(pdf: LocalPdf, index: Int, pixels: Int, width: Dp, heightLim
 		contentAlignment = Alignment.Center,
 	) {
 		when {
-			image != null -> Image(
-				bitmap = remember(image) { image.asImageBitmap() },
-				contentDescription = stringResource(R.string.pdf_page_count, index + 1, pdf.pageCount),
-				modifier = Modifier.fillMaxSize().background(Color.White),
-			)
+			image != null -> {
+				Image(
+					bitmap = remember(image) { image.asImageBitmap() },
+					contentDescription = stringResource(R.string.pdf_page_count, index + 1, pdf.pageCount),
+					modifier = Modifier.fillMaxSize().background(Color.White),
+				)
+				overlay(index + 1)
+			}
 			failed -> Text(stringResource(R.string.pdf_page_error), Modifier.padding(12.dp))
 			else -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
 		}

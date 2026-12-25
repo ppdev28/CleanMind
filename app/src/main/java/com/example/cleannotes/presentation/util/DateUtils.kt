@@ -20,19 +20,27 @@ object DateUtils {
 		return dayKey(timestamp) == dayKey(yesterday.timeInMillis)
 	}
 
+	/** The time for today, "Ayer", or the date. */
+	fun recent(timestamp: Long): String = when {
+		isToday(timestamp) -> getTime(timestamp)
+		isYesterday(timestamp) -> "Ayer"
+		else -> shortDate(timestamp)
+	}
+
 	private data class Formats(
-		val locale: Locale,
 		val zone: TimeZone,
 		val values: MutableMap<String, SimpleDateFormat> = mutableMapOf()
 	)
 
+	// The app speaks Spanish whatever the language of the phone.
+	private val locale = Locale.forLanguageTag("es-ES")
+
 	private val formats = ThreadLocal<Formats>()
 
 	private fun format(timestamp: Long, pattern: String): String {
-		val locale = Locale.getDefault()
 		val zone = TimeZone.getDefault()
-		val cache = formats.get()?.takeIf { it.locale == locale && it.zone == zone }
-			?: Formats(locale, zone).also(formats::set)
+		val cache = formats.get()?.takeIf { it.zone == zone }
+			?: Formats(zone).also(formats::set)
 		val formatter =
 			cache.values.getOrPut(pattern) { SimpleDateFormat(pattern, locale).apply { timeZone = zone } }
 		return formatter.format(Date(timestamp))

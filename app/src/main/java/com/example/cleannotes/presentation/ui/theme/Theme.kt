@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -25,14 +26,15 @@ private val LightColors =
 		onPrimary = PaperBase,
 		primaryContainer = PaperChip,
 		onPrimaryContainer = InkText,
-		inversePrimary = ObsidianText,
+		inversePrimary = CarbonText,
 		secondary = InkSecondary,
 		onSecondary = PaperBase,
 		secondaryContainer = PaperChip,
 		onSecondaryContainer = InkText,
-		tertiary = InkSecondary,
+		// The accent: what is active and the button to create.
+		tertiary = InkText,
 		onTertiary = PaperBase,
-		tertiaryContainer = PaperHigh,
+		tertiaryContainer = PaperChip,
 		onTertiaryContainer = InkText,
 		background = PaperBase,
 		onBackground = InkText,
@@ -48,8 +50,8 @@ private val LightColors =
 		surfaceContainerHigh = PaperHigh,
 		surfaceContainerHighest = PaperHairline,
 		surfaceTint = Color.Transparent,
-		inverseSurface = ObsidianCard,
-		inverseOnSurface = ObsidianText,
+		inverseSurface = CarbonCard,
+		inverseOnSurface = CarbonText,
 		outline = PaperOutline,
 		outlineVariant = PaperHairline,
 		error = ErrorRed,
@@ -57,10 +59,10 @@ private val LightColors =
 		errorContainer = ErrorContainerLight,
 		onErrorContainer = ErrorInk,
 		scrim = Color.Black,
-		primaryFixed = ObsidianText,
-		primaryFixedDim = ObsidianTextSecondary,
-		onPrimaryFixed = ObsidianBase,
-		onPrimaryFixedVariant = ObsidianCard,
+		primaryFixed = CarbonText,
+		primaryFixedDim = CarbonTextSecondary,
+		onPrimaryFixed = CarbonBase,
+		onPrimaryFixedVariant = CarbonCard,
 		secondaryFixed = PaperChip,
 		secondaryFixedDim = PaperHairline,
 		onSecondaryFixed = InkText,
@@ -73,46 +75,46 @@ private val LightColors =
 
 private val DarkColors =
 	darkColorScheme(
-		primary = ObsidianText,
-		onPrimary = ObsidianBase,
-		primaryContainer = ObsidianChip,
-		onPrimaryContainer = ObsidianText,
+		primary = CarbonText,
+		onPrimary = CarbonBase,
+		primaryContainer = CarbonChip,
+		onPrimaryContainer = CarbonText,
 		inversePrimary = InkText,
-		secondary = ObsidianTextSecondary,
-		onSecondary = ObsidianBase,
-		secondaryContainer = ObsidianChip,
-		onSecondaryContainer = ObsidianText,
-		tertiary = ObsidianTextSecondary,
-		onTertiary = ObsidianBase,
-		tertiaryContainer = ObsidianHigh,
-		onTertiaryContainer = ObsidianText,
-		background = ObsidianBase,
-		onBackground = ObsidianText,
-		surface = ObsidianBase,
-		onSurface = ObsidianText,
-		surfaceVariant = ObsidianHairline,
-		onSurfaceVariant = ObsidianTextSecondary,
-		surfaceDim = ObsidianBase,
-		surfaceBright = ObsidianHairline,
-		surfaceContainerLowest = ObsidianCard,
-		surfaceContainerLow = ObsidianRaised,
-		surfaceContainer = ObsidianChip,
-		surfaceContainerHigh = ObsidianHigh,
-		surfaceContainerHighest = ObsidianHairline,
+		secondary = CarbonTextSecondary,
+		onSecondary = CarbonBase,
+		secondaryContainer = CarbonChip,
+		onSecondaryContainer = CarbonText,
+		tertiary = CarbonAccent,
+		onTertiary = CarbonOnAccent,
+		tertiaryContainer = CarbonActive,
+		onTertiaryContainer = CarbonText,
+		background = CarbonBase,
+		onBackground = CarbonText,
+		surface = CarbonBase,
+		onSurface = CarbonText,
+		surfaceVariant = CarbonHairline,
+		onSurfaceVariant = CarbonTextSecondary,
+		surfaceDim = CarbonBase,
+		surfaceBright = CarbonHigh,
+		surfaceContainerLowest = CarbonCard,
+		surfaceContainerLow = CarbonRaised,
+		surfaceContainer = CarbonChip,
+		surfaceContainerHigh = CarbonHigh,
+		surfaceContainerHighest = CarbonHigh,
 		surfaceTint = Color.Transparent,
 		inverseSurface = PaperCard,
 		inverseOnSurface = InkText,
-		outline = ObsidianOutline,
-		outlineVariant = ObsidianHairline,
+		outline = CarbonOutline,
+		outlineVariant = CarbonHairline,
 		error = ErrorRedLight,
 		onError = ErrorInk,
 		errorContainer = ErrorContainerDark,
 		onErrorContainer = ErrorContainerLight,
 		scrim = Color.Black,
-		primaryFixed = ObsidianText,
-		primaryFixedDim = ObsidianTextSecondary,
-		onPrimaryFixed = ObsidianBase,
-		onPrimaryFixedVariant = ObsidianCard,
+		primaryFixed = CarbonText,
+		primaryFixedDim = CarbonTextSecondary,
+		onPrimaryFixed = CarbonBase,
+		onPrimaryFixedVariant = CarbonCard,
 		secondaryFixed = PaperChip,
 		secondaryFixedDim = PaperHairline,
 		onSecondaryFixed = InkText,
@@ -122,6 +124,16 @@ private val DarkColors =
 		onTertiaryFixed = InkText,
 		onTertiaryFixedVariant = InkSecondary,
 	)
+
+/** Tones Material has no name for: quiet dates and counts, and the two label colours. */
+class LabelTones(val muted: Color, val lilac: Color, val onLilac: Color, val green: Color, val onGreen: Color)
+
+private val LightTones = LabelTones(InkMuted, LilacPale, LilacDeep, GreenPale, GreenDeep)
+private val DarkTones = LabelTones(CarbonMuted, LilacDeep, LilacPale, GreenDeep, GreenPale)
+
+@Composable
+fun labelTones(): LabelTones =
+	if (MaterialTheme.colorScheme.background.luminance() < 0.5f) DarkTones else LightTones
 
 internal fun appColors(dark: Boolean): ColorScheme = if (dark) DarkColors else LightColors
 

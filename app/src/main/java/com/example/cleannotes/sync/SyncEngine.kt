@@ -19,6 +19,8 @@ import com.example.cleannotes.data.source.NoteEntity
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.model.WebPdfReference
 import com.example.cleannotes.model.folderNameKey
+import com.example.cleannotes.workspace.WorkspaceStore
+import com.example.cleannotes.workspace.exchange
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -32,6 +34,7 @@ import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,6 +45,8 @@ import org.json.JSONObject
 @InstallIn(SingletonComponent::class)
 interface SyncDatabaseEntry {
     fun database(): NoteDatabase
+
+    fun workspace(): WorkspaceStore
 }
 
 internal class WebPdfDownloadException(val reason: Reason) : IOException() {
@@ -121,6 +126,21 @@ object SyncEngine {
         }
     }
 
+    private fun entry(context: Context) =
+        EntryPointAccessors.fromApplication(context.applicationContext, SyncDatabaseEntry::class.java)
+
+    /** The web's id of each note on this device, which boards use to link notes. */
+    fun noteIdentities(context: Context): Map<Int, Int> =
+        runCatching {
+            val bindings = read(context).optJSONObject("bindings") ?: return emptyMap()
+            buildMap {
+                for (id in bindings.keys()) {
+                    val b = bindings.getJSONObject(id)
+                    if (b.optInt("serverId") > 0 && !b.optBoolean("deleted")) put(id.toInt(), b.getInt("serverId"))
+                }
+            }
+        }.getOrDefault(emptyMap())
+
     fun configured(context: Context) =
         runCatching { read(context).optString("token").isNotEmpty() }.getOrDefault(false)
 
@@ -155,6 +175,11 @@ object SyncEngine {
                 delay(20_000)
                 if (started > 0 && !editing) run(app)
             }
+        }
+        // A board or a sheet reaches the web shortly after the last change.
+        @OptIn(FlowPreview::class)
+        scope.launch {
+            entry(app).workspace().edits.debounce(2_000).collect { run(app) }
         }
         val job =
             JobInfo.Builder(8606, ComponentName(app, SyncJob::class.java))
@@ -197,11 +222,12 @@ object SyncEngine {
                             .put("bindings", JSONObject())
                             .put("uploaded", JSONObject()),
                     )
+                    entry(context).workspace().serverChanged()
                     report(SyncPhase.SYNCING, "Vinculado. Sincronizando…")
                 } catch (e: Exception) {
                     report(
                         if (configured(context)) SyncPhase.OFFLINE else SyncPhase.UNLINKED,
-                        e.message ?: "No se pudo vincular",
+                        explain(e) ?: "No se pudo vincular",
                     )
                 }
             }
@@ -213,6 +239,7 @@ object SyncEngine {
         scope.launch {
             mutex.withLock {
                 stateFile(context).delete()
+                entry(context).workspace().serverChanged()
                 report(SyncPhase.UNLINKED, "Sin vincular. Las notas locales se conservan.")
             }
         }
@@ -282,8 +309,69 @@ object SyncEngine {
         }
     }
 
-    private class SyncHttpException(val status: Int) :
+    /** [reason] is the web's own explanation, when it gave one. */
+    internal class SyncHttpException(val status: Int, val reason: String? = null) :
         IOException("El servidor respondió $status. Se conservan las notas locales.")
+
+    /** What to tell about [e]; the system words its connection errors in English. */
+    internal fun explain(e: Exception): String? =
+        when (e) {
+            is java.net.SocketException,
+            is java.net.SocketTimeoutException,
+            is java.net.UnknownHostException,
+            is java.io.EOFException ->
+                "Sin conexión con la web. Se sincronizará cuando vuelva a responder."
+            else -> e.message
+        }
+
+    private fun reasonOf(connection: HttpURLConnection): String? =
+        runCatching {
+            connection.errorStream?.bufferedReader()?.use { JSONObject(it.readText().take(4_000)).optString("error") }
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    /** A request to the linked web that answers with JSON; null when there is no link. */
+    internal suspend fun linkedRequest(
+        context: Context,
+        route: String,
+        method: String = "GET",
+        body: String? = null,
+    ): String? = withContext(Dispatchers.IO) {
+        val state = read(context)
+        val token = state.optString("token").ifBlank { return@withContext null }
+        request(state.optString("urls"), route, method, token, body?.toByteArray()).decodeToString()
+    }
+
+    /** Saves a file of the document library in [target]; false when there is no link. */
+    internal suspend fun downloadDocument(context: Context, id: String, target: File): Boolean =
+        withContext(Dispatchers.IO) {
+            val state = read(context)
+            val token = state.optString("token").ifBlank { return@withContext false }
+            val coroutine = currentCoroutineContext()
+            requestWithResponse(state.optString("urls"), "/api/sync/documents/$id/file", "GET", token) { response ->
+                val size = response.getHeaderField("Content-Length")?.toLongOrNull()
+                response.inputStream.use { input -> target.outputStream().use { copyLimited(input, it, size, coroutine) } }
+            }
+            true
+        }
+
+    private fun copyLimited(
+        input: java.io.InputStream,
+        output: java.io.OutputStream,
+        size: Long?,
+        coroutine: kotlin.coroutines.CoroutineContext,
+    ) {
+        val buffer = ByteArray(32 * 1024)
+        var total = 0L
+        while (true) {
+            coroutine.ensureActive()
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > MAX_DOCUMENT) throw IOException("El archivo supera el límite de 64 MB")
+            output.write(buffer, 0, count)
+        }
+        if (total == 0L || (size != null && total != size)) throw IOException("Descarga incompleta")
+    }
 
     /** A body read from a stream, opened anew for each address that is tried. */
     private class Upload(val size: Long, val open: () -> java.io.InputStream)
@@ -334,7 +422,7 @@ object SyncEngine {
                     throw IllegalArgumentException(
                         "Código inválido o dispositivo desvinculado. Vuelve a vincularlo desde Ajustes."
                     )
-                if (code !in 200..299) throw SyncHttpException(code)
+                if (code !in 200..299) throw SyncHttpException(code, reasonOf(connection))
                 return readResponse(connection)
             } catch (e: CancellationException) {
                 throw e
@@ -350,18 +438,6 @@ object SyncEngine {
     }
 
     private const val MAX_DOCUMENT = 64L * 1024 * 1024
-
-    /** The kinds of file the document library of the web accepts. */
-    val documentTypes =
-        arrayOf(
-            "application/pdf",
-            "image/png",
-            "image/jpeg",
-            "image/webp",
-            "text/plain",
-            "text/markdown",
-            "text/x-markdown",
-        )
 
     /** Sends [files] to the document library of the linked web, one after the other. */
     suspend fun uploadDocuments(context: Context, files: List<Uri>): DocumentUpload =
@@ -592,12 +668,7 @@ object SyncEngine {
                 val urls = state.getString("urls")
                 val bindings = state.optJSONObject("bindings") ?: JSONObject()
                 val uploaded = state.optJSONObject("uploaded") ?: JSONObject()
-                val database =
-                    EntryPointAccessors.fromApplication(
-                            context.applicationContext,
-                            SyncDatabaseEntry::class.java,
-                        )
-                        .database()
+                val database = entry(context).database()
                 val dao = database.noteDao
                 val snapshot =
                     database.withTransaction {
@@ -889,7 +960,32 @@ object SyncEngine {
                         canApply = { !editing && epoch == editingEpoch },
                     )
                 } else 0
-                if (studyConflicts > 0)
+                // Boards, sheets and documents come after the notes they may point to.
+                val workspace =
+                    try {
+                        entry(context).workspace().exchange {
+                            request(urls, "/api/sync/workspace", "POST", token, it)
+                        }
+                    } catch (e: SyncHttpException) {
+                        if (e.status !in listOf(403, 404, 405)) throw e
+                        null
+                    }
+                if (workspace == null)
+                    report(
+                        SyncPhase.ATTENTION,
+                        "Notas sincronizadas. Actualiza la web para sincronizar proyectos, cuentas y documentos.",
+                    )
+                else if (workspace.rejected.isNotEmpty())
+                    report(
+                        SyncPhase.ATTENTION,
+                        "Sincronizado, salvo ${workspace.rejected.size} de Espacios: ${workspace.rejected.first()}",
+                    )
+                else if (workspace.conflicts > 0)
+                    report(
+                        SyncPhase.ATTENTION,
+                        "Sincronizado. Revisa las copias «(conflicto)» en Proyectos o Cuentas.",
+                    )
+                else if (studyConflicts > 0)
                     report(SyncPhase.ATTENTION, "Sincronizado. Revisa los conflictos de Estudio.")
                 else if (conflicts > 0)
                     report(SyncPhase.ATTENTION, "Sincronizado. Se conservaron $conflicts copias de conflicto.")
@@ -897,12 +993,11 @@ object SyncEngine {
                     report(
                         SyncPhase.SYNCED,
                         "Sincronizado · " +
-                            java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
-                                .format(java.util.Date()),
+                            com.example.cleannotes.presentation.util.DateUtils.getTime(System.currentTimeMillis()),
                     )
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                report(SyncPhase.OFFLINE, e.message ?: "Sin conexión. Las notas locales se conservan.")
+                report(SyncPhase.OFFLINE, explain(e) ?: "Sin conexión. Las notas locales se conservan.")
             }
         }
 }
