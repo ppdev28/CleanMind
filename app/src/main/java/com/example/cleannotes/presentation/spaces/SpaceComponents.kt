@@ -3,7 +3,7 @@ package com.example.cleannotes.presentation.spaces
 import android.app.DatePickerDialog
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -56,7 +56,7 @@ internal fun SpaceIcon(icon: ImageVector, container: Color, content: Color, modi
 }
 
 internal enum class Space(val title: String, val icon: ImageVector) {
-	DOCUMENTS("Documentos", MindIcons.InsertDriveFile),
+	DOCUMENTS("Archivos", MindIcons.InsertDriveFile),
 	PROJECTS("Proyectos", MindIcons.Board),
 	SHEETS("Cuentas", MindIcons.Table),
 	STUDY("Estudio", MindIcons.School),
@@ -82,12 +82,14 @@ internal fun SpaceRow(
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
 	leading: @Composable () -> Unit,
+	onLongClick: (() -> Unit)? = null,
 	trailing: @Composable () -> Unit = {},
 	below: (@Composable () -> Unit)? = null,
 ) {
 	val colors = MaterialTheme.colorScheme
 	Row(
-		modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 68.dp)
+		modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick,
+			onLongClickLabel = if (onLongClick == null) null else "Seleccionar").heightIn(min = 68.dp)
 			.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(14.dp),

@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.sp
 import com.example.cleannotes.R
 import com.example.cleannotes.presentation.ui.design.MindIcons
 
+val TopBarHeight = 64.dp
+
 /** The section's name, the search and one menu: whatever the tab, never more than that. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,7 +36,7 @@ fun CustomTopBar(
 	TopAppBar(
 		modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
 			.padding(horizontal = 4.dp),
-		expandedHeight = 64.dp,
+		expandedHeight = TopBarHeight,
 		windowInsets = windowInsets,
 		scrollBehavior = scrollBehavior,
 		colors = TopAppBarDefaults.topAppBarColors(

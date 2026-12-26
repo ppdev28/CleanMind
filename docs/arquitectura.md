@@ -54,7 +54,7 @@ com/example/cleannotes/
 ├── di/                 # StorageModule y RepositoryModule
 └── presentation/
     ├── navigation/     # Destinos y conexión de pantallas con ViewModels
-    ├── spaces/         # Espacios, Documentos, Proyectos, Cuentas y búsqueda
+    ├── spaces/         # Espacios, Archivos, Proyectos, Cuentas y búsqueda
     ├── notebook/       # Estado y lógica del cuaderno y sus pestañas
     ├── ui/
     │   ├── home/
@@ -83,7 +83,8 @@ com/example/cleannotes/
 | `NoteDao` | Consultas y escrituras SQLite mediante Room. |
 | `WorkspaceStore` | Tableros, hojas e índice de documentos en memoria y en `workspace.json`, escrito de forma atómica. Un archivo dañado se aparta, no se sobrescribe. |
 | `WorkspaceSync` | Intercambiar proyectos y hojas con `POST /api/sync/workspace` por revisión y fusionar la respuesta sin perder ediciones hechas mientras tanto. |
-| `DocumentLibrary` | Descargar documentos a la caché y enviar favoritos, cambios y anotaciones. |
+| `DocumentLibrary` | Descargar archivos a la caché y enviar favoritos, cambios y anotaciones. |
+| `DocumentThumbnails` | Crear y conservar en caché las miniaturas de imágenes y PDF, con descargas de hasta 8 MB. |
 | `SheetEvaluator` | Calcular fórmulas con los mismos resultados que el motor de la web, comprobado con un modelo exportado de ella. |
 | Módulos Hilt | Mantener las instancias compartidas y enlazar contratos con implementaciones. |
 

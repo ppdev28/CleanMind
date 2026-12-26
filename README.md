@@ -16,7 +16,7 @@ La interfaz está construida con Jetpack Compose y Material 3. La arquitectura u
 - Navegar con la barra inferior Inicio, Notas, Recordar y Espacios, igual en todas las pestañas, crear cualquier cosa con su botón **+** y buscar en todo desde la cabecera.
 - Guardar texto, enlaces, imágenes y archivos desde el menú Compartir de otras apps o al seleccionar texto.
 - Actualizar la app desde ella misma con las versiones publicadas en GitHub.
-- Leer la biblioteca de documentos de Clean Mind Web, con favoritos, marcadores y notas de lectura.
+- Leer los archivos de la biblioteca de Clean Mind Web, en lista o cuadrícula con miniaturas, con favoritos, marcadores y notas de lectura.
 - Llevar proyectos en tableros y cuentas en hojas de cálculo, también sin conexión, sincronizados con la web.
 - Organizar notas en [carpetas](docs/carpetas.md) en cuadrícula, con creación, renombrado y movimiento.
 - Crear recordatorios con formulario propio de tarea, fecha y hora y guardado explícito.

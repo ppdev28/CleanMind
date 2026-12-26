@@ -1,5 +1,6 @@
 package com.example.cleannotes.presentation.spaces
 
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -49,6 +50,13 @@ interface SpaceActions {
 	fun deleteDocument(document: DocumentItem) {}
 	fun shareDocument(document: DocumentItem) {}
 	fun saveDocument(document: DocumentItem, target: Uri) {}
+	fun favorite(documents: List<DocumentItem>, favorite: Boolean) {}
+	fun shareDocuments(documents: List<DocumentItem>) {}
+	fun deleteDocuments(documents: List<DocumentItem>) {}
+	/** A small picture of the file that is already at hand. */
+	fun loadedThumbnail(document: DocumentItem): Bitmap? = null
+	/** The same picture, made or fetched if needed; null when there is none. */
+	suspend fun thumbnail(document: DocumentItem): Bitmap? = null
 }
 
 object NoSpaceActions : SpaceActions
@@ -157,8 +165,9 @@ fun SpacesScreen(
 			DesignGroup(Modifier.padding(top = 16.dp)) {
 				SpaceRow(
 					"Vincular con la web",
-					"Lleva tus proyectos y cuentas al ordenador, y sus documentos al móvil.",
+					"Lleva tus proyectos y cuentas al ordenador, y sus archivos al móvil.",
 					onClick = onSettings,
+					trailing = { Spacer(Modifier.width(10.dp)) },
 					leading = {
 						val colors = MaterialTheme.colorScheme
 						SpaceIcon(MindIcons.Link, colors.surfaceContainerHigh, colors.onSurface)

@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cleannotes.R
 import com.example.cleannotes.presentation.notebook.NotesTab
-import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.presentation.ui.design.RoundedIcons
 
 private val BarTabs = listOf(NotesTab.HOME, NotesTab.NOTES, NotesTab.REMINDERS, NotesTab.SPACES)
 
@@ -64,10 +64,10 @@ fun NotebookBottomBar(
 					else -> stringResource(R.string.spaces)
 				}
 				val icon = when (tab) {
-					NotesTab.HOME -> MindIcons.Home
-					NotesTab.NOTES -> MindIcons.StickyNote2
-					NotesTab.REMINDERS -> MindIcons.Notifications
-					else -> MindIcons.Spaces
+					NotesTab.HOME -> RoundedIcons.Home
+					NotesTab.NOTES -> RoundedIcons.Note
+					NotesTab.REMINDERS -> RoundedIcons.Bell
+					else -> RoundedIcons.Spaces
 				}
 				val selected = current == tab
 				val tint = (if (selected) colors.tertiary else colors.onSurfaceVariant).copy(alpha = if (enabled) 1f else 0.38f)

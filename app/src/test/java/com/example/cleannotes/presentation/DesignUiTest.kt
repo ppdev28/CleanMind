@@ -428,7 +428,7 @@ class DesignUiTest {
 						NotesUiState(allNotes = sample, isLoading = false),
 						{}, {}, {}, {}, {}, {}, {},
 						sync = com.example.cleannotes.presentation.ui.components.SyncIndicator(phase, "Sincronizado"),
-						onUploadDocuments = { files -> sent = files; "2 archivos subidos a Documentos" },
+						onUploadDocuments = { files -> sent = files; "2 archivos subidos a Archivos" },
 					)
 				}
 			}
@@ -438,7 +438,7 @@ class DesignUiTest {
 		compose.waitForIdle()
 		assertArrayEquals(arrayOf("*/*"), asked)
 		assertEquals(chosen, sent)
-		compose.onNodeWithText("2 archivos subidos a Documentos").assertIsDisplayed()
+		compose.onNodeWithText("2 archivos subidos a Archivos").assertIsDisplayed()
 		// With no web to send them to it is not offered.
 		phase = com.example.cleannotes.sync.SyncPhase.UNLINKED
 		compose.onNodeWithContentDescription(CreateLabel).performClick()
@@ -450,12 +450,12 @@ class DesignUiTest {
 	fun uploadResultReadsAsOneSentence() {
 		fun message(added: Int = 0, reused: Int = 0, failed: List<String> = emptyList()) =
 			com.example.cleannotes.sync.DocumentUpload(added, reused, failed).message
-		assertEquals("1 archivo subido a Documentos", message(added = 1))
-		assertEquals("3 archivos subidos a Documentos · 1 ya estaba en Documentos", message(3, 1))
-		assertEquals("2 ya estaban en Documentos", message(reused = 2))
+		assertEquals("1 archivo subido a Archivos", message(added = 1))
+		assertEquals("3 archivos subidos a Archivos · 1 ya estaba en Archivos", message(3, 1))
+		assertEquals("2 ya estaban en Archivos", message(reused = 2))
 		assertEquals("No se pudo subir vídeo.mp4 (formato no compatible)", message(failed = listOf("vídeo.mp4 (formato no compatible)")))
 		assertEquals(
-			"1 archivo subido a Documentos · No se pudieron subir 2 archivos: a (x); b (y)",
+			"1 archivo subido a Archivos · No se pudieron subir 2 archivos: a (x); b (y)",
 			message(1, failed = listOf("a (x)", "b (y)")),
 		)
 		assertEquals("No se ha subido ningún archivo", message())
@@ -939,5 +939,45 @@ class DesignUiTest {
 		compose.onNodeWithText("Todas las notas · Fijadas").assertIsDisplayed()
 		compose.onNodeWithText("1 nota").assertIsDisplayed()
 		compose.onNodeWithText("Paseo del sábado").assertDoesNotExist()
+	}
+
+	@Test
+	@Config(qualifiers = "es-w360dp-h800dp-xhdpi")
+	fun selectingNotesNeverMovesThem() {
+		val folders = listOf(NoteFolder(1, "Trabajo"), NoteFolder(2, "Recetas de la abuela"))
+		val notes = listOf(
+			Note(1, "Reunión del equipo con un título largo que ocupa dos líneas", NoteDocument().encode(), 3, folderId = 1),
+			Note(2, "Croquetas", NoteDocument(pinned = true).encode(), 2, folderId = 2),
+			Note(3, "Suelta", NoteDocument().encode(), 1),
+		)
+		var tab by mutableStateOf(NotesTab.NOTES)
+		compose.setContent {
+			CleanMindTheme(darkTheme = true) {
+				NotebookScreen(
+					NotesUiState(allNotes = notes, folders = folders, selectedTab = tab, isLoading = false),
+					{ tab = it }, {}, {}, {}, {}, {}, {},
+				)
+			}
+		}
+		fun places() = notes.map { compose.onNodeWithText(it.title).fetchSemanticsNode().boundsInRoot }
+		fun check(name: String) {
+			compose.waitForIdle()
+			val before = places()
+			compose.onNodeWithText("Croquetas").performTouchInput { longClick() }
+			compose.onNodeWithText("1 seleccionado").assertIsDisplayed()
+			assertEquals(name, before, places())
+			screenshot("selecting-$name-dark")
+			compose.onNodeWithContentDescription("Cancelar selección").performClick()
+			assertEquals(name, before, places())
+		}
+		// The chip, the note and nothing for the one that has no folder.
+		compose.onAllNodesWithText("Recetas de la abuela", substring = true, useUnmergedTree = true).assertCountEquals(2)
+		screenshot("notes-folders-dark")
+		check("list")
+		compose.onNodeWithContentDescription("Más opciones").performClick()
+		compose.onNodeWithText("Ver en cuadrícula").performClick()
+		check("grid")
+		compose.onNodeWithContentDescription("Inicio").performClick()
+		check("home")
 	}
 }

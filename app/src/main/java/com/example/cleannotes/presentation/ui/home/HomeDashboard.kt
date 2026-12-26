@@ -59,7 +59,9 @@ import com.example.cleannotes.presentation.ui.components.ListEndSpace
 import com.example.cleannotes.presentation.ui.design.DesignGroup
 import com.example.cleannotes.presentation.ui.design.GroupDivider
 import com.example.cleannotes.presentation.ui.design.GroupEmpty
+import com.example.cleannotes.presentation.ui.design.LinkChip
 import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.presentation.ui.design.RoundedIcons
 import com.example.cleannotes.presentation.ui.theme.labelTones
 import com.example.cleannotes.presentation.util.DateUtils
 import java.text.SimpleDateFormat
@@ -326,7 +328,7 @@ private fun TaskRow(
 				maxLines = 2,
 				overflow = TextOverflow.Ellipsis,
 			)
-			link?.let { LinkChip(it, if (linkIsFolder) MindIcons.FolderOpen else MindIcons.Label) }
+			link?.let { LinkChip(it, if (linkIsFolder) RoundedIcons.Folder else MindIcons.Label) }
 		}
 		task.document.reminder?.at?.let { at ->
 			Text(
@@ -335,21 +337,6 @@ private fun TaskRow(
 				style = MaterialTheme.typography.labelLarge.merge(Tabular),
 				color = tones.muted,
 			)
-		}
-	}
-}
-
-@Composable
-private fun LinkChip(text: String, icon: ImageVector) {
-	val colors = MaterialTheme.colorScheme
-	Surface(shape = CircleShape, color = colors.surfaceContainer, contentColor = colors.onSurfaceVariant) {
-		Row(
-			Modifier.padding(start = 8.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(4.dp),
-		) {
-			Icon(icon, null, Modifier.size(14.dp))
-			Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
 		}
 	}
 }

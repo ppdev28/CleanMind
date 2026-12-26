@@ -34,7 +34,7 @@ import com.example.cleannotes.workspace.foldText
 import com.example.cleannotes.workspace.isoMillis
 
 internal enum class SearchKind(val label: String) {
-	NOTES("Notas"), REMINDERS("Recordatorios"), DOCUMENTS("Documentos"), PROJECTS("Proyectos"),
+	NOTES("Notas"), REMINDERS("Recordatorios"), DOCUMENTS("Archivos"), PROJECTS("Proyectos"),
 	SHEETS("Cuentas"), STUDY("Estudio"), FOLDERS("Carpetas"),
 }
 
