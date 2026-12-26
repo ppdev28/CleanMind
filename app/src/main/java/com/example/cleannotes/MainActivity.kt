@@ -24,7 +24,10 @@ import com.example.cleannotes.data.reminders.ReminderScheduler
 import com.example.cleannotes.presentation.navigation.NotesApp
 import com.example.cleannotes.presentation.ui.settings.BiometricAction
 import com.example.cleannotes.presentation.ui.settings.SettingsViewModel
+import com.example.cleannotes.share.SharedContent
+import com.example.cleannotes.update.AppUpdater
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -37,11 +40,25 @@ class MainActivity : FragmentActivity() {
 	private lateinit var biometricPrompt: BiometricPrompt
 	private var biometricAvailabilityMessage by mutableStateOf<Int?>(null)
 	private var notificationNoteId by mutableStateOf<Int?>(null)
+	private var shared by mutableStateOf<SharedContent?>(null)
+	/** The content of the current intent has been taken, so a recreated window must not offer it again. */
+	private var sharedReceived = false
+
+	@Inject lateinit var updater: AppUpdater
 
 	override fun onNewIntent(intent: Intent) {
 		super.onNewIntent(intent)
 		setIntent(intent)
 		notificationNoteId = intent.getIntExtra("noteId", -1).takeIf { it > 0 }
+		SharedContent.forwarded(intent)?.let {
+			sharedReceived = false
+			shared = it
+		}
+	}
+
+	override fun onSaveInstanceState(outState: Bundle) {
+		super.onSaveInstanceState(outState)
+		outState.putBoolean("sharedReceived", sharedReceived)
 	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,6 +107,10 @@ class MainActivity : FragmentActivity() {
 			ReminderScheduler.restore(applicationContext)
 		}
 		notificationNoteId = intent.getIntExtra("noteId", -1).takeIf { it > 0 }
+		sharedReceived = savedInstanceState?.getBoolean("sharedReceived") == true
+		// Opening the app again from the recent ones repeats its first intent.
+		if (!sharedReceived && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0)
+			shared = SharedContent.forwarded(intent)
 		setContent {
 			NotesApp(
 				settingsViewModel = settingsViewModel,
@@ -97,6 +118,12 @@ class MainActivity : FragmentActivity() {
 				onNotificationOpened = { notificationNoteId = null },
 				onReady = { contentReady = true },
 				biometricAvailabilityMessage = biometricAvailabilityMessage,
+				updater = updater,
+				shared = shared,
+				onSharedReceived = {
+					sharedReceived = true
+					shared = null
+				},
 				onAuthenticate = ::authenticate,
 			)
 		}
@@ -105,6 +132,7 @@ class MainActivity : FragmentActivity() {
 	override fun onStart() {
 		settingsViewModel.onForeground(SystemClock.elapsedRealtime())
 		super.onStart()
+		updater.checkIfDue()
 	}
 
 	override fun onResume() {
