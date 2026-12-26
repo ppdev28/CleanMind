@@ -15,6 +15,9 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -74,6 +77,25 @@ internal suspend fun readLocalPdf(context: Context, file: File, onOpen: (LocalPd
 		} finally {
 			if (bindingRequested) context.unbindService(connection)
 		}
+	}
+}
+
+/** The first page alone, for a thumbnail; null when the file cannot be read as a PDF. */
+internal suspend fun renderFirstPage(context: Context, file: File, width: Int): Bitmap? = coroutineScope {
+	val opened = CompletableDeferred<LocalPdf?>()
+	val reading = launch {
+		try {
+			readLocalPdf(context, file) { opened.complete(it) }
+		} catch (_: IOException) {
+			opened.complete(null)
+		} catch (_: RemoteException) {
+			opened.complete(null)
+		}
+	}
+	try {
+		withTimeoutOrNull(15_000) { opened.await()?.renderPage(0, width) }
+	} finally {
+		withContext(NonCancellable) { reading.cancelAndJoin() }
 	}
 }
 

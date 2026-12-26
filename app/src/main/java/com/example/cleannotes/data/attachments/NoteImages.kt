@@ -50,26 +50,7 @@ object NoteImages {
 				} ?: 1
 			}
 				.getOrDefault(1)
-			val matrix =
-				android.graphics.Matrix().apply {
-					when (orientation) {
-						2 -> setScale(-1f, 1f)
-						3 -> setRotate(180f)
-						4 -> setScale(1f, -1f)
-						5 -> {
-							setRotate(90f)
-							postScale(-1f, 1f)
-						}
-
-						6 -> setRotate(90f)
-						7 -> {
-							setRotate(270f)
-							postScale(-1f, 1f)
-						}
-
-						8 -> setRotate(270f)
-					}
-				}
+			val matrix = orientationMatrix(orientation)
 			val oriented =
 				if (matrix.isIdentity) bitmap
 				else

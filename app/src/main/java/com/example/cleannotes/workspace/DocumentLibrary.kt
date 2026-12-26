@@ -57,8 +57,8 @@ class DocumentLibrary internal constructor(
 	} catch (e: SyncEngine.SyncHttpException) {
 		throw DocumentException(
 			when (e.status) {
-				403, 405 -> "Actualiza la web para gestionar documentos desde el móvil."
-				404 -> e.reason ?: "El documento ya no está en la biblioteca."
+				403, 405 -> "Actualiza la web para gestionar archivos desde el móvil."
+				404 -> e.reason ?: "El archivo ya no está en la biblioteca."
 				else -> e.reason ?: "La web no pudo completar la operación (${e.status})."
 			}
 		)
@@ -86,7 +86,11 @@ class DocumentLibrary internal constructor(
 	suspend fun delete(id: String) {
 		connected { server.request(id, "DELETE", null) }
 		store.removeDocument(id)
-		withContext(Dispatchers.IO) { directory().listFiles { file -> file.name.startsWith(id) }?.forEach { it.delete() } }
+		withContext(Dispatchers.IO) { 
+			listOf(directory(), File(context.cacheDir, DocumentThumbnails.FOLDER)).forEach { folder ->
+				folder.listFiles { file -> file.name.startsWith(id) }?.forEach { it.delete() }
+			}
+		}
 	}
 
 	suspend fun saveReading(id: String, reading: DocumentReading) {
@@ -112,12 +116,18 @@ class DocumentLibrary internal constructor(
 
 	private fun directory() = File(context.cacheDir, "documents").apply { mkdirs() }
 
+	private fun target(document: DocumentItem): File {
+		require(document.id.matches(Regex("[a-f0-9-]{36}")))
+		return File(directory(), "${document.id}.${document.extension.filter { it.isLetterOrDigit() }.ifEmpty { "bin" }}")
+	}
+
+	/** The file if it is already on the phone. */
+	fun cached(document: DocumentItem): File? = target(document).takeIf { it.length() > 0 }
+
 	/** The contents never change under one id, so a file that is already here is good. */
 	suspend fun file(document: DocumentItem): File = withContext(Dispatchers.IO) {
-		require(document.id.matches(Regex("[a-f0-9-]{36}")))
-		val extension = document.extension.filter { it.isLetterOrDigit() }.ifEmpty { "bin" }
-		val target = File(directory(), "${document.id}.$extension")
-		if (target.length() > 0) return@withContext target
+		cached(document)?.let { return@withContext it }
+		val target = target(document)
 		val temporary = File.createTempFile("download-", null, directory())
 		try {
 			connected { server.download(document.id, temporary).takeIf { it } }
@@ -145,6 +155,22 @@ class DocumentLibrary internal constructor(
 		return Intent(Intent.ACTION_SEND).setType(type(document)).putExtra(Intent.EXTRA_STREAM, uri)
 			.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 			.apply { clipData = android.content.ClipData.newRawUri(document.name, uri) }
+	}
+
+	/** Several files at once; one alone goes as itself. */
+	suspend fun shareIntent(documents: List<DocumentItem>): Intent {
+		documents.singleOrNull()?.let { return shareIntent(it) }
+		val uris = documents.map { shareable(it) }
+		val types = documents.map(::type).distinct()
+		return Intent(Intent.ACTION_SEND_MULTIPLE)
+			.setType(types.singleOrNull() ?: "*/*")
+			.putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+			.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+			.apply {
+				clipData = android.content.ClipData.newRawUri(null, uris.first()).apply {
+					uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) }
+				}
+			}
 	}
 
 	suspend fun copyTo(document: DocumentItem, target: Uri) {

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -88,6 +89,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -97,6 +99,7 @@ import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.model.isTask
 import com.example.cleannotes.presentation.spaces.DocumentsScreen
+import com.example.cleannotes.presentation.spaces.FileSelectionBar
 import com.example.cleannotes.presentation.spaces.NameDialog
 import com.example.cleannotes.presentation.spaces.NewSheetSheet
 import com.example.cleannotes.presentation.spaces.NoSpaceActions
@@ -168,7 +171,7 @@ fun NotebookScreen(
 	/** Web synchronisation, shown in the menu while the phone is linked. */
 	sync: SyncIndicator? = null,
 	onSync: () -> Unit = {},
-	/** Sends the chosen files to Documentos on the web and says how it went. */
+	/** Sends the chosen files to Archivos on the web and says how it went. */
 	onUploadDocuments: (suspend (List<Uri>) -> String)? = null,
 	spaces: SpacesState = SpacesState(loading = false),
 	spaceActions: SpaceActions = NoSpaceActions,
@@ -241,6 +244,13 @@ fun NotebookScreen(
 		}
 		if (selectedIds.isEmpty()) confirmSelectionDelete = false
 	}
+	var selectedFiles by rememberSaveable { mutableStateOf(listOf<String>()) }
+	var shownFiles by remember { mutableStateOf(listOf<String>()) }
+	val chosenFiles = remember(selectedFiles, spaces.workspace.documents) {
+		spaces.workspace.documents.filter { it.id in selectedFiles }
+	}
+	val choosing = selecting || chosenFiles.isNotEmpty()
+	BackHandler(enabled = active && chosenFiles.isNotEmpty()) { selectedFiles = emptyList() }
 	BackHandler(enabled = active && selecting) {
 		if (!state.deletion.busy) {
 			selectedIds = emptyList(); confirmSelectionDelete = false
@@ -326,7 +336,7 @@ fun NotebookScreen(
 		val sheet = option("Nueva hoja", MindIcons.Table, "Deudas, gastos o una tabla en blanco") { newSheet = true }
 		val file =
 			if (onUploadDocuments != null && linked && !uploading)
-				option("Subir archivo", MindIcons.Upload, "A Documentos, también en la web", upload)
+				option("Subir archivo", MindIcons.Upload, "A Archivos, también en la web", upload)
 			else null
 		val first = when (state.selectedTab) {
 			NotesTab.REMINDERS -> reminder
@@ -353,13 +363,15 @@ fun NotebookScreen(
 	val create = { if (active && !state.deletion.busy) creating = true }
 	// The status bar strip continues the header, so the clock sits on the same surface.
 	val background = MaterialTheme.colorScheme.surface
+	Box(Modifier.fillMaxSize()) {
 	Scaffold(
 		modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
 		containerColor = androidx.compose.ui.graphics.Color.Transparent,
 		contentWindowInsets = WindowInsets.safeDrawing,
 		snackbarHost = { DesignSnackbarHost(snackbar) },
 		topBar = {
-			Column {
+			// Covered while something is selected, so it is not there for TalkBack either.
+			Column(if (choosing) Modifier.clearAndSetSemantics {} else Modifier) {
 				Box(
 					Modifier
 						.fillMaxWidth()
@@ -410,24 +422,11 @@ fun NotebookScreen(
 						},
 				)
 				HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-				if (selecting) NoteSelectionBar(
-					selectedIds.size, !state.deletion.busy,
-					onClose = { selectedIds = emptyList() },
-					onSelectAll = if (state.selectedTab == NotesTab.SEARCH) null else ({
-						selectedIds = (selectedIds + visibleNotes.mapNotNull { it.id }).distinct()
-					}),
-					onDelete = { onClearDeletionError(); confirmSelectionDelete = true },
-					onShare = selectedNote?.let { note -> ({ sharing = note }) },
-					onMove = selectedNote?.takeUnless { it.isReminder }
-						?.let { note -> ({ moving = note; onClearFolderError() }) },
-					onPin = selectedNote?.let { note -> ({ onUpdateNote(note) { it.copy(pinned = !it.pinned) } }) },
-					pinned = selectedNote?.document?.pinned ?: false
-				)
 			}
 		},
 		bottomBar = {
 			// The same row on every tab: the destinations and one button to create anything. While notes are selected both stay in place, just disabled.
-			val enabled = !selecting && active && !state.deletion.busy
+			val enabled = !choosing && active && !state.deletion.busy
 			if (!keyboardVisible) BoxWithConstraints(
 				Modifier
 					.fillMaxWidth()
@@ -536,6 +535,9 @@ fun NotebookScreen(
 
 								selectedTab == NotesTab.DOCUMENTS -> DocumentsScreen(
 									spaces, linked, listEnd, spaceActions, uploading, onUpload = upload, onSettings = onSettings,
+									selected = remember(chosenFiles) { chosenFiles.mapTo(HashSet()) { it.id } },
+									onSelect = { selectedFiles = if (it.id in selectedFiles) selectedFiles - it.id else selectedFiles + it.id },
+									onShown = { shownFiles = it },
 								)
 
 								selectedTab == NotesTab.PROJECTS ->
@@ -619,6 +621,7 @@ fun NotebookScreen(
 													selectionMode = selecting, selected = note.id in selection,
 													containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
 													compact = gridMode,
+													folder = note.folderId?.let(folderNames::get),
 												)
 											}
 											if (visibleNotes.isEmpty())
@@ -647,6 +650,25 @@ fun NotebookScreen(
 				}
 			}
 		}
+	}
+		if (selecting) NoteSelectionBar(
+				selectedIds.size, !state.deletion.busy,
+				onClose = { selectedIds = emptyList() },
+				onSelectAll = if (state.selectedTab == NotesTab.SEARCH) null else ({
+					selectedIds = (selectedIds + visibleNotes.mapNotNull { it.id }).distinct()
+				}),
+				onDelete = { onClearDeletionError(); confirmSelectionDelete = true },
+				onShare = selectedNote?.let { note -> ({ sharing = note }) },
+				onMove = selectedNote?.takeUnless { it.isReminder }
+					?.let { note -> ({ moving = note; onClearFolderError() }) },
+				onPin = selectedNote?.let { note -> ({ onUpdateNote(note) { it.copy(pinned = !it.pinned) } }) },
+				pinned = selectedNote?.document?.pinned ?: false
+			)
+		else if (chosenFiles.isNotEmpty()) FileSelectionBar(
+			chosenFiles, spaceActions,
+			onClose = { selectedFiles = emptyList() },
+			onSelectAll = { selectedFiles = (selectedFiles + shownFiles).distinct() },
+		)
 	}
 }
 
@@ -786,6 +808,8 @@ private fun ReminderCollection(
 							color = MaterialTheme.colorScheme.onSurfaceVariant,
 						)
 					}
+					// Its room stays while selecting, so the text does not reflow.
+					if (doc.reminder != null && selecting) Spacer(Modifier.size(48.dp))
 					if (doc.reminder != null && !selecting)
 						Box {
 							IconButton(onClick = { snoozing = note.id }) {

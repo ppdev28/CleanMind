@@ -24,6 +24,7 @@ import com.example.cleannotes.model.NoteFolder
 import com.example.cleannotes.presentation.notebook.FolderOperation
 import com.example.cleannotes.presentation.ui.design.AppBottomSheet
 import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.presentation.ui.design.RoundedIcons
 
 @Composable
 fun FolderHeader(onManage: () -> Unit) {
@@ -54,26 +55,29 @@ fun FolderFilters(
 	) {
 		FolderChip("Todas", total, selectedId == null, { onSelect(null) }, "Todas las notas")
 		folders.forEach { folder ->
-			FolderChip(folder.name, counts[folder.id] ?: 0, selectedId == folder.id, { onSelect(folder.id) })
+			FolderChip(folder.name, counts[folder.id] ?: 0, selectedId == folder.id, { onSelect(folder.id) }, folder = true)
 		}
 		FolderChip("Sin carpeta", counts[null] ?: 0, selectedId == 0, { onSelect(0) })
 	}
 }
 
 @Composable
-private fun FolderChip(name: String, count: Int, selected: Boolean, onClick: () -> Unit, label: String = name) {
+private fun FolderChip(name: String, count: Int, selected: Boolean, onClick: () -> Unit, label: String = name, folder: Boolean = false) {
 	val colors = MaterialTheme.colorScheme
 	FilterChip(
 		selected = selected,
 		onClick = onClick,
 		modifier = Modifier.semantics { contentDescription = "Abrir carpeta $label" },
 		label = { Text("$name  $count", style = MaterialTheme.typography.bodyMedium) },
+		leadingIcon = if (folder) ({ Icon(RoundedIcons.Folder, null, Modifier.size(18.dp)) }) else null,
 		shape = CircleShape,
 		colors = FilterChipDefaults.filterChipColors(
 			containerColor = colors.surface,
 			labelColor = colors.onSurfaceVariant,
 			selectedContainerColor = colors.onSurface,
+			iconColor = colors.onSurfaceVariant,
 			selectedLabelColor = colors.surface,
+			selectedLeadingIconColor = colors.surface,
 		),
 		border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.surfaceVariant),
 	)

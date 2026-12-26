@@ -8,6 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -103,6 +104,8 @@ fun DesignNoteCard(
 	selectionMode: Boolean = false,
 	selected: Boolean = false,
 	containerColor: Color = MaterialTheme.colorScheme.surface,
+	/** The folder it is kept in, if any. */
+	folder: String? = null,
 ) {
 	val interactions = remember { MutableInteractionSource() }
 	val pressed by interactions.collectIsPressedAsState()
@@ -151,14 +154,38 @@ fun DesignNoteCard(
 					maxLines = 2,
 					overflow = TextOverflow.Ellipsis,
 				)
-				Text("$date · $images", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+				Row(verticalAlignment = Alignment.CenterVertically) {
+					Text("$date · $images", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+					// Among narrow cards there is no column to spare for it, and adding one would move the text.
+					if (compact && selected) Icon(MindIcons.CheckCircle, null, Modifier.size(16.dp), tint = colors.onSurface)
+				}
+				folder?.let { LinkChip(it, RoundedIcons.Folder) }
 			}
-			when {
-				selectionMode -> Checkbox(selected, null, Modifier.size(24.dp))
-				doc.pinned -> Icon(MindIcons.PushPin, stringResource(R.string.note_pinned),
-					Modifier.size(16.dp), tint = colors.onSurfaceVariant)
-				!compact -> Icon(MindIcons.Arrow, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+			// Every sign takes the same room, so selecting never reflows the text.
+			if (!compact || doc.pinned) Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+				when {
+					selectionMode && !compact -> Checkbox(selected, null, Modifier.size(24.dp))
+					doc.pinned -> Icon(MindIcons.PushPin, stringResource(R.string.note_pinned),
+						Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+					!compact -> Icon(MindIcons.Arrow, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+				}
 			}
+		}
+	}
+}
+
+/** Where something belongs, such as its folder. */
+@Composable
+internal fun LinkChip(text: String, icon: ImageVector) {
+	val colors = MaterialTheme.colorScheme
+	Surface(shape = CircleShape, color = colors.surfaceContainer, contentColor = colors.onSurfaceVariant) {
+		Row(
+			Modifier.padding(start = 8.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(4.dp),
+		) {
+			Icon(icon, null, Modifier.size(14.dp))
+			Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
 		}
 	}
 }

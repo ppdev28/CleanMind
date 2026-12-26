@@ -64,10 +64,10 @@ data class DocumentUpload(
         get() =
             listOfNotNull(
                 added.takeIf { it > 0 }?.let {
-                    if (it == 1) "1 archivo subido a Documentos" else "$it archivos subidos a Documentos"
+                    if (it == 1) "1 archivo subido a Archivos" else "$it archivos subidos a Archivos"
                 },
                 reused.takeIf { it > 0 }?.let {
-                    if (it == 1) "1 ya estaba en Documentos" else "$it ya estaban en Documentos"
+                    if (it == 1) "1 ya estaba en Archivos" else "$it ya estaban en Archivos"
                 },
                 failed.takeIf { it.isNotEmpty() }?.let {
                     if (it.size == 1) "No se pudo subir ${it[0]}"
@@ -973,7 +973,7 @@ object SyncEngine {
                 if (workspace == null)
                     report(
                         SyncPhase.ATTENTION,
-                        "Notas sincronizadas. Actualiza la web para sincronizar proyectos, cuentas y documentos.",
+                        "Notas sincronizadas. Actualiza la web para sincronizar proyectos, cuentas y archivos.",
                     )
                 else if (workspace.rejected.isNotEmpty())
                     report(
