@@ -104,7 +104,7 @@ class SpacesUiTest {
 		screenshot("sheets-dark")
 		// The bar always returns to the hub.
 		compose.onNodeWithContentDescription("Espacios").performClick()
-		compose.onNodeWithContentDescription("Documentos, 3 archivos").performClick()
+		compose.onNodeWithContentDescription("Archivos, 3 archivos").performClick()
 		screenshot("documents-dark")
 		compose.onNodeWithText("Favoritos").performClick()
 		compose.onNodeWithText("plano.jpg").assertDoesNotExist()
@@ -116,8 +116,8 @@ class SpacesUiTest {
 		main(dark = false, state = state.copy(workspace = state.workspace.copy(documents = emptyList())), phase = SyncPhase.UNLINKED)
 		compose.onNodeWithText("Vincular con la web").performScrollTo().assertIsDisplayed()
 		screenshot("spaces-light")
-		compose.onNodeWithContentDescription("Documentos, Vincula la web").performScrollTo().performClick()
-		compose.onNodeWithText("Tus documentos viven en la web").assertIsDisplayed()
+		compose.onNodeWithContentDescription("Archivos, Vincula la web").performScrollTo().performClick()
+		compose.onNodeWithText("Tus archivos viven en la web").assertIsDisplayed()
 	}
 
 	@Test
@@ -297,7 +297,7 @@ class SpacesUiTest {
 				)
 			}
 		}
-		compose.onNodeWithText("Subir a Documentos").assertIsDisplayed()
+		compose.onNodeWithText("Subir a Archivos").assertIsDisplayed()
 		screenshot("share-dark")
 		compose.onNodeWithText("Añadir a una nota").performClick()
 		compose.onNode(hasSetTextAction()).performTextInput("pan")
@@ -331,5 +331,66 @@ class SpacesUiTest {
 		assertEquals(1, installs)
 		compose.onNodeWithText("Instalar").performClick()
 		assertEquals(2, installs)
+	}
+
+	private fun picture(color: Int, width: Int, height: Int) =
+		android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888).apply {
+			val canvas = android.graphics.Canvas(this)
+			canvas.drawColor(android.graphics.Color.WHITE)
+			val ink = android.graphics.Paint().apply { this.color = color }
+			for (line in 0..8) canvas.drawRect(30f, 40f + line * 40, width - 30f - line % 3 * 60, 56f + line * 40, ink)
+		}
+
+	private val pictures = object : SpaceActions {
+		val deleted = mutableListOf<String>()
+		var favorites = emptyList<String>()
+		override suspend fun thumbnail(document: DocumentItem) = when (document.id) {
+			"d1" -> picture(0xFF556070.toInt(), 340, 480)
+			"d2" -> picture(0xFF6EA8FE.toInt(), 480, 360)
+			else -> null
+		}
+		override fun deleteDocuments(documents: List<DocumentItem>) { deleted += documents.map { it.id } }
+		override fun favorite(documents: List<DocumentItem>, favorite: Boolean) { favorites = documents.map { "${it.id}=$favorite" } }
+	}
+
+	private fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+
+	@Test
+	fun filesShowPicturesInAListOrAGridAndRememberWhich() {
+		main(initial = NotesTab.DOCUMENTS, actions = pictures)
+		screenshot("files-dark")
+		compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
+		screenshot("files-grid-dark")
+		assertEquals(top("Contrato de alquiler.pdf").top, top("plano.jpg").top, 1f)
+		assertTrue(compose.activity.getSharedPreferences("files_view", 0).getBoolean("grid", false))
+		compose.onNodeWithContentDescription("Buscar por nombre o etiqueta").performTextInput("nada")
+		compose.onNodeWithText("Quitar filtros").performClick()
+		compose.onNodeWithText("plano.jpg").assertIsDisplayed()
+	}
+
+	@Test
+	fun selectingFilesMovesNothingAndActsOnAllOfThem() {
+		main(initial = NotesTab.DOCUMENTS, actions = pictures)
+		for (view in listOf("list", "grid")) {
+			if (view == "grid") compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
+			val before = listOf("Contrato de alquiler.pdf", "plano.jpg").map(::top)
+			compose.onNodeWithText("plano.jpg").performTouchInput { longClick() }
+			compose.onNodeWithText("1 seleccionado").assertIsDisplayed()
+			assertEquals(before, listOf("Contrato de alquiler.pdf", "plano.jpg").map(::top))
+			screenshot("files-selection-$view-dark")
+			compose.onNodeWithContentDescription("Cancelar selección").performClick()
+			assertEquals(before, listOf("Contrato de alquiler.pdf", "plano.jpg").map(::top))
+		}
+		compose.onNodeWithText("plano.jpg").performTouchInput { longClick() }
+		compose.onNodeWithText("Contrato de alquiler.pdf").performClick()
+		compose.onNodeWithContentDescription("Marcar como favoritos").performClick()
+		assertEquals(setOf("d1=true", "d2=true"), pictures.favorites.toSet())
+		compose.onNodeWithText("plano.jpg").performTouchInput { longClick() }
+		compose.onNodeWithContentDescription("Seleccionar visibles").performClick()
+		compose.onNodeWithContentDescription("Eliminar seleccionados").performClick()
+		compose.onNodeWithText("Eliminar 3 archivos").assertIsDisplayed()
+		compose.onNodeWithText("Eliminar").performClick()
+		assertEquals(setOf("d1", "d2", "d3"), pictures.deleted.toSet())
+		compose.onNodeWithContentDescription("Cancelar selección").assertDoesNotExist()
 	}
 }

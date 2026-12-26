@@ -270,4 +270,47 @@ class WorkspaceTest {
 		assertTrue(store.state.value!!.documents.single().favorite)
 		assertEquals("Motivo de la web.", runCatching { library.annotations(id) }.exceptionOrNull()?.message)
 	}
+
+	@Test
+	fun thumbnailsAreMadeOnceAndSpareTheConnection() = kotlinx.coroutines.runBlocking {
+		val context = RuntimeEnvironment.getApplication()
+		var downloads = 0
+		var online = true
+		val server = object : DocumentServer {
+			override suspend fun request(route: String, method: String, body: String?): String? = "{}"
+			override suspend fun download(id: String, target: File): Boolean {
+				downloads++
+				if (!online) throw java.io.IOException("offline")
+				target.writeText("%PDF")
+				return true
+			}
+		}
+		val library = DocumentLibrary(context, WorkspaceStore(context), server)
+		var pages = 0
+		var page: android.graphics.Bitmap? = android.graphics.Bitmap.createBitmap(1200, 1600, android.graphics.Bitmap.Config.ARGB_8888)
+		fun thumbnails() = DocumentThumbnails(context, library) { pages++; page }
+		fun item(end: Int, size: Long = 100, type: String = "application/pdf") =
+			DocumentItem("aaaaaaaa-0000-0000-0000-%012d".format(end), "a.pdf", type, size)
+		val first = thumbnails()
+		assertNull(first.loaded(item(1)))
+		assertEquals(480, first.load(item(1))!!.height)
+		assertNotNull(first.loaded(item(1)))
+		// Another start of the app finds it made.
+		assertNotNull(thumbnails().load(item(1)))
+		assertEquals(1 to 1, downloads to pages)
+		assertNull(first.load(item(2, 9L * 1024 * 1024)))
+		assertNull(first.load(item(3, type = "text/plain")))
+		assertEquals(1, downloads)
+		// One with nothing to show is not tried again.
+		page = null
+		repeat(2) { assertNull(first.load(item(4))) }
+		assertEquals(2 to 2, downloads to pages)
+		online = false
+		assertNull(first.load(item(5)))
+		assertNull(first.load(item(6)))
+		assertEquals(3, downloads)
+		online = true
+		library.delete(item(1).id)
+		assertFalse(File(context.cacheDir, "thumbnails/${item(1).id}.jpg").exists())
+	}
 }

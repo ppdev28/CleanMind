@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import com.example.cleannotes.presentation.navigation.Destination
 import com.example.cleannotes.presentation.ui.design.DesignSnackbarHost
 import com.example.cleannotes.workspace.DocumentAnnotation
+import com.example.cleannotes.workspace.DocumentException
 import com.example.cleannotes.workspace.DocumentItem
 import com.example.cleannotes.workspace.Project
 import com.example.cleannotes.workspace.ProjectLimits
@@ -58,6 +59,38 @@ internal fun spaceActions(
 
 	override fun deleteDocument(document: DocumentItem) = model.attempt { model.library.delete(document.id) }
 	override fun shareDocument(document: DocumentItem) = model.attempt { model.launch(model.library.shareIntent(document)) }
+	/** Goes on with the rest when one fails, and says how many did not make it. */
+	private fun each(documents: List<DocumentItem>, failure: String, action: suspend (DocumentItem) -> Unit) = model.attempt {
+		var done = 0
+		var reason = ""
+		var inARow = 0
+		for (document in documents) try {
+			action(document)
+			done++
+			inARow = 0
+		} catch (e: DocumentException) {
+			reason = e.message.orEmpty()
+			// Without connection each one would wait for its own time-out.
+			if (++inARow == 2) break
+		}
+		val failed = documents.size - done
+		if (failed > 0) model.say("$failure $failed de ${documents.size}. $reason")
+	}
+
+	override fun favorite(documents: List<DocumentItem>, favorite: Boolean) =
+		each(documents.filter { it.favorite != favorite }, "No se pudieron cambiar") { model.library.setFavorite(it.id, favorite) }
+
+	override fun deleteDocuments(documents: List<DocumentItem>) =
+		each(documents, "No se pudieron eliminar") { model.library.delete(it.id) }
+
+	override fun shareDocuments(documents: List<DocumentItem>) = model.attempt {
+		if (documents.any { model.library.cached(it) == null }) model.say("Descargando para compartir…")
+		model.launch(model.library.shareIntent(documents))
+	}
+
+	override fun loadedThumbnail(document: DocumentItem) = model.thumbnails.loaded(document)
+	override suspend fun thumbnail(document: DocumentItem) = model.thumbnails.load(document)
+
 	override fun saveDocument(document: DocumentItem, target: Uri) = model.attempt {
 		model.library.copyTo(document, target)
 		model.say("Guardado en el móvil.")

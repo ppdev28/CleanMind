@@ -82,7 +82,7 @@ fun ShareSheet(
 					if (state.notes.isNotEmpty())
 						DesignRow("Añadir a una nota", MindIcons.Notes, "Al final de una que ya tengas") { choosing = true }
 					if (state.linked && state.files.isNotEmpty())
-						DesignRow("Subir a Documentos", MindIcons.Upload, "También en la web, hasta 64 MB por archivo", onClick = onUpload)
+						DesignRow("Subir a Archivos", MindIcons.Upload, "También en la web, hasta 64 MB por archivo", onClick = onUpload)
 				}
 			}
 		}

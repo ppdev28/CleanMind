@@ -43,7 +43,7 @@ data class ShareState(
 	val files: List<SharedFile> = emptyList(),
 	/** Notes the content can be added to, latest first. */
 	val notes: List<Note> = emptyList(),
-	/** Whether the files can also go to Documentos on the web. */
+	/** Whether the files can also go to Archivos on the web. */
 	val linked: Boolean = false,
 	/** What is being done, while the sheet waits. */
 	val busy: String? = null,
@@ -117,7 +117,7 @@ class ShareViewModel @Inject constructor(
 		)
 	}
 
-	fun upload(onDone: (message: String) -> Unit) = work("Subiendo a Documentos…") {
+	fun upload(onDone: (message: String) -> Unit) = work("Subiendo a Archivos…") {
 		val result = SyncEngine.uploadDocuments(context, content.files)
 		if (result.added + result.reused == 0) throw IllegalArgumentException(result.message)
 		SyncEngine.request(context)

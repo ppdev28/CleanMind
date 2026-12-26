@@ -14,6 +14,7 @@ import com.example.cleannotes.workspace.DocumentException
 import com.example.cleannotes.workspace.DocumentItem
 import com.example.cleannotes.workspace.DocumentLibrary
 import com.example.cleannotes.workspace.DocumentReading
+import com.example.cleannotes.workspace.DocumentThumbnails
 import com.example.cleannotes.workspace.Sheet
 import com.example.cleannotes.workspace.Workspace
 import com.example.cleannotes.workspace.WorkspaceStore
@@ -58,6 +59,7 @@ class WorkspaceViewModel @Inject constructor(
 	@param:ApplicationContext private val context: Context,
 	val store: WorkspaceStore,
 	val library: DocumentLibrary,
+	val thumbnails: DocumentThumbnails,
 	notes: NoteRepository,
 	study: StudyRepository,
 ) : ViewModel() {

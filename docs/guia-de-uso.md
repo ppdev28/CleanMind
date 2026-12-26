@@ -9,8 +9,8 @@ Clean Mind permite guardar ideas y apuntes personales en Android. No necesitas u
 | Cuaderno | Lista de notas agrupadas por fecha de creación, con opción de cuadrícula. |
 | Notas | Notas normales, sin incluir recordatorios.                                               |
 | Recordar | Acceso a la colección de recordatorios. Su pantalla se titula «Recordatorios».           |
-| Espacios | Entrada a Documentos, Proyectos, Cuentas y Estudio, y lo último que has usado.         |
-| Buscar | Resultados en notas, recordatorios, documentos, proyectos, hojas y Estudio.              |
+| Espacios | Entrada a Archivos, Proyectos, Cuentas y Estudio, y lo último que has usado.         |
+| Buscar | Resultados en notas, recordatorios, archivos, proyectos, hojas y Estudio.              |
 | Estudio | Cuadernos, temario, progreso de repaso y apuntes vinculados.                              |
 | Editor | Cabecera con título y propiedades, bloques, estado de guardado y barra de herramientas.  |
 | Ajustes | Apariencia, IA, almacenamiento, bloqueo biométrico , sincronización web y recordatorios. |
@@ -86,13 +86,13 @@ Pulsa la notificación para abrir su nota o **Posponer** (duración configurable
 
 ## Organizar en carpetas
 
-En **Notas** cada carpeta aparece como un chip con su número de notas. Toca el recuento junto al nombre de la carpeta seleccionada para elegir **Todas**, **Fijadas** o **Con imágenes**. El icono de carpeta con **+** abre **Gestionar carpetas**, donde puedes crearlas o renombrarlas. Selecciona una para consultar sus notas; la **Nueva nota** que crees con el **+** va a esa carpeta. Mantén pulsada una nota y abre **Más acciones de selección → Mover a carpeta**. **Sin carpeta** reúne las notas sin asignación. Eliminar una carpeta conserva sus notas. Notas no muestra una barra de búsqueda; utiliza la lupa de la cabecera. Estas carpetas son independientes del directorio de copias TXT de Ajustes. Consulta [Carpetas](carpetas.md).
+En **Notas** cada carpeta aparece como un chip con su icono y su número de notas, y cada nota muestra la carpeta a la que pertenece. Toca el recuento junto al nombre de la carpeta seleccionada para elegir **Todas**, **Fijadas** o **Con imágenes**. El icono de carpeta con **+** abre **Gestionar carpetas**, donde puedes crearlas o renombrarlas. Selecciona una para consultar sus notas; la **Nueva nota** que crees con el **+** va a esa carpeta. Mantén pulsada una nota y abre **Más acciones de selección → Mover a carpeta**. **Sin carpeta** reúne las notas sin asignación. Eliminar una carpeta conserva sus notas. Notas no muestra una barra de búsqueda; utiliza la lupa de la cabecera. Estas carpetas son independientes del directorio de copias TXT de Ajustes. Consulta [Carpetas](carpetas.md).
 
 ## Buscar
 
 Toca la lupa de la cabecera y escribe. Los resultados se agrupan por tipo y los filtros de arriba los reducen a uno solo. La búsqueda:
 
-- Incluye notas, recordatorios, documentos (por nombre o etiqueta), proyectos y sus tareas, hojas y cuadernos.
+- Incluye notas, recordatorios, archivos (por nombre o etiqueta), proyectos y sus tareas, hojas y cuadernos.
 - No distingue mayúsculas y minúsculas.
 - Ignora los espacios al principio y al final de la consulta.
 - Compara fragmentos literales; no implementa búsqueda aproximada ni normalización de tildes.
@@ -102,11 +102,15 @@ El botón de borrar vacía la consulta. Si no hay resultados, prueba con un frag
 
 ## Espacios
 
-**Espacios** reúne Documentos, Proyectos, Cuentas y Estudio. Cada tarjeta resume su contenido y **Seguir por aquí** muestra lo último que has abierto o editado. Dentro de una sección, la flecha vuelve a Espacios.
+**Espacios** reúne Archivos, Proyectos, Cuentas y Estudio. Cada tarjeta resume su contenido y **Seguir por aquí** muestra lo último que has abierto o editado. Dentro de una sección, la flecha vuelve a Espacios.
 
-### Documentos
+### Archivos
 
 Muestra la biblioteca de Clean Mind Web cuando el teléfono está vinculado. Puedes filtrar por tipo o favoritos, ordenar y buscar por nombre o etiqueta. PDF, imágenes, texto y Markdown se abren en la app; el resto, con otra aplicación. En un PDF se recuerda la página y el icono de marcador abre las **Notas de lectura**: marcadores, notas de página y los resaltados hechos en la web.
+
+El botón junto al orden cambia entre **lista** y **cuadrícula**; la app recuerda la vista y el orden. Las imágenes y la primera página de los PDF aparecen como miniatura. Para crearlas, la app descarga con cualquier conexión los archivos de hasta 8 MB que se ven en pantalla; los más grandes muestran su icono hasta que los abres.
+
+Mantén pulsado un archivo para seleccionar varios y marcarlos como favoritos, compartirlos o eliminarlos a la vez.
 
 Los archivos abiertos quedan en la caché del teléfono y se pueden releer sin conexión, hasta que Android la libere. Marcar favoritos, editar, anotar, eliminar o subir archivos necesita conexión. **+ → Subir archivo** admite varios archivos de hasta 64 MB cada uno; un aviso indica cuáles se subieron, cuáles ya estaban y cuáles fallaron.
 
@@ -134,7 +138,7 @@ Cuando Android está vinculado a un servidor compatible, los cuadernos, el temar
 
 ## Eliminar
 
-Mantén pulsada una tarjeta o un recordatorio para seleccionarlo y toca los demás elementos que quieras añadir. La barra muestra el total y ofrece **Seleccionar visibles**, **Eliminar seleccionados** y cancelar. El filtro actual limita qué añade Seleccionar visibles. Confirma **Eliminar selección** en el diálogo; cancelar no borra nada. Un error mantiene la selección para reintentar y los controles se bloquean mientras se completa la operación. Borrar recordatorios cancela sus notificaciones programadas.
+Mantén pulsada una tarjeta o un recordatorio para seleccionarlo y toca los demás elementos que quieras añadir. La barra de selección ocupa el lugar de la cabecera, sin mover el contenido; muestra el total y ofrece **Seleccionar visibles**, **Eliminar seleccionados** y cancelar. El filtro actual limita qué añade Seleccionar visibles. Confirma **Eliminar selección** en el diálogo; cancelar no borra nada. Un error mantiene la selección para reintentar y los controles se bloquean mientras se completa la operación. Borrar recordatorios cancela sus notificaciones programadas.
 
 La eliminación es permanente en la base de datos de la app: no hay papelera ni función de deshacer. Si falla, se muestra un mensaje y la nota sigue disponible para volver a intentarlo.
 
@@ -170,7 +174,7 @@ Las notas se guardan localmente y se pueden consultar sin conexión. Android pue
 2. En Android, abre **Ajustes → Sincronización web** e introduce la dirección de tu servidor. Puedes añadir una segunda dirección en otra línea para alternar entre Tailscale y Wi-Fi local.
 3. Pulsa **Escanear QR** para rellenar los campos con el QR de la web. También puedes escribir las direcciones y el código manualmente. Revisa los campos y pulsa **Vincular** para iniciar el intercambio. El estado muestra cuándo terminó. Puedes pulsar **Sincronizar** para pedir otro.
 
-Las notas, recordatorios, cuadernos, proyectos y hojas se guardan primero en el dispositivo y se intercambian en ambos sentidos cuando hay conexión. La app busca cambios cada 20 segundos en primer plano con el editor cerrado. En segundo plano, Android decide cuándo ejecutar el trabajo periódico. Si se edita la misma nota en ambos lados, el servidor conserva una copia del conflicto. Puedes desvincular el dispositivo desde Android conservando sus notas locales o revocar su acceso desde la web. Un teléfono vinculado puede leer toda la biblioteca de Documentos. Proyectos, Cuentas y Documentos necesitan un servidor actualizado; si no lo está, la app avisa y el resto sigue sincronizando.
+Las notas, recordatorios, cuadernos, proyectos y hojas se guardan primero en el dispositivo y se intercambian en ambos sentidos cuando hay conexión. La app busca cambios cada 20 segundos en primer plano con el editor cerrado. En segundo plano, Android decide cuándo ejecutar el trabajo periódico. Si se edita la misma nota en ambos lados, el servidor conserva una copia del conflicto. Puedes desvincular el dispositivo desde Android conservando sus notas locales o revocar su acceso desde la web. Un teléfono vinculado puede leer toda la biblioteca de Archivos. Proyectos, Cuentas y Archivos necesitan un servidor actualizado; si no lo está, la app avisa y el resto sigue sincronizando.
 
 El historial de pruebas físicas está en [Pruebas](pruebas.md). Consulta la revisión de restauración del editor, FAB desplegable y cuadrícula en [Pruebas](pruebas.md).
 
@@ -217,7 +221,7 @@ Se activa en **Ajustes → Inteligencia artificial** con una clave de Gemini. Ap
 - **Compartir → Clean Mind** acepta texto, enlaces, imágenes y cualquier archivo, uno o varios.
 - Al **seleccionar texto** en otra app, el menú de la selección ofrece **Guardar en Clean Mind**.
 
-La app pregunta dónde guardarlo: en una **nota nueva**, al final de **una que ya tengas** o, si son archivos y el teléfono está vinculado, en **Documentos**. Las imágenes entran en la nota y el resto queda como adjunto (hasta 25 MB cada uno; 64 MB en Documentos). Con el bloqueo activado, primero hay que desbloquear.
+La app pregunta dónde guardarlo: en una **nota nueva**, al final de **una que ya tengas** o, si son archivos y el teléfono está vinculado, en **Archivos**. Las imágenes entran en la nota y el resto queda como adjunto (hasta 25 MB cada uno; 64 MB en Archivos). Con el bloqueo activado, primero hay que desbloquear.
 
 ## Actualizar la app
 

@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.cleannotes.data.attachments.decodeUpright
 import com.example.cleannotes.data.pdf.LocalPdf
 import com.example.cleannotes.data.pdf.readLocalPdf
 import com.example.cleannotes.presentation.ui.components.ScreenTopBar
@@ -71,7 +72,7 @@ internal fun DocumentViewerScreen(document: DocumentItem, reader: DocumentReader
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: Exception) {
-			Loaded.Failed((e as? DocumentException)?.message ?: "No se pudo abrir el documento.")
+			Loaded.Failed((e as? DocumentException)?.message ?: "No se pudo abrir el archivo.")
 		}
 	}
 	var annotations by remember { mutableStateOf<List<DocumentAnnotation>?>(null) }
@@ -93,8 +94,6 @@ internal fun DocumentViewerScreen(document: DocumentItem, reader: DocumentReader
 			ScreenTopBar(document.name, onBack) {
 				if (isPdf) DesignIconButton(MindIcons.Bookmark, "Marcadores y notas de lectura") { notes = true }
 				DocumentMenu(document, actions, onDeleted = onBack) { close ->
-					MenuItem(if (document.favorite) "Quitar de favoritos" else "Marcar como favorito",
-						if (document.favorite) MindIcons.StarFilled else MindIcons.Star) { close(); actions.favorite(document) }
 					MenuItem("Abrir con otra app", MindIcons.OpenInNew) { close(); reader.openExternally(document) }
 				}
 			}
@@ -130,7 +129,7 @@ private fun Notice(text: String, action: String, onAction: () -> Unit) {
 }
 
 @Composable
-private fun Opening() = CircularProgressIndicator(Modifier.semantics { contentDescription = "Abriendo el documento" })
+private fun Opening() = CircularProgressIndicator(Modifier.semantics { contentDescription = "Abriendo el archivo" })
 
 @Composable
 private fun PdfDocument(
@@ -182,13 +181,7 @@ private fun ImageDocument(file: File, name: String, onExternal: () -> Unit) {
 	var failed by remember(file) { mutableStateOf(false) }
 	val bitmap by produceState<Bitmap?>(null, file) {
 		value = withContext(Dispatchers.IO) {
-			runCatching {
-				val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-				BitmapFactory.decodeFile(file.path, bounds)
-				var sample = 1
-				while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 3000) sample *= 2
-				BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
-			}.getOrNull()
+			runCatching { decodeUpright(file, 3000) }.getOrNull()
 		}
 		failed = value == null
 	}
