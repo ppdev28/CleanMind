@@ -36,7 +36,7 @@ Los filtros mostrados corresponden a las clases presentes en el repositorio.
 | --- | --- | --- |
 | `EditNoteViewModelTest` | 29 | Autoguardado sobre la misma fila, plazo máximo escribiendo sin pausa, guardado al pasar a segundo plano, salida inmediata, escritura lenta, fallos y reintento, descarte, eliminación durante una escritura, documentos ilegibles, borradores restaurados sin pisar contenido nuevo, recarga tras cambios externos, carpeta elegida, guardado explícito de recordatorios y nota de solo archivo. |
 | `NotesViewModelTest` | 12 | Filtros y búsqueda, reintento de carga, error de eliminación, detención de observación sin suscriptores y restauración de consulta/pestaña/carpeta, creación de carpetas, fallo/reintento de movimientos y borrado múltiple con error, reintento y bloqueo de envíos duplicados; acceso a notas antiguas archivadas sin reescritura y renovación de búsqueda/metadatos en copias editadas. |
-| `SettingsViewModelTest` | 1 | Conservación del tema persistido cuando falla una escritura y recuperación al reintentar. |
+| `SettingsViewModelTest` | 5 | Conservación del tema persistido cuando falla una escritura y recuperación al reintentar. |
 | `NoteStorageTest` | 6 | Migración 2→4 con SQLite y operaciones de repositorio con IDs estables y orden de consulta; rollback entre bloques de borrado y cancelación de avisos seleccionados. |
 | `FolderStorageTest` | 3 | Migración 3→4 conservando todos los campos; creación/renombrado/borrado, movimientos y guardados obsoletos, duplicados con acentos, carpetas desaparecidas y separación de recordatorios. |
 | `SampleNoteCollectionTest` | 3 | Seis estrofas breves, importación repetida y reintento parcial sin duplicar, conservación de notas/metadatos y reutilización de carpetas existentes. |
@@ -44,22 +44,32 @@ Los filtros mostrados corresponden a las clases presentes en el repositorio.
 | `DestinationTest` | 1 | Serialización y deserialización de destinos con argumentos tipados. |
 | `DateUtilsTest` | 3 | Agrupación de fechas de años distintos, detección de hoy/ayer y reutilización de formatos por hilo con cambio de idioma/zona horaria. |
 | `BlockOpsTest` | 29 | Dividir, unir, borrar, duplicar, mover, soltar, sangrar y convertir bloques sin perder texto; plegables, numeración, pegado y rangos de formato. |
-| `BlockMigrationTest` | 13 | Migración de texto plano, con formato y Markdown: orden, contenido, formato, metadatos, determinismo, idempotencia, serialización y documentos ilegibles. |
+| `BlockMigrationTest` | 14 | Migración de texto plano, con formato y Markdown: orden, contenido, formato, metadatos, determinismo, idempotencia, serialización y documentos ilegibles. |
 | `BlockInterchangeTest` | 7 | Ida y vuelta por Markdown y HTML, HTML de otras apps sin contenido activo, texto que no debe interpretarse y direcciones permitidas. |
-| `BlockEditorControllerTest` | 29 | Deshacer y rehacer, foco, atajos, menús `/` y `@`, referencias, formato, enlaces, código, selección, arrastre y dictado. |
+| `BlockEditorControllerTest` | 31 | Deshacer y rehacer, foco, atajos, menús `/` y `@`, referencias, formato, enlaces, código, selección, arrastre y dictado. |
 | `BlockEditTextTest` | 18 | Campo nativo: composición IME, Intro y Retroceso de teclado táctil y físico, atajos, pegado, estilos, referencias y accesibilidad. |
-| `BlockEditorUiTest` | 32 | Pantalla completa: migración sin escritura, herramientas contextuales, menús, arrastre, selección, propiedades, menú de la nota, bloques avanzados, IA con vista previa, texto grande, nota larga y colocación del menú. |
-| `BlockStorageTest` | 5 | Copia única antes de convertir, fechas y carpeta conservadas, documentos ilegibles intactos, escritura del asistente sobre bloques y exportación. |
-| `EditorAssistTest` | 12 | Envío solo del contenido elegido, permisos y límites, respuestas inválidas, cancelación y aplicación de propuestas sin perder bloques ni referencias. |
+| `BlockEditorUiTest` | 39 | Pantalla completa: migración sin escritura, herramientas contextuales, menús, arrastre, selección, propiedades, menú de la nota, bloques avanzados, IA con vista previa, texto grande, nota larga y colocación del menú. |
+| `BlockStorageTest` | 6 | Copia única antes de convertir, fechas y carpeta conservadas, documentos ilegibles intactos, escritura del asistente sobre bloques y exportación. |
+| `EditorAssistTest` | 14 | Envío solo del contenido elegido, permisos y límites, respuestas inválidas, cancelación y aplicación de propuestas sin perder bloques ni referencias. |
 | `MarkdownCompatibilityTest` | 3 | Estilos, tablas, tareas y código de documentos Markdown, HTML literal y texto legible para buscar y compartir. |
 | `VoiceDictationTest` | 2 | Intent de reconocimiento, resultados cancelados o vacíos, inserción en la selección y deshacer conservando adjuntos. |
-| `AttachmentsAndLinksTest` | 3 | Serialización, historial, copia privada independiente y validación de rutas, extracción de URLs y metadatos HTML. |
-| `AppColorsTest` | 1 | Acento azul acero fijo y contraste de texto/acciones en claro y oscuro. |
+| `AttachmentsAndLinksTest` | 4 | Serialización, historial, copia privada independiente y validación de rutas, extracción de URLs y metadatos HTML. |
+| `AppColorsTest` | 1 | Contraste de texto y acciones de la paleta en claro y oscuro. |
 | `ExampleUnitTest` | 1 | Prueba aritmética de ejemplo del proyecto; no valida funcionalidad de Clean Mind. |
 | `ReminderExportTest` | 5 | Repetición y serialización, programación/recuperación/cancelación de alarmas, TXT UTF-8 y paginación visual de exportación. |
-| `DesignUiTest` | 18 | Capturas locales, privacidad de previews, compartir con pulsación larga, búsqueda y cuadrícula, completado, ajustes, selección de fecha y hora, formulario de recordatorio con confirmación al descartar, carpetas, cabecera que se oculta y reaparece, borrado múltiple, navegación inferior y botón flotante. |
+| `DesignUiTest` | 24 | Capturas locales, privacidad de previews, compartir con pulsación larga, búsqueda y cuadrícula, completado, ajustes, selección de fecha y hora, formulario de recordatorio con confirmación al descartar, carpetas, cabecera que se oculta y reaparece, borrado múltiple, navegación inferior y botón flotante. |
+| `StudyStorageTest` | 4 | Cuadernos, temas, vínculos y migración de Estudio en Room. |
+| `StudyUiTest` | 3 | Recorrido de Estudio y texto grande. |
+| `SpacesUiTest` | 14 | Espacios, archivos en lista y cuadrícula, selección de archivos, tableros, hojas y búsqueda. |
+| `SheetsTest` | 4 | Motor de fórmulas comparado con resultados de la web. |
+| `WorkspaceTest` | 12 | Trabajo sin conexión, archivo dañado, conflictos, archivos y miniaturas. |
+| `SyncEngineTest` | 6 | Intercambio de notas con el servidor y direcciones admitidas. |
+| `StudySyncTest` | 4 | Intercambio de cuadernos y conflictos. |
+| `PairingQrTest` | 5 | Contenido y caducidad del QR de vinculación. |
+| `ShareTest` | 7 | Contenido recibido de otras aplicaciones y su destino. |
+| `AppUpdaterTest` | 8 | Búsqueda, descarga y comprobación de versiones nuevas. |
 
-Total actual: **363 pruebas locales** (360 superadas y 3 omitidas, las de `GeminiLiveTest`, que necesitan una clave); una es el ejemplo aritmético original. La tabla no detalla las clases del asistente, descritas en [Asistente de IA](ia.md). Esta cifra describe la suite actual; no es un porcentaje de cobertura de código.
+Total actual: **450 pruebas locales** (447 superadas y 3 omitidas, las de `GeminiLiveTest`, que necesitan una clave), con la versión 1.10.0; una es el ejemplo aritmético original. La tabla no detalla las clases del asistente, descritas en [Asistente de IA](ia.md). Esta cifra describe la suite actual; no es un porcentaje de cobertura de código.
 
 Las pruebas de ViewModel usan `kotlinx-coroutines-test` para controlar la ejecución y el tiempo virtual. `FakeNoteRepository` permite simular lentitud, errores y cambios observables.
 
@@ -110,12 +120,13 @@ Se creó una carpeta y una nota dentro de ella, se renombró, se movió la nota 
 ## Validación pendiente
 
 - Entrega a aplicaciones receptoras reales desde el selector de compartir.
+- Cambios de la 1.10.0 en Notas (carpeta en cada tarjeta y selección) en un teléfono: solo se han comprobado con pruebas de interfaz.
 - Otras escalas de texto, tamaños de ventana, multiventana y fabricantes adicionales; la rotación, recreación y escala 1.35 se revisaron en el realme.
 - Sesión completa de accesibilidad con lector de pantalla; se verificó el campo nativo del editor en el árbol de accesibilidad y se añadió su regresión.
 - Permisos denegados, reinicio, restricciones de batería y repeticiones durante periodos largos en hardware real.
 - Migración desde una instalación real de la base de datos versión 2, backup y restauración del sistema.
 
-`app/src/androidTest/` contiene dos pruebas instrumentadas: el identificador del paquete y el pegado de una URI de imagen desde el portapapeles real a un campo del editor. La segunda crea una imagen temporal propia, restaura el portapapeles en `finally` y no modifica notas. No constituyen una suite completa de navegación.
+`app/src/androidTest/` contiene nueve pruebas instrumentadas: identificador del paquete, pegado de una imagen desde el portapapeles, visor de PDF, almacén cifrado con Keystore, recorrido del asistente y sincronización con un servidor de prueba en la red local. No constituyen una suite completa de navegación. **Ejecútalas solo en un emulador**: las tareas `connected…` de Gradle desinstalan la app al terminar y borran sus notas.
 
 ## Añadir pruebas útiles
 
@@ -375,3 +386,15 @@ La versión con los cambios no se probó con una clave real: la instalación de 
   - `WorkspaceTest` cubre el trabajo sin conexión, el archivo dañado, los conflictos y las ediciones hechas durante un intercambio.
   - `SpacesUiTest` recorre Espacios, Documentos, tableros, hojas y búsqueda. `undoWaitsForAChangeThatArrivesLate` cubre un fallo visto en el teléfono: **Deshacer** quedaba desactivado tras añadir una fila.
 - **Xiaomi (instalación `.prueba`, compilación release minificada):** con un servidor aparte y datos inventados se vinculó el teléfono, se abrieron un PDF, una imagen y un Markdown, y se marcó una página. Sin conexión se editaron un tablero y una hoja que también cambiaron en la web: al volver se conservaron las dos versiones. Los borrados llegaron a la web y el PDF ya abierto se leyó sin conexión.
+
+## Compartir, actualizar y cabecera · 26 de diciembre de 2026 (1.9.0)
+
+- **Pruebas locales:** 446, 0 fallos y 3 omitidas (Gemini en vivo). Lint debug sin errores.
+- **Xiaomi (instalación `.prueba`):** se guardaron texto, enlaces, archivos y texto seleccionado desde otras aplicaciones. La descarga de una versión nueva, su comprobación y la apertura del instalador funcionaron. Play Protect pidió enviar la app a Google para analizarla; se canceló y se instaló por cable, conservando las notas.
+
+## Archivos, carpetas y selección · 26 de diciembre de 2026 (1.10.0)
+
+- **Pruebas locales:** 450, 0 fallos y 3 omitidas (Gemini en vivo). Lint debug sin errores.
+  - `selectingNotesNeverMovesThem` y su equivalente para archivos comparan la posición de cada elemento antes y durante la selección.
+  - `thumbnailsAreMadeOnceAndSpareTheConnection` cubre la caché, el límite de 8 MB y la pausa tras un fallo.
+- **Xiaomi (instalación `.prueba`, compilación release minificada):** con un servidor aparte y archivos inventados se vieron las miniaturas de una foto, de otra girada por EXIF y de un PDF; un PDF dañado y una imagen de 18 MB mostraron su icono. Se marcaron, compartieron y eliminaron varios archivos a la vez, y los cambios llegaron al servidor.
