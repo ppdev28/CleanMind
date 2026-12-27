@@ -1,10 +1,10 @@
 # Documentación de Clean Mind
 
-Esta documentación describe la implementación del repositorio, incluidos el rediseño de la interfaz y la arquitectura MVVM + UDF. Está escrita en español y distingue las funciones disponibles de las comprobaciones pendientes.
+Esta documentación describe la versión 1.10.0 del repositorio. Está escrita en español y distingue las funciones disponibles de las comprobaciones pendientes.
 
 ## Para usar la aplicación
 
-Empieza por la [guía de uso](guia-de-uso.md). Explica cómo crear y encontrar notas, qué significa el guardado automático y cómo funcionan los recordatorios.
+Empieza por la [guía de uso](guia-de-uso.md). Explica las notas, los recordatorios, Espacios (Archivos, Proyectos, Cuentas y Estudio), la sincronización y las actualizaciones.
 
 ## Para desarrollar
 
@@ -14,19 +14,21 @@ Empieza por la [guía de uso](guia-de-uso.md). Explica cómo crear y encontrar n
 4. Ejecuta las comprobaciones de [Pruebas](pruebas.md).
 5. Sigue [Mantenimiento](mantenimiento.md) al ampliar funcionalidades.
 
-Consulta también [Cambios de Clean Mind](cambios-clean-mind.md) para el estilo compartido, recursos y verificación en Xiaomi.
+## Por temas
 
-Consulta [Carpetas](carpetas.md) para organización y migraciones, y [Movimiento y arranque](movimiento.md) para las transiciones y la splash monocroma.
+| Documento | Contenido |
+| --- | --- |
+| [Editor por bloques](editor.md) | Pantalla de edición, modelo, migración, recuperación y límites. |
+| [Asistente de IA](ia.md) | Gemini: qué datos se envían, permisos y arquitectura. Léelo antes de cambiar `ai/`. |
+| [Carpetas](carpetas.md) | Organización de notas y persistencia. |
+| [Navegación, Inicio y selección](barras-y-editor.md) | Cabecera, barra inferior y selección múltiple. |
+| [Superficies y color](glass-ui.md) | Paleta, contenedores y hojas inferiores. |
+| [Movimiento y arranque](movimiento.md) | Transiciones y splash. |
+| [Ciencia breve](ciencia-breve.md) | Notas de muestra de la variante debug. |
 
-Consulta [Superficies y contraste Material 3](glass-ui.md) para el material compartido y [Ciencia breve](ciencia-breve.md) para las seis notas incluidas en la versión de desarrollo.
+## Historial
 
-Consulta [To Dos · 28 de noviembre](to-dos-28-noviembre.md) para el historial de dictado, adjuntos, enlaces y selección múltiple. Los temas seleccionables de aquella revisión se retiraron posteriormente.
-
-Consulta [Barras, Home y editor](barras-y-editor.md) para la revisión actual de navegación y contraste.
-
-Consulta [Editor por bloques](editor.md) para la pantalla de edición actual, su modelo de datos, la migración, la recuperación y sus límites.
-
-Consulta [Asistente de IA](ia.md) para configurar Gemini y entender qué datos se envían, antes de cambiar el módulo `ai/`.
+[Historial de versiones](cambios-clean-mind.md) resume cada versión publicada. [UI de Figma](figma-ui.md) y [To Dos · 28 de noviembre](to-dos-28-noviembre.md) conservan decisiones de noviembre de 2026 y no describen la interfaz actual.
 
 ## Fuentes de verdad
 
@@ -36,7 +38,7 @@ Consulta [Asistente de IA](ia.md) para configurar Gemini y entender qué datos s
 | SDK, identificador, versión y configuración del módulo | [Configuración de app](../app/build.gradle.kts). |
 | JVM del daemon | [Criterios de JVM](../gradle/gradle-daemon-jvm.properties). |
 | Comportamiento de pantalla | [Código de presentación](../app/src/main/java/com/example/cleannotes/presentation/). |
-| Esquema actual | [Esquema Room 4](../app/schemas/com.example.cleannotes.data.source.NoteDatabase/4.json). |
+| Esquema actual | [Esquema Room 6](../app/schemas/com.example.cleannotes.data.source.NoteDatabase/6.json). |
 | Reglas de transición entre esquemas | [NoteDatabase](../app/src/main/java/com/example/cleannotes/data/source/NoteDatabase.kt). |
 | Comportamientos comprobados | [Pruebas locales](../app/src/test/java/com/example/cleannotes/). |
 

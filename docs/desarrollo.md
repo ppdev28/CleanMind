@@ -13,7 +13,7 @@
 | Android Gradle Plugin | 9.5.3 |
 | JVM del daemon | JetBrains, versión 21 |
 | Bytecode Java/Kotlin | Destino JVM 11 |
-| Versión de la aplicación | `versionCode = 1`, `versionName = "1.0"` |
+| Versión de la aplicación | `versionCode = 15`, `versionName = "1.10.0"` |
 
 La JVM que ejecuta Gradle y el destino del bytecode son ajustes diferentes. La configuración del daemon está en [gradle-daemon-jvm.properties](../gradle/gradle-daemon-jvm.properties); las opciones del compilador están en [app/build.gradle.kts](../app/build.gradle.kts).
 
@@ -63,7 +63,7 @@ Estos comandos no instalan ni abren la aplicación en un teléfono o emulador. C
 | `:app:assembleRelease` | APK release en `app/build/outputs/apk/release/` |
 | `:app:bundleRelease` | AAB en `app/build/outputs/bundle/release/` |
 
-No existe una configuración de firma release en el módulo. Generar un artefacto no implica que esté preparado para publicarse. La variante release activa R8 y reducción de recursos con las reglas optimizadas de Android. Las bibliotecas aportan sus reglas de consumidor; evita reglas globales que impidan la optimización. Comprueba también el APK optimizado en un dispositivo antes de distribuirlo. Referencia: [optimización de aplicaciones Android](https://developer.android.com/topic/performance/app-optimization/enable-app-optimization).
+El módulo no firma la variante release: el APK sale sin firmar y se firma fuera del repositorio. Los pasos están en [Mantenimiento](mantenimiento.md#publicar-una-versión). La variante release activa R8 y reducción de recursos con las reglas optimizadas de Android. Las bibliotecas aportan sus reglas de consumidor; evita reglas globales que impidan la optimización. Comprueba también el APK optimizado en un dispositivo antes de distribuirlo. Referencia: [optimización de aplicaciones Android](https://developer.android.com/topic/performance/app-optimization/enable-app-optimization).
 
 ## Dependencias
 
@@ -76,7 +76,9 @@ Las versiones se centralizan en [libs.versions.toml](../gradle/libs.versions.tom
 | Navegación | Navigation 3 y Kotlin Serialization. |
 | Inyección y generación | Hilt y KSP. |
 | Almacenamiento | Room y Preferences DataStore. |
-| Red del asistente | OkHttp; MockWebServer en pruebas. Véase [Asistente de IA](ia.md). |
+| Red | OkHttp para el asistente, la sincronización y las actualizaciones; MockWebServer en pruebas. |
+| Texto | CommonMark para Markdown y jsoup para HTML pegado y vistas previas de enlaces. |
+| Dispositivo | AndroidX Biometric para el bloqueo y ZXing para leer el QR de vinculación. |
 | Verificación local | JUnit, kotlinx-coroutines-test y Robolectric. |
 
 Las versiones concretas deben consultarse en el catálogo para evitar duplicarlas en documentación que pueda quedar obsoleta. No es necesario actualizar todas las librerías para implementar una funcionalidad.
@@ -91,13 +93,13 @@ Se pueden abrir en el panel de previsualización de Android Studio sin ejecutar 
 
 El flujo [android-build-manual.yml](../.github/workflows/android-build-manual.yml) se inicia manualmente con `workflow_dispatch`. Ejecuta pruebas y permite generar debug, release o ambos; para release también genera un AAB. Publica artefactos del proceso en GitHub Actions, sin desplegar la aplicación en una tienda.
 
-El workflow instala inicialmente JDK 17, mientras que los criterios del daemon solicitan JVM 21. No se ha validado este flujo de CI durante el trabajo local. Al revisarlo, comprueba la resolución de la JVM solicitada y la disponibilidad del SDK; no des por hecho que la instalación inicial de Java determina la JVM del daemon. El workflow actual no tiene un paso explícito de lint.
+El workflow instala inicialmente JDK 17, mientras que los criterios del daemon solicitan JVM 21. Gradle descarga la JVM que falta. Los APK publicados salen de este flujo, con la variante release. No ejecuta lint: hazlo antes en local.
 
 ## Problemas habituales
 
 | Síntoma | Qué comprobar |
 | --- | --- |
-| No se encuentra el SDK | Ruta de `local.properties` e instalación de Platform 36. |
+| No se encuentra el SDK | Ruta de `local.properties` e instalación de Platform 37.1. |
 | Error de JVM o de toolchain | Criterios del daemon y salida de `./gradlew --version`. |
 | Fallo al resolver dependencias | Conectividad, repositorios y versiones del catálogo. |
 | Error de Room tras cambiar una entidad | Versión del esquema, migración registrada y JSON exportado. |
@@ -106,20 +108,18 @@ El workflow instala inicialmente JDK 17, mientras que los criterios del daemon s
 
 No soluciones un error de migración borrando datos como comportamiento de producción. Consulta [Datos y migraciones](datos-y-migraciones.md).
 
-[Índice de documentación](README.md).
-
 
 ### Paleta y hoja de compartir
 
-`Color.kt` define los colores y `Theme.kt` define una paleta de grises con azul acero fijo; `Theme.kt` asigna todos los roles de superficie, contenedores, texto, bordes e inversos para claro y oscuro. Los errores mantienen un color semántico propio. Evita colores literales en pantallas: utiliza `MaterialTheme.colorScheme`. Las variantes XML cubren el arranque y los diálogos nativos de fecha y hora, incluso con apariencia forzada desde Ajustes.
+`Color.kt` define los colores y `Theme.kt` los asigna a los roles de Material 3 en claro y oscuro. Evita colores literales en pantallas: utiliza `MaterialTheme.colorScheme` o `labelTones()`. Los temas XML cubren el arranque y los diálogos nativos de fecha y hora con los mismos valores. Consulta [Superficies y color](glass-ui.md).
 
 `ExportMenu.kt` presenta una hoja inferior con formato seleccionable, vista previa y acciones de compartir, guardar y copiar texto. Incluye previsualizaciones claras, oscuras y a 320 dp con texto grande. Los resultados del selector de archivos conservan una instantánea del documento y el formato solicitado; abrir la hoja de compartir no se considera una entrega confirmada.
 
-La UI activa de la libreta está en `presentation/notebook/NotebookScreen.kt` y los componentes importados en `presentation/ui/design/DesignComponents.kt`. Los wrappers antiguos se conservan para compatibilidad; las nuevas referencias son [UI de Figma](figma-ui.md).
+`NotebookScreen.kt` reúne las pestañas; las pantallas de Espacios están en `presentation/spaces/` y los componentes comunes, en `presentation/ui/design/` y `presentation/ui/components/`.
 
 ## Formato compartido
 
-El estilo sigue `CustomTopBar`: tabuladores de ancho 2 y continuación de 4. `.editorconfig` y `.idea/codeStyles/Project.xml` se comparten en Git. El estado local de Android Studio permanece ignorado.
+El estilo sigue `CustomTopBar`: tabuladores de ancho 2 y continuación de 4. El paquete `sync/` usa cuatro espacios. `.editorconfig` y `.idea/codeStyles/Project.xml` se comparten en Git. El estado local de Android Studio permanece ignorado.
 
 ```bash
 STUDIO_FORMATTER="/ruta/Android Studio.app/Contents/bin/format.sh" ./scripts/format-code.sh
@@ -127,4 +127,6 @@ STUDIO_FORMATTER="/ruta/Android Studio.app/Contents/bin/format.sh" ./scripts/for
 STUDIO_FORMATTER="/ruta/Android Studio.app/Contents/bin/format.sh" ./scripts/format-code.sh -d
 ```
 
-El script aísla la configuración del formateador para poder usarlo con Android Studio abierto. Si se define `KTFMT_JAR`, aplica primero ktfmt con estilo Kotlin. Los iconos se regeneran con `scripts/update_material_icons.py`; consulta [Recursos](../design/README.md).
+El script aísla la configuración del formateador para poder usarlo con Android Studio abierto. Si se define `KTFMT_JAR`, aplica primero ktfmt con estilo Kotlin. Los iconos de `MindIcons.kt` se regeneran con `scripts/update_material_icons.py`; los de la barra inferior y las carpetas están en `RoundedIcons.kt`. Consulta [Recursos](../design/README.md).
+
+[Índice de documentación](README.md).

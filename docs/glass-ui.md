@@ -1,17 +1,32 @@
-# Superficies y contraste de Material 3
+# Superficies y color
 
-La revisión del 25 de noviembre de 2026 adopta la alternativa Material 3 solicitada por el usuario. Sustituye el acabado de cristal anterior: se retiran Haze, la captura de fondos, los reflejos, el ruido y los degradados decorativos. Las superficies no se presentan como una reproducción del material de iOS.
+La app usa superficies opacas de Material 3, sin transparencias, desenfoque ni degradados decorativos: el contraste del texto no depende de lo que haya detrás. La paleta es la misma que la de Clean Mind Web.
 
-`AppSurfaces.kt` centraliza los contenedores tonales y las hojas inferiores. El modo oscuro utiliza cabecera `#141414`, contenido `#0A0A0A`, barra inferior `#1F1F1F`, texto principal `#F5F5F5` y secundario `#D4D4D4`. El tema claro utiliza cabecera `#EEEEEE`, contenido `#FCFCFC`, tarjetas de notas `#E8EBEF`, barra inferior `#EEEEEE` y texto principal `#1C1C1C` y secundario `#525252`. La revisión actual suaviza la separación entre superficies y contornos manteniendo legibilidad. Los estados seleccionados mantienen el acento azul acero.
+## Paleta
 
-Las superficies tonales usan `surfaceContainerLow`. Las barras del editor usan `surfaceContainer` y las tarjetas seleccionadas usan `tertiaryContainer`. Los límites usan los roles de contorno del tema. Los colores se resuelven como superficies Material 3 y no como transparencias que varíen el contraste del texto según el contenido situado detrás.
+`Color.kt` define los valores y `Theme.kt` los asigna a los roles.
 
-Las cabeceras conservan el fondo opaco del tema para impedir superposiciones. En las pestañas del cuaderno, el `TopAppBar` usa `exitUntilCollapsed`: se oculta al desplazarse hacia abajo y reaparece cuando el contenido alcanza su inicio. Invertir la dirección a mitad de la lista no lo muestra. Las pantallas con Volver y el editor mantienen sus cabeceras fijas.
+| Uso | Rol | Oscuro | Claro |
+| --- | --- | --- | --- |
+| Fondo y cabecera | `surface` | `#121316` | `#EEF1F0` |
+| Tarjetas y barra inferior | `surfaceContainerLowest` | `#1E2127` | `#F8F9F9` |
+| Hojas inferiores | `surfaceContainerLow` | `#252830` | `#E8EBEA` |
+| Bordes suaves | `surfaceVariant`, `outlineVariant` | `#2D3037` | `#C9CDCC` |
+| Texto principal | `onSurface` | `#ECEEF2` | `#14121A` |
+| Texto secundario | `onSurfaceVariant` | `#C6CBD3` | `#3D3A45` |
+| Acento: destino activo y botón **+** | `tertiary` | `#6EA8FE` | `#14121A` |
 
-El contenido del cuaderno aplica el padding medido por `Scaffold` y consume esos insets antes de componer listas, cuadrículas y recordatorios. Ese espacio se adapta a la altura visible de la cabecera y mantiene el viewport fuera de las barras. La franja de estado continúa protegida por el color del tema. La fecha de cada grupo conserva su semántica de encabezado y utiliza 16 sp y peso seminegrita.
+Las etiquetas y contadores usan lila y verde mediante `labelTones()`, y los errores conservan su color semántico. No hay selector de paletas ni temas propios. `AppColorsTest` comprueba los contrastes. Los diálogos nativos de fecha y hora y la splash usan los mismos valores desde XML.
 
-`NotebookBottomBar` es una píldora flotante de 64 dp de alto que se centra en la misma fila que el botón `NewNoteFab` de esquinas redondeadas. Su ancho se adapta al espacio disponible. Usa `surfaceContainerHighest` de fondo, `onPrimaryContainer` para los iconos y `outlineVariant` para el borde. Marca la selección con un círculo `primary` y un icono `onPrimary`. El botón del asistente mide 54 dp y se centra encima del de creación, que mide 64 dp. Crear tiene fondo azul acero y el asistente, fondo violeta. Los dos iconos son blancos. El contenido llega hasta el borde inferior. Un fundido de 4 dp llega al 40 % de opacidad detrás de la fila de navegación y creación. Las listas reservan al final la altura real de la zona inferior más 16 dp. El editor mantiene sus herramientas propias.
+## Contenedores
 
-Todas las hojas inferiores de la app pasan por `AppBottomSheet`. El propio `ModalBottomSheet` pinta su contenedor, incluida la separación de navegación del sistema. Así no queda una franja transparente que deje ver la barra de la app por debajo. Se conserva el manejo de insets de Material 3 y se desactiva el scrim adicional de contraste de navegación en la ventana de la hoja desde API 29.
+- `DesignGroup` agrupa filas en un solo bloque con separadores; lo usan Inicio, Espacios y Estudio.
+- `DesignNoteCard` es la tarjeta de Notas. Seleccionada, cambia de fondo y de borde sin mover su contenido.
+- `AppSurfaces.kt` reúne `appSurface`, para bloques sueltos, y `AppBottomSheet`, por la que pasan todas las hojas inferiores. La hoja pinta su propio contenedor, incluida la separación de navegación del sistema, para que no quede una franja transparente.
+- El contenido llega hasta el borde inferior y pasa por detrás de la barra flotante; las listas reservan al final su altura más 16 dp.
 
-Referencias oficiales: [roles de color](https://m3.material.io/styles/color/the-color-system), [barras y desplazamiento](https://developer.android.com/develop/ui/compose/components/app-bars), [insets de Material 3](https://developer.android.com/develop/ui/compose/system/material-insets) y [protección de barras del sistema](https://developer.android.com/develop/ui/compose/system/system-bars).
+La disposición de cabecera y barra está en [Navegación, Inicio y selección](barras-y-editor.md).
+
+Referencias oficiales: [roles de color](https://m3.material.io/styles/color/the-color-system), [barras y desplazamiento](https://developer.android.com/develop/ui/compose/components/app-bars) e [insets de Material 3](https://developer.android.com/develop/ui/compose/system/material-insets).
+
+[Índice de documentación](README.md).

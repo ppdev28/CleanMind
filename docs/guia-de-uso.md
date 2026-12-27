@@ -6,14 +6,14 @@ Clean Mind permite guardar ideas y apuntes personales en Android. No necesitas u
 
 | Zona | Qué muestra                                                                              |
 | --- |------------------------------------------------------------------------------------------|
-| Cuaderno | Lista de notas agrupadas por fecha de creación, con opción de cuadrícula. |
+| Inicio | La fecha, las tareas de hoy y las cuatro últimas notas editadas. |
 | Notas | Notas normales, sin incluir recordatorios.                                               |
 | Recordar | Acceso a la colección de recordatorios. Su pantalla se titula «Recordatorios».           |
 | Espacios | Entrada a Archivos, Proyectos, Cuentas y Estudio, y lo último que has usado.         |
 | Buscar | Resultados en notas, recordatorios, archivos, proyectos, hojas y Estudio.              |
 | Estudio | Cuadernos, temario, progreso de repaso y apuntes vinculados.                              |
 | Editor | Cabecera con título y propiedades, bloques, estado de guardado y barra de herramientas.  |
-| Ajustes | Apariencia, IA, almacenamiento, bloqueo biométrico , sincronización web y recordatorios. |
+| Ajustes | Apariencia, bloqueo biométrico, IA, carpeta de las notas, sincronización web, notificaciones y actualizaciones. |
 
 La barra inferior es una píldora flotante con los iconos de **Inicio, Notas, Recordar y Espacios** (con texto grande se ocultan los nombres). La pestaña activa se distingue por su fondo de alto contraste. La fila es la misma en todas las pestañas: a la derecha de la píldora está el botón **+** (TalkBack lo anuncia como «Crear»), que abre una hoja con **Nueva nota**, **Nuevo recordatorio**, **Nuevo proyecto**, **Nueva hoja** y, con el teléfono vinculado, **Subir archivo**. Primero aparece lo propio de la sección abierta. La cabecera solo tiene la **lupa**, que busca en todo desde cualquier pestaña, y el menú **⋮**. La barra y los botones se ocultan mientras se escribe una búsqueda y vuelven al cerrar el teclado. Durante una selección múltiple, las pestañas y el **+** siguen en su sitio pero desactivados hasta cancelar o completar la selección.
 
@@ -23,7 +23,7 @@ El menú **⋮** es el mismo en todas las pestañas y reúne el **Asistente** (c
 
 ## Bloqueo biométrico
 
-Activa **Bloqueo biométrico** en **Ajustes** y confirma tu identidad en el diálogo de Android. Para activarlo necesitas una huella o un rostro compatible registrado. Después, la app pide desbloqueo al abrirla o al volver de segundo plano, incluso al entrar desde un aviso. Puedes usar la biometría o el PIN, patrón o contraseña del dispositivo. Desactivar el bloqueo también requiere confirmación.
+Activa **Bloqueo biométrico** en **Ajustes** y confirma tu identidad en el diálogo de Android. Para activarlo necesitas una huella o un rostro compatible registrado. Después, la app pide desbloqueo al iniciarla y al volver tras **5 o 10 minutos** en segundo plano, el plazo que elijas debajo del interruptor (5 de forma predeterminada), incluso al entrar desde un aviso. Puedes usar la biometría o el PIN, patrón o contraseña del dispositivo. Desactivar el bloqueo también requiere confirmación.
 
 Con el bloqueo activo se oculta la vista previa en Recientes. En Android 12L y anteriores también se impiden las capturas de la app. El bloqueo protege el acceso a la interfaz; los archivos exportados conservan su formato habitual.
 
@@ -56,15 +56,13 @@ No se garantiza recuperar un borrador tras un cierre forzado o un borrado de dat
 
 ## Editar y consultar
 
-En la lista y la cuadrícula de Cuaderno, las tarjetas se agrupan por día de creación. Encima de cada grupo aparecen la fecha completa, el número de notas y un separador. Las tarjetas muestran el título, el subtítulo si se ha escrito, la fecha de creación y el número de imágenes. Las notas de hoy y ayer muestran esas fechas en palabras. Para leer el cuerpo, abre la nota. La fecha de cada grupo se conserva al editar. Las notas antiguas utilizan la fecha que ya tenían almacenada. Puedes escribir su subtítulo en el editor.
+En **Notas**, las tarjetas aparecen de la editada más recientemente a la más antigua. Muestran el título, el subtítulo si se ha escrito, la fecha de creación («Hoy» y «Ayer» en palabras), el número de imágenes, la carpeta a la que pertenecen y una chincheta si están fijadas. Para leer el cuerpo, abre la nota.
 
 Mantén pulsada una tarjeta para seleccionarla inmediatamente. Toca otras tarjetas para añadirlas o retirarlas de la selección. Con una sola seleccionada, **Más acciones de selección** ofrece **Compartir nota**, **Mover a carpeta** y fijar/desfijar. La pulsación normal fuera de la selección abre la nota.
 
-Toca una tarjeta para abrir su contenido. Los cambios se guardan en la misma nota, manteniendo su identificador. Las colecciones conservan la fecha de última escritura para su orden habitual. Cuaderno ordena las notas por fecha de creación.
+Los cambios se guardan en la misma nota, manteniendo su identificador y su fecha de creación.
 
-Cuaderno abre en una columna por defecto. El menú **⋮** alterna entre **Ver en cuadrícula** y **Ver como lista**. En cuadrícula, las notas fijadas aparecen primero. Tanto las fijadas como las demás se agrupan por fecha de creación, de más reciente a más antigua. Dentro de cada día, cada tarjeta ocupa la columna más corta.
-
-La elección de vista pertenece al estado de cada pestaña. No hay un ajuste global de vista persistido en las preferencias.
+Notas abre en una columna. El menú **⋮** alterna entre **Ver en cuadrícula** y **Ver como lista**. La elección se mantiene mientras la app sigue abierta; no es un ajuste guardado.
 
 ## Crear un recordatorio
 
@@ -93,10 +91,11 @@ En **Notas** cada carpeta aparece como un chip con su icono y su número de nota
 Toca la lupa de la cabecera y escribe. Los resultados se agrupan por tipo y los filtros de arriba los reducen a uno solo. La búsqueda:
 
 - Incluye notas, recordatorios, archivos (por nombre o etiqueta), proyectos y sus tareas, hojas y cuadernos.
-- No distingue mayúsculas y minúsculas.
-- Ignora los espacios al principio y al final de la consulta.
-- Compara fragmentos literales; no implementa búsqueda aproximada ni normalización de tildes.
-- Muestra una explicación inicial cuando la consulta está vacía.
+- También encuentra carpetas y temas de Estudio.
+- No distingue mayúsculas ni tildes.
+- Con varias palabras, busca lo que las contiene todas, en cualquier orden. No corrige errores al escribir.
+- Con el campo vacío muestra lo más reciente.
+- No incluye los apuntes vinculados a un tema de Estudio: se abren desde su tema.
 
 El botón de borrar vacía la consulta. Si no hay resultados, prueba con un fragmento más corto o con otra palabra.
 
@@ -130,11 +129,11 @@ Abre **Espacios → Estudio** y toca **Nuevo cuaderno**. Dale un nombre y, si te
 
 Cada nivel tiene una cabecera con la flecha para volver, el título y un menú **⋮**: el del cuaderno permite editarlo o eliminarlo, y el del tema, renombrarlo o eliminarlo. El botón atrás del sistema también sube un nivel. Dentro del cuaderno, el progreso aparece arriba y, debajo, la tarjeta **Siguiente tema** abre de un toque el primero que aún está por repasar. Usa **Nuevo tema** o **Con IA** para organizar el temario. Cada tema muestra su estado con un círculo (vacío, medio lleno o con un check) y en palabras, junto con el número de apuntes. Su menú permite subirlo, bajarlo, renombrarlo o eliminarlo; con TalkBack, esas mismas acciones están en el menú de acciones de la fila. Dentro de un tema, el estado se cambia con un toque en **Pendiente**, **En curso** o **Repasado**; con texto grande, las tres opciones aparecen como una lista. Al marcarlo como **Repasado**, al final aparece el siguiente tema pendiente.
 
-En cada tema puedes buscar y vincular notas de la biblioteca o escribir un **Nuevo apunte** con el editor. Una nota puede aparecer en varios temas. Al desvincularla o eliminar su tema, la nota sigue en la biblioteca. Si la nota se borra, el tema muestra **Nota no disponible** y permite quitar ese vínculo.
+En cada tema puedes buscar y vincular notas de la biblioteca o escribir un **Nuevo apunte** con el editor. Una nota puede aparecer en varios temas. Mientras está vinculada a alguno, se consulta desde Estudio y no aparece en Inicio, Notas ni Buscar. Al quitar el último vínculo o eliminar el tema, vuelve a la biblioteca general. Si la nota se borra, el tema muestra **Nota no disponible** y permite quitar ese vínculo.
 
 Con Gemini configurado, el botón **Con IA** (que TalkBack anuncia como «Crear cuaderno con IA» o «Añadir temas con IA») prepara un temario editable. Para ampliar uno existente, activa el permiso para consultar notas en Ajustes de IA. Gemini recibe tu petición y, en ese caso, el nombre, el objetivo y los títulos del cuaderno. Los temas nuevos empiezan como **Pendiente**.
 
-Cuando Android está vinculado a un servidor compatible, los cuadernos, el temario, el progreso y los vínculos se sincronizan en ambos sentidos. Puedes seguir editándolos sin conexión. Si el mismo cuaderno cambia a la vez en Web y Android, se conserva una copia del conflicto. Los apuntes siguen formando parte de la biblioteca.
+Cuando Android está vinculado a un servidor compatible, los cuadernos, el temario, el progreso y los vínculos se sincronizan en ambos sentidos. Puedes seguir editándolos sin conexión. Si el mismo cuaderno cambia a la vez en Web y Android, se conserva una copia del conflicto.
 
 ## Eliminar
 
@@ -160,7 +159,7 @@ En Ajustes puedes elegir:
 - **Claro:** fuerza el tema claro.
 - **Oscuro:** fuerza el tema oscuro.
 
-El acento es siempre **azul acero**, adaptado al modo claro u oscuro. Se han retirado el selector de paletas y la creación, edición y eliminación de temas propios. Los diálogos de fecha y hora también utilizan azul acero y siguen el modo de apariencia elegido.
+El modo oscuro usa grises azulados con acento azul suave y el claro, tonos papel con tinta casi negra: la misma paleta que Clean Mind Web. No hay selector de paletas ni temas propios. Los diálogos de fecha y hora siguen el modo elegido.
 
 La selección se aplica al guardarse y se conserva en DataStore. No hay un botón adicional para confirmar los ajustes. Si aparece un error de escritura, vuelve a seleccionar el tema; **Reintentar** vuelve a consultar las preferencias.
 
@@ -175,10 +174,6 @@ Las notas se guardan localmente y se pueden consultar sin conexión. Android pue
 3. Pulsa **Escanear QR** para rellenar los campos con el QR de la web. También puedes escribir las direcciones y el código manualmente. Revisa los campos y pulsa **Vincular** para iniciar el intercambio. El estado muestra cuándo terminó. Puedes pulsar **Sincronizar** para pedir otro.
 
 Las notas, recordatorios, cuadernos, proyectos y hojas se guardan primero en el dispositivo y se intercambian en ambos sentidos cuando hay conexión. La app busca cambios cada 20 segundos en primer plano con el editor cerrado. En segundo plano, Android decide cuándo ejecutar el trabajo periódico. Si se edita la misma nota en ambos lados, el servidor conserva una copia del conflicto. Puedes desvincular el dispositivo desde Android conservando sus notas locales o revocar su acceso desde la web. Un teléfono vinculado puede leer toda la biblioteca de Archivos. Proyectos, Cuentas y Archivos necesitan un servidor actualizado; si no lo está, la app avisa y el resto sigue sincronizando.
-
-El historial de pruebas físicas está en [Pruebas](pruebas.md). Consulta la revisión de restauración del editor, FAB desplegable y cuadrícula en [Pruebas](pruebas.md).
-
-[Índice de documentación](README.md).
 
 ## Escribir con bloques
 
@@ -200,7 +195,7 @@ Las notas anteriores se abren como bloques conservando su contenido y no se modi
 
 ## Fijado
 
-La pulsación larga en una colección abre la selección, donde puedes fijar. En el editor está en **Más opciones**. En la lista, las notas fijadas permanecen en su día. En la cuadrícula de Cuaderno aparecen al principio. También puedes encontrarlas con el filtro **Fijadas**. Las archivadas por versiones anteriores aparecen en las colecciones normales sin reescribir sus datos.
+La pulsación larga en una colección abre la selección, donde puedes fijar. En el editor está en **Más opciones**. Fijar una nota no cambia su posición: la marca con una chincheta y permite encontrarla con el filtro **Fijadas** de Notas. Las archivadas por versiones anteriores aparecen en las colecciones normales sin reescribir sus datos.
 
 ## Dictado, archivos y enlaces
 
@@ -214,8 +209,6 @@ Los enlaces HTTP/HTTPS y `www.` escritos generan hasta cinco tarjetas al final; 
 
 Se activa en **Ajustes → Inteligencia artificial** con una clave de Gemini. Aparecen **Asistente** en el menú **⋮** de todas las pestañas y en el del editor, y **Acciones de IA** en su barra de herramientas. El asistente siempre muestra una vista previa antes de aplicar cambios. Se le puede pedir crear, consultar, cambiar o eliminar notas, tareas, carpetas, etiquetas y el contenido de una nota. Eliminar pide una segunda confirmación porque no hay papelera. Sin conexión o sin cuota, el resto de la app funciona igual. Pasos, privacidad y límites en [Asistente de IA](ia.md).
 
-[Índice de documentación](README.md).
-
 ## Guardar desde otras aplicaciones
 
 - **Compartir → Clean Mind** acepta texto, enlaces, imágenes y cualquier archivo, uno o varios.
@@ -228,3 +221,5 @@ La app pregunta dónde guardarlo: en una **nota nueva**, al final de **una que y
 La app consulta en GitHub si hay una versión nueva, como mucho dos veces al día, al abrirla. Si la hay, aparece un aviso en Inicio y en el menú **⋮**. También se puede buscar en **Ajustes → Buscar actualizaciones**.
 
 **Descargar e instalar** baja el APK, comprueba que ha llegado íntegro y abre el instalador de Android, que siempre pide confirmación. La primera vez hay que permitir a Clean Mind instalar aplicaciones; Android puede reiniciar la app al darlo, y basta con volver a pulsar el botón. Play Protect puede ofrecer analizar la app. Las notas se conservan.
+
+[Índice de documentación](README.md).

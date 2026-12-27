@@ -85,7 +85,7 @@ El campo nativo informa de lo que ocurre; `BlockEditorController` aplica una ope
 
 ## Modelo de datos
 
-Los bloques se guardan **dentro** del documento de cada nota (`Note.content`). Room sigue en el esquema 4.
+Los bloques se guardan **dentro** del documento de cada nota (`Note.content`). El esquema de Room no cambia.
 
 ```text
 NoteDocument
@@ -113,7 +113,7 @@ Block
 4. En el primer guardado de la versión en bloques, el repositorio copia el contenido anterior a `files/note_backups/note-<id>.txt`. Si la copia falla, no se sustituye el original. La copia se escribe una sola vez y se borra al eliminar la nota; no es un historial.
 5. Un documento dañado o de una versión desconocida se muestra como **No se pudo abrir** y el repositorio se niega a sobrescribirlo.
 
-**No instales una versión anterior encima** después de editar notas: esa versión no entiende el formato 2 y mostraría el JSON como texto. Android lo permite mientras `versionCode` no cambie.
+**No instales una versión anterior encima** después de editar notas: esa versión no entiende el formato 2 y mostraría el JSON como texto. Android impide volver a un `versionCode` menor, salvo que se desinstale la app, lo que borra sus notas.
 
 Recuperar una nota en una compilación **debug** (comprobado en el emulador API 35), con la app detenida y sustituyendo `emulator-5554` por la serie y `12` por el ID:
 
@@ -172,6 +172,6 @@ El detalle y los resultados están en [Pruebas](pruebas.md).
 - Consulta y edita las etiquetas en **Más opciones → Tag**. También puedes buscar notas por etiqueta.
 - No hay vista de *backlinks*. El selector de referencias no incluye recordatorios.
 - Los archivos privados sin referencia siguen sin limpieza automática.
-- Sin probar: respuestas reales de Gemini, TalkBack, ratón o escritorio, teléfonos físicos y dispositivos con Android anterior al 15.
+- Sin probar: una sesión completa con TalkBack, ratón o escritorio y versiones antiguas de Android. Lo comprobado en teléfonos está en [Pruebas](pruebas.md).
 
 [Índice de documentación](README.md).

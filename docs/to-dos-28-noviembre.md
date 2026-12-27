@@ -1,6 +1,8 @@
 # To Dos · 28 de noviembre de 2026
 
-Se leyó la nota «To Dos» de la instalación realme y se implementaron sus puntos en este orden. La biometría se añadió en una revisión posterior y se configura desde Ajustes. La nota original se conservó intacta. Los puntos 3 y 5 se retiraron después por petición del usuario: la app utiliza ahora un único acento azul acero. La tabla conserva el historial de la primera implementación.
+> Documento histórico. No describe la interfaz actual.
+
+Se leyó la nota «To Dos» de la instalación realme y se implementaron sus puntos en este orden. La biometría se añadió en una revisión posterior y se configura desde Ajustes. La nota original se conservó intacta. Los puntos 3 y 5 se retiraron después por petición del usuario: la app utiliza una única paleta fija. La tabla conserva el historial de la primera implementación.
 
 | Punto | Resultado | Commit |
 | --- | --- | --- |

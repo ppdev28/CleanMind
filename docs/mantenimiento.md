@@ -14,9 +14,10 @@ Los cambios de comportamiento deben quedar reflejados en las pruebas pertinentes
 | Una regla de edición | `EditNoteUiState`, `EditNoteViewModel`, eventos, pantalla y pruebas del editor. |
 | Una nueva preferencia | Contrato y repositorio de preferencias, modelo, `SettingsViewModel`, UI y prueba de persistencia. |
 | Un destino independiente | `Destination`, enlaces de `NotesApp`, pantalla y prueba de serialización. |
-| Una vista del mismo cuaderno | Estado de `NotesViewModel`, pestañas, `NotebookScreen`, `HomeDashboard` y `NotebookFab`. |
+| Una pestaña o sección de Espacios | `NotesTab`, `NotebookScreen`, `NotebookBottomBar`, `Space` y las opciones de `NoteCreationSheet`. |
+| Un dato de proyectos, hojas o archivos | `workspace/`, su intercambio con la web y `WorkspaceTest`. |
 | Colores o tipografía | `presentation/ui/theme/` y revisión de contraste y tamaños. |
-| Texto visible | `app/src/main/res/values/strings.xml` y guía de uso si afecta al recorrido. |
+| Texto visible | `strings.xml` o la propia pantalla, según dónde esté, y la guía de uso si afecta al recorrido. |
 
 ## Pantallas y estado
 
@@ -30,7 +31,7 @@ No pases contenido completo de notas por navegación ni guardes callbacks de Act
 
 Sigue el procedimiento de [Datos y migraciones](datos-y-migraciones.md). Conserva identificadores al editar y mantén las migraciones ya soportadas.
 
-Si incorporas sincronización, define antes las reglas de identidad, conflictos, borrado y funcionamiento sin conexión. Si incorporas exportación, decide qué datos incluye y cómo se valida una importación. Estos flujos pueden justificar casos de uso de dominio cuando su lógica sea compleja o compartida.
+Si sincronizas un dato nuevo, define antes las reglas de identidad, conflictos, borrado y funcionamiento sin conexión, y comprueba qué ocurre con un servidor antiguo. Si amplías la exportación, decide qué datos incluye y cómo se valida una importación. Estos flujos pueden justificar casos de uso de dominio cuando su lógica sea compleja o compartida.
 
 ## Actualizar dependencias
 
@@ -51,19 +52,27 @@ Los avisos de nuevas versiones no implican por sí solos que la app tenga un fal
 | Capas, navegación o ámbito de estado | [Arquitectura](arquitectura.md). |
 | Modelo, esquema o preferencias | [Datos y migraciones](datos-y-migraciones.md). |
 | Casos de prueba o informes | [Pruebas](pruebas.md). |
+| Versión publicada | [Historial de versiones](cambios-clean-mind.md). |
 
 Los enlaces del repositorio deben ser relativos. No incluyas rutas personales del SDK, credenciales ni instrucciones que dependan del equipo de una persona. No declares verificada una función en dispositivo si solo se ha comprobado con pruebas JVM o lectura de código.
 
-Las capturas de `screenshots/` ilustran el README y corresponden a la versión 1.0.0, tomadas en un emulador con contenido de ejemplo. Actualízalas cuando cambie la interfaz, sin incluir notas personales.
+Las pruebas de interfaz generan capturas con datos inventados en `/tmp/cleanmind-ui-*.png`; una selección se guarda en `docs/ui-preview/`. Las de `screenshots/` son de versiones anteriores. No incluyas notas personales en ninguna.
 
-## Preparar una distribución
+## Publicar una versión
 
-Antes de distribuir una actualización, verifica que la versión de app sea la adecuada, exista una configuración de firma release, las migraciones cubran las instalaciones soportadas y se hayan completado las comprobaciones en Android necesarias para el cambio.
+1. Comprueba pruebas y lint, y prueba en un teléfono lo que dependa de él.
+2. Sube `versionCode` y `versionName` en una rama `release/X.Y.Z`.
+3. Lanza [android-build-manual.yml](../.github/workflows/android-build-manual.yml) sobre esa rama con la variante release y descarga el APK sin firmar.
+4. Alinéalo con `zipalign -P 16 4` y fírmalo con `apksigner`, siempre con la clave de las versiones anteriores. La clave y su contraseña no están en el repositorio.
+5. Comprueba el certificado, el `versionCode` y el SHA-256.
+6. Fusiona en `master` y `develop`, etiqueta `vX.Y.Z` y crea la release en GitHub con el APK firmado y su `.sha256`.
 
-El workflow manual actual genera artefactos; no publica en una tienda. No hay un archivo `LICENSE` en el repositorio en el estado revisado; la documentación no asigna una licencia nueva.
+Las instalaciones desde la 1.9.0 se actualizan solas a partir de esa release. Para que la encuentren tiene que ser la última, con etiqueta `vX.Y.Z`, `versionCode` mayor y el `.apk` adjunto. Consulta [Arquitectura](arquitectura.md#contenido-compartido-y-actualizaciones).
 
-[Índice de documentación](README.md).
+Las tareas `connected…AndroidTest` de Gradle desinstalan la app al terminar y borran sus notas: ejecútalas solo en un emulador. Para probar en un teléfono con la app instalada, usa temporalmente otro `applicationIdSuffix`.
+
+No hay un archivo `LICENSE` en el repositorio; la documentación no asigna una licencia.
 
 La colección de ciencia está en `design/content/science-notes.json`. Solo debug la incorpora una vez; release usa un inicializador vacío. Mantén la importación aditiva y sus pruebas de idempotencia antes de cambiar los ejemplos. Consulta [Ciencia breve](ciencia-breve.md).
 
-Se retiraron las pantallas antiguas sin rutas activas, componentes duplicados, fuentes SF Pro/Lexend sin referencias y 57 textos sin uso. Las previsualizaciones utilizan el cuaderno real. No recuperar esos componentes para cambios nuevos.
+[Índice de documentación](README.md).

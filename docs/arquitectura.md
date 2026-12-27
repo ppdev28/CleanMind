@@ -2,9 +2,9 @@
 
 ## Decisión
 
-Clean Mind utiliza **MVVM con flujo unidireccional de datos (UDF), dos capas y un único módulo Gradle**. La decisión se tomó para el alcance actual: notas locales, carpetas, recordatorios, búsqueda y preferencias de apariencia.
+Clean Mind utiliza **MVVM con flujo unidireccional de datos (UDF), dos capas y un único módulo Gradle**. La decisión se tomó en noviembre de 2026 para notas, carpetas y recordatorios locales, y se mantiene con Estudio, Espacios, la sincronización y el asistente.
 
-La capa de presentación recibe datos mediante repositorios y expone estado a Compose. La capa de datos encapsula Room y DataStore. Los modelos compartidos no dependen de Android.
+La capa de presentación recibe datos mediante repositorios y expone estado a Compose. La capa de datos encapsula Room, DataStore y los archivos privados. Los modelos compartidos no dependen de Android.
 
 | Alternativa | Evaluación para esta app |
 | --- | --- |
@@ -41,29 +41,32 @@ El paquete base es `com.example.cleannotes` dentro de `app/src/main/java/`.
 
 ```text
 com/example/cleannotes/
-├── MainActivity.kt
-├── NotesApplication.kt
-├── model/
-│   ├── Note.kt
-│   └── ThemeMode.kt
+├── MainActivity.kt, NotesApplication.kt
+├── model/              # Nota, documento y bloques (model/blocks), sin Android
 ├── data/
-│   ├── repository/     # Contrato y repositorio de notas
-│   ├── source/         # DAO, entidad, base de datos y migración
-│   └── preferences/    # Contrato y repositorio de preferencias
-├── workspace/          # Proyectos, hojas e índice de documentos: modelos, almacén, motor de fórmulas e intercambio
-├── di/                 # StorageModule y RepositoryModule
+│   ├── repository/     # Contrato y repositorio de notas, copias previas a la migración
+│   ├── source/         # DAO, entidades, base de datos y migraciones
+│   ├── preferences/    # Tema y bloqueo en DataStore
+│   ├── attachments/    # Imágenes y archivos privados
+│   ├── export/, links/, pdf/, reminders/, samples/
+├── study/              # Cuadernos, temas y vínculos (Room)
+├── workspace/          # Proyectos, hojas y archivos: modelos, almacén, fórmulas, miniaturas e intercambio
+├── sync/               # Vinculación por QR, sincronización y ajustes de Clean Mind Web
+├── share/              # Contenido recibido de otras aplicaciones
+├── update/             # Actualizaciones desde GitHub
+├── ai/                 # Asistente de Gemini
+├── text/               # Lectura de documentos Markdown anteriores
+├── di/                 # Módulos de Hilt
 └── presentation/
     ├── navigation/     # Destinos y conexión de pantallas con ViewModels
+    ├── notebook/       # Pestañas, selección y estado de las notas
     ├── spaces/         # Espacios, Archivos, Proyectos, Cuentas y búsqueda
-    ├── notebook/       # Estado y lógica del cuaderno y sus pestañas
+    ├── study/, share/, update/
     ├── ui/
-    │   ├── home/
-    │   ├── search/
-    │   ├── edit_note/
-    │   ├── settings/
-    │   ├── components/
-    │   └── theme/
-    └── util/           # Formato y agrupación de fechas
+    │   ├── home/, folders/, edit_note/, ai/, settings/
+    │   ├── components/, design/   # Cabecera, barra inferior, tarjetas, iconos y superficies
+    │   └── theme/, motion/
+    └── util/           # Fechas
 ```
 
 ## Responsabilidades
@@ -75,13 +78,16 @@ com/example/cleannotes/
 | `NotesApp` | Aplicar el tema, gestionar el back stack, obtener ViewModels y conectar estado y callbacks. |
 | `NotesViewModel` | Observar notas/carpetas, conservar consulta/pestaña/carpeta y gestionar mutaciones y errores. |
 | `EditNoteViewModel` | Cargar una nota, mantener el borrador, coordinar autoguardado y solicitar la salida mediante estado. |
-| `SettingsViewModel` | Observar la apariencia y gestionar fallos de lectura o escritura. |
+| `SettingsViewModel` | Observar la apariencia y el bloqueo biométrico y gestionar fallos de lectura o escritura. |
+| `StudyViewModel` | Cuadernos, temas, progreso y vínculos de Estudio. |
+| `WorkspaceViewModel` | Proyectos, hojas y archivos, y los avisos de sus operaciones. |
 | Pantallas Compose | Representar estado, controlar interacciones visuales locales y emitir callbacks. |
 | `NoteRepository` | Contrato para observar, consultar, guardar y eliminar notas. |
 | `NoteRepositoryImpl` | Validar el título y traducir entre modelos y entidades usando el DAO. |
-| `UserPreferencesRepository` | Contrato de observación y cambio del tema. |
+| `UserPreferencesRepository` | Contrato de observación y cambio del tema y del bloqueo. |
 | `NoteDao` | Consultas y escrituras SQLite mediante Room. |
 | `WorkspaceStore` | Tableros, hojas e índice de documentos en memoria y en `workspace.json`, escrito de forma atómica. Un archivo dañado se aparta, no se sobrescribe. |
+| `SyncEngine` | Vincular el teléfono e intercambiar notas, recordatorios, adjuntos y Estudio con la web; `SyncJob` lo repite en segundo plano. |
 | `WorkspaceSync` | Intercambiar proyectos y hojas con `POST /api/sync/workspace` por revisión y fusionar la respuesta sin perder ediciones hechas mientras tanto. |
 | `DocumentLibrary` | Descargar archivos a la caché y enviar favoritos, cambios y anotaciones. |
 | `DocumentThumbnails` | Crear y conservar en caché las miniaturas de imágenes y PDF, con descargas de hasta 8 MB. |
@@ -98,7 +104,7 @@ Los ViewModels exponen valores inmutables a través de `StateFlow`:
 | --- | --- |
 | `NotesUiState` | Colección completa, carpetas, consulta, pestaña, carpeta seleccionada, carga, errores y operaciones. |
 | `EditNoteUiState` | Título, contenido, tipo, guardado, carga, cierre, cambios y solicitud de salida. |
-| `SettingsUiState` | Tema, carga y presencia de error. |
+| `SettingsUiState` | Tema, bloqueo biométrico, carga y errores. |
 
 Los flujos derivados del repositorio usan `stateIn` con `SharingStarted.WhileSubscribed(5_000)`. La observación se mantiene durante un breve periodo al desaparecer sus suscriptores y después se detiene. Los enlaces recopilan con `collectAsStateWithLifecycle`.
 
@@ -113,11 +119,11 @@ El editor mantiene un `MutableStateFlow` privado porque su estado es principalme
 | Destino | Argumentos |
 | --- | --- |
 | `Notebook` | Ninguno. |
-| `Settings` | Ninguno. |
-| `Editor` | `noteId: Int?`, `isReminder: Boolean`, `quickCapture` y `folderId`. |
-| `Project`, `Sheet`, `Document` | Identificador del elemento. |
+| `Settings`, `AISettings` | Ninguno. |
+| `Editor` | `noteId`, `isReminder`, `quickCapture`, `folderId` y `studyTopicId`. |
+| `Project`, `Sheet`, `Document` | Identificador del elemento; `Project` admite también la tarea que se abre. |
 
-Las pestañas y las secciones de Espacios son vistas del mismo cuaderno, no back stacks independientes. Comparten el ViewModel del destino `Notebook` y conservan por separado su estado visual. Volver desde una sección lleva a Espacios y desde una pestaña secundaria, a Inicio.
+Las pestañas y las secciones de Espacios son vistas del mismo cuaderno, no back stacks independientes. Comparten el ViewModel del destino `Notebook` y conservan por separado su estado visual. Volver desde una sección lleva a Espacios, desde Buscar a la pestaña en la que se abrió y desde otra pestaña a Inicio.
 
 Navigation 3 utiliza `rememberNavBackStack`, un decorador para estado guardable y otro para el ámbito de ViewModel por entrada. El editor recibe sus argumentos mediante la factoría asistida de Hilt. La nota completa no se pasa por navegación.
 
@@ -168,8 +174,6 @@ La revisión arquitectónica del 23 de noviembre de 2026 utilizó estas fuentes 
 - [DataStore](https://developer.android.com/topic/libraries/architecture/datastore).
 - [Migraciones Room](https://developer.android.com/training/data-storage/room/migrating-db-versions).
 
-[Índice de documentación](README.md).
-
 ## Editor por bloques
 
 El cuerpo de una nota es una lista ordenada de bloques (`NoteDocument.blocks`). Las operaciones son funciones puras en `model/blocks`; `BlockEditorController` mantiene una sesión de edición y `BlockEditText`, un EditText nativo por bloque, aporta IME, selección, portapapeles y accesibilidad. El `ViewModel` sigue siendo el responsable de guardar y conserva el historial de deshacer en memoria. El documento no se serializa en cada pulsación. Detalle, alternativas evaluadas y límites en [Editor por bloques](editor.md).
@@ -182,9 +186,9 @@ El editor emite `EnteredDocument`; el formulario de recordatorios mantiene `Ente
 
 `NoteExport` encapsula TXT UTF-8, PDF A4 con saltos de página e imágenes, archivos compartidos en caché y escritura mediante DocumentsContract. El permiso persistente SAF limita el acceso a la carpeta elegida; no se solicitan permisos generales de almacenamiento. `ExportMenu` realiza IO en background. Room sigue siendo la fuente de verdad; las copias TXT no restauran formatos ni adjuntos.
 
-`SyncEngine.phase` publica el estado tipado de la sincronización (`SyncPhase`) junto al texto de `status`; `NotesApp` los pasa a `NotebookScreen` como `SyncIndicator` y `SyncStatusButton` lo muestra en `CustomTopBar`, junto a Ajustes, solo mientras hay vinculación. La paleta obsidiana (`Color.kt`) define el tema oscuro y su inversión en papel define el claro; `res/values*/colors.xml`, los diálogos del sistema y el logo usan los mismos valores.
+`SyncEngine.phase` publica el estado tipado de la sincronización (`SyncPhase`) junto al texto de `status`; `NotesApp` los pasa a `NotebookScreen` como `SyncIndicator`, y `AppMenuButton` los muestra en el menú **⋮** mientras hay vinculación. Un punto sobre el icono avisa de un problema de sincronización o de una versión nueva.
 
-Inicio se presenta con `HomeDashboard` (`ui/home`): una fila de resumen (tareas de hoy completadas y notas, nuevas y vinculadas a hoy), las tareas con aviso para hoy ordenadas por hora y una cuadrícula de 2×2 con las cuatro notas editadas más recientemente. `homeDay()` calcula esos datos a partir de las notas observadas; una nota está «vinculada a hoy» si comparte carpeta con una tarea de hoy. El repositorio conserva la creación dentro del documento independientemente del timestamp de edición. En Inicio la cabecera queda fija; en las demás pestañas `CustomTopBar` se oculta al descender y solo reaparece al llegar al inicio; `NotebookBottomBar` concentra la navegación y abre `NoteCreationSheet` para crear notas o recordatorios. Ajustes expone de nuevo apariencia y almacenamiento directamente.
+Inicio se presenta con `HomeDashboard` (`ui/home`): la fecha, las tareas con aviso para hoy ordenadas por hora y las cuatro notas editadas más recientemente. `homeDay()` calcula esos datos a partir de las notas observadas. En Inicio la cabecera queda fija; en las demás pestañas `CustomTopBar` se oculta al descender y reaparece al llegar al inicio.
 
 ## Recordatorios como tareas
 
@@ -192,18 +196,22 @@ Inicio se presenta con `HomeDashboard` (`ui/home`): una fila de resumen (tareas 
 
 Las carpetas usan la misma capa de datos, con `FolderEntity` y una clave externa de nota. Su operación expone carga, error y revisión de persistencia; las hojas solo confirman al completarse la escritura. `AppMotion` centraliza las transiciones y el contenedor guardable de pestañas conserva el scroll durante el cambio de vista. Consulta [Carpetas](carpetas.md) y [Movimiento](movimiento.md).
 
-`AppSurfaces.kt` centraliza las superficies tonales Material 3 y las hojas inferiores. El fondo se dibuja uniformemente desde el tema; ya no se captura ni se desenfoca mediante Haze. Las carpetas y las notas comparten una cuadrícula perezosa con spans distintos, y lista/cuadrícula usan contenedores separados durante el fundido. La colección científica se inicializa desde una implementación exclusiva de debug; el código release no añade ejemplos.
+`AppSurfaces.kt` centraliza las superficies tonales Material 3 y las hojas inferiores. El fondo se dibuja uniformemente desde el tema; no se captura ni se desenfoca. En Notas, los filtros de carpeta y las tarjetas comparten una cuadrícula escalonada, y lista y cuadrícula usan contenedores separados durante el fundido. La colección científica se inicializa desde una implementación exclusiva de debug; el código release no añade ejemplos.
 
 
 ## Compatibilidad con documentos anteriores
 
-`BlockMigration` convierte en memoria el texto plano, el texto con formato y las notas Markdown. Abrirlas no escribe; el primer guardado conserva una copia del contenido anterior. `MarkdownText` y `MarkdownRendering` siguen leyendo documentos antiguos para búsqueda y exportación. El esquema Room continúa en versión 4.
+`BlockMigration` convierte en memoria el texto plano, el texto con formato y las notas Markdown. Abrirlas no escribe; el primer guardado conserva una copia del contenido anterior. `MarkdownText` y `MarkdownRendering` siguen leyendo documentos antiguos para búsqueda y exportación. Los bloques no cambiaron el esquema de Room.
 
-`NotebookBottomBar` presenta Inicio, Notas, Recordar, Buscar y Estudio como iconos seleccionables en una píldora flotante. `NewNoteFab` (el **+**, que abre `NoteCreationSheet`) se coloca a su derecha en la misma fila en todas las pestañas, de modo que la fila nunca cambia de forma; durante una selección ambos se desactivan en lugar de ocultarse. `CustomTopBar` tiene solo la búsqueda y `AppMenuButton`, el menú con el asistente, la vista, la sincronización, la actualización y Ajustes. `NotebookScreen` suma el margen inferior del Scaffold al final de cada lista para dejar espacio bajo el último elemento. El estado de pestaña sigue perteneciendo a NotesViewModel. Buscar solicita foco con un contador de petición. La creación de recordatorios está en la cabecera de su colección. Se retira NotebookFab.
+`NotebookBottomBar` presenta Inicio, Notas, Recordar y Espacios en una píldora flotante; las secciones de Espacios mantienen marcado Espacios. `NewNoteFab` (el **+**, que abre `NoteCreationSheet`) se coloca a su derecha en la misma fila en todas las pestañas. `CustomTopBar` tiene solo la búsqueda y `AppMenuButton`, con el asistente, la vista, la sincronización, la actualización y Ajustes. `NotebookScreen` suma el margen inferior del Scaffold al final de cada lista para dejar espacio bajo el último elemento. El estado de pestaña pertenece a `NotesViewModel`. Buscar solicita foco con un contador de petición.
+
+Al seleccionar varias notas o archivos, `SelectionBar` se dibuja encima de la cabecera, con su misma altura y la franja de estado incluida, así que el contenido no se desplaza. La fila inferior se desactiva sin ocultarse, y tarjetas y filas reservan siempre el espacio de la casilla.
+
+`NoteLibrary` lee de una sola vez las notas y su pertenencia a Estudio. `NotesUiState` recibe solo `generalNotes`: los apuntes vinculados a un tema no aparecen en Inicio, Notas ni Buscar.
 
 ## Extensiones de To Dos · 28 de noviembre de 2026
 
-Se conserva MVVM + UDF. `UserPreferencesRepository` expone únicamente el modo claro/oscuro/sistema, `SettingsViewModel` lo observa y `NotesApp` lo aplica. `Theme.kt` contiene dos esquemas estáticos de Material 3 con acento azul acero. Se retiraron los modelos, flujos, callbacks, pantallas y generación dinámica de paletas. Una migración de limpieza retira las dos claves antiguas sin alterar el modo de apariencia ni otras preferencias.
+Se conserva MVVM + UDF. `UserPreferencesRepository` expone el modo claro/oscuro/sistema y el bloqueo biométrico; `SettingsViewModel` los observa y `NotesApp` los aplica. `Theme.kt` contiene dos esquemas estáticos de Material 3, con la misma paleta que la web. Se retiraron los modelos, flujos, callbacks, pantallas y generación dinámica de paletas. Una migración de limpieza retira las dos claves antiguas sin alterar el modo de apariencia ni otras preferencias.
 
 `VoiceDictation` delega en `RecognizerIntent` mediante Activity Result y entrega texto al editor; no persiste ni graba audio en la app. `NoteFiles` realiza IO de adjuntos privados. `LinkPreviews` encapsula obtención y caché de metadatos HTML mediante jsoup; Compose solicita y presenta resultados en una corrutina cancelable, con una tarjeta de dominio como fallback. El guardado sigue pasando por `EnteredContent` al ViewModel.
 
@@ -222,7 +230,7 @@ El editor no conserva un modo de concentración ni expone acciones de archivo.
 
 ## Limpieza y trabajo reutilizado
 
-`visibleNotes` es la única proyección de filtros y búsqueda; `NotebookScreen` la memoriza por colección, pestaña, carpeta, consulta y filtro. Esa misma colección alimenta las tarjetas y Seleccionar visibles. Los conteos por carpeta, los IDs seleccionados y la ordenación de recordatorios se calculan al cambiar sus entradas. `NotesUiState` evita almacenar tres listas derivadas que repetían este trabajo.
+`visibleNotes` es la única proyección de filtros por pestaña y carpeta; `NotebookScreen` la memoriza por sus entradas. Buscar usa un índice propio (`searchIndex`) con todos los tipos de contenido, sin distinguir tildes. Esa misma colección alimenta las tarjetas y Seleccionar visibles. Los conteos por carpeta, los IDs seleccionados y la ordenación de recordatorios se calculan al cambiar sus entradas. `NotesUiState` evita almacenar tres listas derivadas que repetían este trabajo.
 
 Cada instancia inmutable de `Note` decodifica su `document` y obtiene su `searchableText` de forma perezosa. Una copia editada crea sus propias cachés; no se guardan en Room ni forman parte de igualdad o serialización. La búsqueda conserva compatibilidad con documentos Markdown y nombres de adjuntos. Los formateadores de fecha se reutilizan por hilo y se renuevan al cambiar idioma o zona horaria.
 
@@ -237,3 +245,9 @@ El borrado individual y múltiple comparten `deleteNotes`, con transacción del 
 `ShareActivity` recibe `SEND`, `SEND_MULTIPLE` y `PROCESS_TEXT`, y reenvía el contenido a `MainActivity` con el permiso de lectura de los archivos; así se abre en la ventana de la app y detrás de su bloqueo. Solo admite URI `content://`. `ShareViewModel` lo guarda hasta que el usuario elige destino en `ShareSheet`; si algo falla, borra las copias que haya hecho.
 
 `AppUpdater` lee la última release de GitHub, descarga su `.apk` solo de ese repositorio y comprueba el tamaño, el SHA-256 que publica GitHub, el identificador y que `versionCode` sea mayor. Después abre el instalador de Android, que exige la misma firma. Para que una release llegue a los móviles debe ser la última, con etiqueta `vX.Y.Z`, `versionCode` mayor y el APK firmado adjunto.
+
+## Miniaturas de archivos
+
+`DocumentThumbnails` busca primero en memoria y después en `cacheDir/thumbnails`. Si no existe, usa el archivo ya descargado o, hasta 8 MB, lo descarga con cualquier conexión. Prepara dos a la vez, a 480 px como máximo, y tras un fallo de conexión espera 30 segundos. Los PDF se dibujan en `PdfRenderService`, un proceso aislado; `OrientedImages` aplica la orientación EXIF. Los archivos sin imagen posible conservan su icono.
+
+[Índice de documentación](README.md).
