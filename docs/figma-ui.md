@@ -1,5 +1,7 @@
 # UI de Figma
 
+> Documento histórico de noviembre de 2026. La interfaz actual se describe en [Navegación, Inicio y selección](barras-y-editor.md) y [Superficies y color](glass-ui.md).
+
 Rama de trabajo: `feat/figma-complete-ui`.
 
 Referencia: [Clean Mind, archivo de Figma](https://www.figma.com/design/qokv6yTT5e72bxduDmq7AV/Sin-t%C3%ADtulo).

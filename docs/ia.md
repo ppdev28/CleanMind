@@ -73,7 +73,7 @@ Escritura (solo crean propuestas): `create_note`, `update_note`, `edit_note_cont
 
 Gemini no recibe las longitudes máximas de texto ni los límites de lista superiores a 40 elementos: se explican en la descripción y se comprueban al recibir la respuesta. Con un límite de 300 elementos, la API rechazaba las acciones del editor con un error 400 («too many states for serving»).
 
-Cada herramienta declara un esquema JSON, valida los argumentos y comprueba permisos; `ActionExecutor` vuelve a comprobarlos al guardar. La búsqueda usa la misma regla que la pantalla Buscar (`Note.matches`).
+Cada herramienta declara un esquema JSON, valida los argumentos y comprueba permisos; `ActionExecutor` vuelve a comprobarlos al guardar. `search_notes` compara el texto con `Note.matches`, que no distingue mayúsculas pero sí tildes; la pantalla Buscar usa un índice propio que ignora ambas.
 
 ## Qué se envía
 

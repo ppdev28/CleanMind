@@ -2,7 +2,16 @@
 
 ## Fuentes de verdad
 
-Room conserva las notas guardadas. Preferences DataStore conserva el modo de apariencia claro, oscuro o del sistema. Los estados de pantalla son representaciones o borradores de esos datos, no almacenes alternativos permanentes.
+| Dato | Almacén |
+| --- | --- |
+| Notas, recordatorios, carpetas y Estudio | Room (`notes_db`) |
+| Proyectos, hojas e índice de archivos | `filesDir/workspace.json` |
+| Tema, bloqueo biométrico y ajustes de IA | Preferences DataStore |
+| Vinculación con la web y correspondencias | `noBackupFilesDir/cleanmind-sync.json` |
+| Imágenes y adjuntos de notas | `filesDir/note_images` y `filesDir/note_files` |
+| Archivos abiertos, miniaturas, exportaciones y APK descargados | `cacheDir`; Android puede borrarlos |
+
+Los estados de pantalla son representaciones o borradores de esos datos, no almacenes alternativos permanentes.
 
 ## Modelo de nota
 
@@ -22,10 +31,10 @@ No hay columnas independientes de creación, vencimiento, etiqueta o estado comp
 ## Persistencia Room
 
 - Base de datos: `notes_db`.
-- Tablas: `note` y `folder`.
-- Versión actual: **4**.
-- Esquema exportado: [4.json](../app/schemas/com.example.cleannotes.data.source.NoteDatabase/4.json).
-- Orden: `timestamp DESC, id DESC`.
+- Tablas: `note`, `folder`, `study_notebook`, `study_topic`, `study_note_link` y `study_sync_revision`.
+- Versión actual: **6**.
+- Esquema exportado: [6.json](../app/schemas/com.example.cleannotes.data.source.NoteDatabase/6.json).
+- Orden de las notas: `timestamp DESC, id DESC`.
 - Columna de tipo: `isReminder INTEGER NOT NULL DEFAULT 0`.
 
 `NoteEntity` contiene las anotaciones de Room y los mapeos. `NoteDao` realiza las operaciones SQL. `NoteRepositoryImpl` valida el título y expone modelos `Note` a presentación.
@@ -66,19 +75,31 @@ Tras la migración, escribir `Remember` en una nota normal no cambia su tipo.
 
 | Base de datos de partida | Tratamiento |
 | --- | --- |
-| Sin base de datos | Room crea el esquema 4. |
-| Esquema 2 | Se aplican `MIGRATION_2_3` y `MIGRATION_3_4`. |
-| Esquema 3 | Se aplica `MIGRATION_3_4`; las notas conservan sus campos y empiezan sin carpeta. |
-| Esquema 4 | Se abre sin transformación de versión. |
+| Sin base de datos | Room crea el esquema 6. |
+| Esquema 2 | Se aplican `MIGRATION_2_3` y las siguientes. |
+| Esquema 3 | Se aplica `MIGRATION_3_4` y las siguientes; las notas conservan sus campos y empiezan sin carpeta. |
+| Esquema 4 | Se aplican `MIGRATION_4_5` y `MIGRATION_5_6`; las notas no cambian. |
+| Esquema 5 | Se aplica `MIGRATION_5_6`. |
+| Esquema 6 | Se abre sin transformación de versión. |
 | Otra versión sin ruta registrada | No hay una migración implementada que garantice su apertura. |
 
-La migración está registrada en `StorageModule`. No hay fallback de migración destructiva. En caso de una versión no soportada, hay que implementar y comprobar la transición antes de distribuir una actualización; no se debe borrar la base de datos como solución automática.
+Las migraciones están registradas en `StorageModule`. No hay fallback de migración destructiva. En caso de una versión no soportada, hay que implementar y comprobar la transición antes de distribuir una actualización; no se debe borrar la base de datos como solución automática.
 
-El repositorio conserva los esquemas exportados 3 y 4. La prueba de migración recrea la tabla anterior a partir de su estructura conocida; no se incluye un JSON histórico de la versión 2.
+El repositorio conserva los esquemas exportados 3 a 6. La prueba de migración recrea la tabla anterior a partir de su estructura conocida; no se incluye un JSON histórico de la versión 2.
 
 ## Migración de la versión 3 a la 4
 
 Añade carpetas con nombres únicos y una clave externa nullable en las notas. La migración reconstruye `note` conservando exactamente los campos anteriores y crea el índice de pertenencia. `ON DELETE SET NULL` conserva las notas al eliminar su carpeta. El guardado lee la pertenencia actual dentro de una transacción para evitar que un borrador obsoleto deshaga movimientos. Consulta [Carpetas](carpetas.md).
+
+## Migraciones de la versión 4 a la 6
+
+La versión 5 añade Estudio: cuadernos, temas y vínculos con notas, sin tocar `note`. Al eliminar un cuaderno o un tema se eliminan sus vínculos, nunca las notas. Un vínculo guarda el ID y la fecha de creación de la nota, porque SQLite puede reutilizar un ID; no tiene clave externa, de modo que una nota borrada sigue apareciendo como no disponible.
+
+La versión 6 añade lo necesario para sincronizar Estudio: identificadores del servidor en temas y vínculos, y `study_sync_revision`, que recuerda la última revisión de cada cuaderno incluso después de borrarlo.
+
+## Proyectos, hojas y archivos
+
+`WorkspaceStore` mantiene en memoria y en `workspace.json` los tableros, las hojas y el índice de archivos. La escritura es atómica, y un archivo dañado se aparta en lugar de sobrescribirse. El contenido de los archivos no se guarda ahí: se descarga a la caché al abrirlos o, hasta 8 MB, para crear su miniatura. La vista y el orden de Archivos se guardan en las preferencias `files_view`.
 
 ## Preferencias
 
@@ -87,12 +108,12 @@ Añade carpetas con nombres únicos y una clave externa nullable en las notas. L
 | Elemento | Valor |
 | --- | --- |
 | Nombre de DataStore | `user_preferences` |
-| Clave | `theme` |
-| Formato del valor | Nombre del enum como cadena. |
-| Valor cuando falta la clave o no se reconoce | `SYSTEM` |
+| Clave del tema | `theme`, con el nombre del enum como cadena. |
+| Claves del bloqueo | `biometric_lock_enabled` y `biometric_lock_delay_minutes` (5 o 10). |
+| Tema cuando falta la clave o no se reconoce | `SYSTEM` |
 | Origen migrado | SharedPreferences `appearance`. |
 
-`DataStoreUserPreferencesRepository` ofrece un flujo de tema y una operación suspendida de escritura. La instancia de DataStore se define una sola vez mediante la extensión de contexto y se proporciona con Hilt.
+`DataStoreUserPreferencesRepository` ofrece un flujo de preferencias y operaciones suspendidas de escritura. La instancia de DataStore se define una sola vez mediante la extensión de contexto y se proporciona con Hilt.
 
 `SharedPreferencesMigration` traslada la preferencia del archivo anterior. Un fallo de lectura o escritura se comunica al estado de ajustes. Un error de escritura no debe interpretarse como confirmación de una nueva selección persistida.
 
@@ -111,7 +132,7 @@ La restauración de estado depende del ciclo de vida de Android. No equivale a u
 
 ## Almacenamiento y copias del sistema
 
-El manifiesto declara `INTERNET` para las vistas previas de enlaces y la sincronización opcional con Clean Mind Web. Las notas siguen en Room y pueden guardarse y consultarse sin conexión. Tras vincular un servidor, Android guarda el token y las correspondencias entre notas locales y remotas en `noBackupFilesDir`. Compartir texto delega la entrega en la aplicación que elijas.
+El manifiesto declara `INTERNET` para las vistas previas de enlaces, la sincronización opcional con Clean Mind Web, el asistente y la búsqueda de versiones nuevas en GitHub, y `REQUEST_INSTALL_PACKAGES` para abrir el instalador de Android. Las notas siguen en Room y pueden guardarse y consultarse sin conexión. Tras vincular un servidor, Android guarda el token y las correspondencias entre notas locales y remotas en `noBackupFilesDir`. Compartir texto delega la entrega en la aplicación que elijas.
 
 La configuración actual tiene `android:allowBackup="true"` y referencia archivos de reglas de backup y extracción. Esos archivos no implementan una política personalizada completa de inclusión/exclusión. Esta configuración permite la participación del sistema en copias o transferencias según su funcionamiento y ajustes; no es correcto prometer que los datos nunca puedan salir del dispositivo.
 
@@ -127,24 +148,22 @@ La app no añade cifrado de las notas a nivel de aplicación ni un mecanismo pro
 6. Comprueba migración, lectura y escrituras posteriores con datos representativos.
 7. Actualiza este documento y las pruebas.
 
-[Índice de documentación](README.md).
-
 ## Contenido enriquecido
 
-`NoteDocument` conserva texto, rangos de formato, nombres de imágenes, ajustes globales de espaciado, `subtitle` opcional y `reminder` opcional. `backgroundColor` se conserva para leer documentos anteriores pero no se aplica: toda nota sigue el tema. Se serializa como JSON precedido por un marcador de formato versión 1 dentro de `Note.content`; no cambia el esquema Room 4. El texto antiguo sin marcador se lee literalmente. Las tarjetas, búsqueda y compartir utilizan la proyección de texto legible.
+`NoteDocument` conserva texto, rangos de formato, nombres de imágenes, ajustes globales de espaciado, `subtitle` opcional y `reminder` opcional. `backgroundColor` se conserva para leer documentos anteriores pero no se aplica: toda nota sigue el tema. Se serializa como JSON precedido por un marcador de formato versión 1 dentro de `Note.content`; no cambia el esquema de Room. El texto antiguo sin marcador se lee literalmente. Las tarjetas, búsqueda y compartir utilizan la proyección de texto legible.
 
 Los adjuntos viven en `filesDir/note_images`. El documento conserva nombres relativos, no rutas absolutas ni permisos temporales externos. Un FileProvider no exportado concede acceso temporal a la cámara y a los TXT/PDF de `cacheDir/exports` al compartir. Las imágenes se normalizan a JPEG; la transparencia y los metadatos originales no se conservan. Se limita la resolución durante la importación para reducir uso de memoria.
 
 No hay aún recolección automática de archivos huérfanos al eliminar una nota o quitar una imagen. No deben borrarse inmediatamente mientras puedan estar referenciados por un borrador o el historial de deshacer.
 
 
-La carpeta adicional se guarda como URI SAF en `note_export`, con permiso persistente. Las configuraciones activas se indexan en `scheduled_reminders` para recuperar alarmas sin abrir Room durante un broadcast. Ninguna de estas adiciones cambia el esquema Room 4. El manifiesto declara POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM y RECEIVE_BOOT_COMPLETED; no solicita acceso global al almacenamiento.
+La carpeta adicional se guarda como URI SAF en `note_export`, con permiso persistente. Las configuraciones activas se indexan en `scheduled_reminders` para recuperar alarmas sin abrir Room durante un broadcast. Ninguna de estas adiciones cambia el esquema de Room. El manifiesto declara POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM y RECEIVE_BOOT_COMPLETED; no solicita acceso global al almacenamiento.
 
 `subtitle` se guarda en el documento con valor predeterminado vacío: no cambia Room ni extrae texto del cuerpo de las notas antiguas. La búsqueda y las exportaciones TXT/PDF lo incluyen. Deshacer/rehacer del cuerpo conserva los metadatos editados por separado.
 
-La rama Figma añade campos opcionales `pinned`, `archived`, `reminderCompleted` y `checklist` al documento. Los documentos anteriores se leen con valores predeterminados sin cambiar Room 4. Las listas de casillas se buscan y exportan como texto; los ID de cada elemento se conservan al editar.
+La rama Figma añade campos opcionales `pinned`, `archived`, `reminderCompleted` y `checklist` al documento. Los documentos anteriores se leen con valores predeterminados sin cambiar Room. Las listas de casillas se buscan y exportan como texto; los ID de cada elemento se conservan al editar.
 
-`createdAt` es opcional en documentos antiguos. Al guardar, el repositorio conserva primero el valor persistido, después usa el timestamp anterior como referencia para notas legadas, y finalmente el timestamp de inserción para notas nuevas. La agenda usa `createdAt ?: timestamp`; la columna `timestamp` continúa representando la última escritura.
+`createdAt` es opcional en documentos antiguos. Al guardar, el repositorio conserva primero el valor persistido, después usa el timestamp anterior como referencia para notas legadas, y finalmente el timestamp de inserción para notas nuevas. Las tarjetas muestran `createdAt ?: timestamp`; la columna `timestamp` continúa representando la última escritura.
 
 ## Compatibilidad del cambio de marca
 
@@ -153,16 +172,16 @@ El nombre visible y el proyecto Gradle pasan a Clean Mind. Se mantienen el paque
 
 ## Documentos Markdown · 26 de noviembre de 2026
 
-El contenido incorpora `markdown: Boolean = false` y `textAlignment: Int = 0` como campos opcionales del documento JSON. Room continúa en versión 4. Los lectores siguen aceptando documentos anteriores y texto sin marcador. La apertura proyecta el texto antiguo para editarlo, sin ejecutar una escritura. El primer cambio conserva casillas, imágenes, subtítulo, creación, fijado, archivo y recordatorio, y guarda la fuente Markdown. El interlineado y la alineación global son metadatos de presentación; TXT utiliza texto legible y no constituye una copia restaurable de estos ajustes.
+El contenido incorpora `markdown: Boolean = false` y `textAlignment: Int = 0` como campos opcionales del documento JSON. El esquema de Room no cambia. Los lectores siguen aceptando documentos anteriores y texto sin marcador. La apertura proyecta el texto antiguo para editarlo, sin ejecutar una escritura. El primer cambio conserva casillas, imágenes, subtítulo, creación, fijado, archivo y recordatorio, y guarda la fuente Markdown. El interlineado y la alineación global son metadatos de presentación; TXT utiliza texto legible y no constituye una copia restaurable de estos ajustes.
 
 
 La corrección posterior retira el editor Markdown. Los campos `markdown` y `textAlignment` se conservan para leer notas ya almacenadas; el editor por bloques las convierte según el apartado siguiente. Las casillas y los adjuntos mantienen sus identificadores.
 
 ## Temas y adjuntos · 28 de noviembre de 2026
 
-Los temas seleccionables se retiraron. `RetiredThemePreferencesMigration` elimina `palette` y `custom_palettes` de las instalaciones anteriores, incluso si el JSON antiguo es inválido. Conserva `theme` y cualquier otra preferencia; no requiere cambiar el esquema Room ni reescribir notas. Los colores azul acero se definen en código y no se guardan como preferencias.
+Los temas seleccionables se retiraron. `RetiredThemePreferencesMigration` elimina `palette` y `custom_palettes` de las instalaciones anteriores, incluso si el JSON antiguo es inválido. Conserva `theme` y cualquier otra preferencia; no requiere cambiar el esquema Room ni reescribir notas. Los colores se definen en código y no se guardan como preferencias.
 
-`NoteDocument.files` es una lista opcional de `NoteFile(name, displayName, mimeType, size)`, vacía en documentos anteriores. Room permanece en versión 4. Los archivos se copian a `filesDir/note_files` con nombres UUID `.bin`; el nombre visible se conserva por separado. FileProvider concede acceso temporal al abrirlos. No se solicitan permisos globales de almacenamiento. El historial del cuerpo conserva archivos, imágenes y los demás metadatos editados por separado.
+`NoteDocument.files` es una lista opcional de `NoteFile(name, displayName, mimeType, size)`, vacía en documentos anteriores. El esquema de Room no cambia. Los archivos se copian a `filesDir/note_files` con nombres UUID `.bin`; el nombre visible se conserva por separado. FileProvider concede acceso temporal al abrirlos. No se solicitan permisos globales de almacenamiento. El historial del cuerpo conserva archivos, imágenes y los demás metadatos editados por separado.
 
 `cacheDir/link_previews` contiene metadatos de hasta cinco URLs por nota: caducan después de un día si se resolvieron y cinco minutos si fallaron. Cada solicitud limita respuesta, tiempo y redirecciones. Esta caché no es una fuente de verdad y el sistema puede eliminarla.
 
@@ -171,7 +190,7 @@ El borrado múltiple divide los IDs en bloques de 900 dentro de una sola transac
 
 La revisión posterior de barras y editor retira el archivo de la interfaz. `archived` sigue leyéndose para conservar los documentos anteriores, pero deja de filtrar las colecciones. No requiere migración ni modificación de filas existentes.
 
-Las propiedades derivadas `Note.document` y `Note.searchableText` son cachés por instancia inmutable para lectura y búsqueda. No son columnas de Room ni campos del documento, y no cambian el esquema 4. Copiar una nota editada inicia nuevas cachés.
+Las propiedades derivadas `Note.document` y `Note.searchableText` son cachés por instancia inmutable para lectura y búsqueda. No son columnas de Room ni campos del documento, y no cambian el esquema. Copiar una nota editada inicia nuevas cachés.
 
 ## Datos del asistente de IA
 
@@ -179,7 +198,7 @@ No cambian el esquema de Room. Preferences DataStore guarda las claves `ai_*`: a
 
 ## Documentos por bloques · 29 de noviembre de 2026
 
-`NoteDocument` admite `blocks` y `tags` como campos opcionales. Al leer documentos antiguos se ignora su campo `icon`. Con `blocks` presente, el contenido se escribe con el prefijo `CleanMind:document:2` y los campos `text`, `marks`, `images`, `checklist`, `markdown` y `textAlignment` quedan vacíos; `files` sigue siendo la lista de adjuntos. `TextMark` añade `url` y `target` para enlaces y referencias. Room permanece en versión 4.
+`NoteDocument` admite `blocks` y `tags` como campos opcionales. Al leer documentos antiguos se ignora su campo `icon`. Con `blocks` presente, el contenido se escribe con el prefijo `CleanMind:document:2` y los campos `text`, `marks`, `images`, `checklist`, `markdown` y `textAlignment` quedan vacíos; `files` sigue siendo la lista de adjuntos. `TextMark` añade `url` y `target` para enlaces y referencias. El esquema de Room no cambia.
 
 La conversión es perezosa, determinista e idempotente. Antes del primer guardado en bloques se copia el contenido anterior a `filesDir/note_backups/note-<id>.txt`; la copia no se actualiza y se borra con la nota. Los documentos ilegibles no se sobrescriben. El procedimiento de recuperación y la advertencia sobre volver a versiones anteriores están en [Editor por bloques](editor.md#migración-y-recuperación).
 
