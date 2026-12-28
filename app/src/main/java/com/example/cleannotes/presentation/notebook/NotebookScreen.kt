@@ -168,6 +168,10 @@ fun NotebookScreen(
 	/** Inside a study notebook, which shows its own way back. */
 	studyNested: Boolean = false,
 	studyContent: @Composable (Dp) -> Unit = {},
+	/** Mind Unload destination content and subtle pending badge. */
+	unloadContent: @Composable (Dp) -> Unit = {},
+	unloadPendingCount: Int = 0,
+	onQuickUnload: (() -> Unit)? = null,
 	/** Web synchronisation, shown in the menu while the phone is linked. */
 	sync: SyncIndicator? = null,
 	onSync: () -> Unit = {},
@@ -390,6 +394,7 @@ fun NotebookScreen(
 							onTabSelected(NotesTab.SEARCH)
 							searchFocusRequest++
 						}),
+					onQuickUnload = onQuickUnload.takeIf { state.selectedTab != NotesTab.SEARCH && state.selectedTab != NotesTab.UNLOAD },
 					onBack = goBack.takeIf {
 						state.selectedTab == NotesTab.SEARCH ||
 							state.selectedTab.isSection && !(state.selectedTab == NotesTab.STUDY && studyNested)
@@ -411,6 +416,7 @@ fun NotebookScreen(
 					title =
 						when (state.selectedTab) {
 							NotesTab.HOME -> stringResource(R.string.notebook)
+							NotesTab.UNLOAD -> stringResource(R.string.unload_title)
 							NotesTab.NOTES -> stringResource(R.string.notes)
 							NotesTab.REMINDERS -> "Recordatorios"
 							NotesTab.SPACES -> stringResource(R.string.spaces)
@@ -450,6 +456,7 @@ fun NotebookScreen(
 						onTabSelected = { tab -> onQueryChange(""); onTabSelected(tab) },
 						modifier = Modifier.weight(1f, fill = false),
 						enabled = enabled,
+						unloadPendingCount = unloadPendingCount,
 					)
 					NewNoteFab(create, folderName = folderName, enabled = enabled)
 				}
@@ -525,6 +532,8 @@ fun NotebookScreen(
 										bottomSpace = listEnd,
 										notice = homeNotice,
 									)
+
+								selectedTab == NotesTab.UNLOAD -> unloadContent(listEnd)
 
 								selectedTab == NotesTab.STUDY -> studyContent(listEnd)
 

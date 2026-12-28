@@ -19,6 +19,8 @@ import com.example.cleannotes.data.source.NoteEntity
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.model.WebPdfReference
 import com.example.cleannotes.model.folderNameKey
+import com.example.cleannotes.unload.UnloadStore
+import com.example.cleannotes.unload.UnloadSync
 import com.example.cleannotes.workspace.WorkspaceStore
 import com.example.cleannotes.workspace.exchange
 import dagger.hilt.EntryPoint
@@ -47,6 +49,8 @@ interface SyncDatabaseEntry {
     fun database(): NoteDatabase
 
     fun workspace(): WorkspaceStore
+
+    fun unload(): UnloadStore
 }
 
 internal class WebPdfDownloadException(val reason: Reason) : IOException() {
@@ -146,6 +150,15 @@ object SyncEngine {
 
     fun configuredUrls(context: Context): String =
         runCatching { read(context).optString("urls") }.getOrDefault("")
+
+    /** Returns `(urls, token)` when this device is linked, or null otherwise. */
+    internal fun linkedConfig(context: Context): Pair<String, String>? =
+        runCatching {
+            val state = read(context)
+            val urls = state.optString("urls").trim()
+            val token = state.optString("token").trim()
+            if (urls.isNotEmpty() && token.isNotEmpty()) urls to token else null
+        }.getOrNull()
 
     fun install(app: Application) {
         if (configured(app)) report(SyncPhase.IDLE, "Vinculado. Pendiente de sincronizar.")
@@ -970,6 +983,10 @@ object SyncEngine {
                         if (e.status !in listOf(403, 404, 405)) throw e
                         null
                     }
+                // Best-effort Mind Unload sync: never breaks notes, workspace, or study sync.
+                runCatching {
+                    UnloadSync.sync(urls, token, entry(context).unload())
+                }
                 if (workspace == null)
                     report(
                         SyncPhase.ATTENTION,

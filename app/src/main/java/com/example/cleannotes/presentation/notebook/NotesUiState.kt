@@ -9,6 +9,7 @@ import com.example.cleannotes.model.NoteFolder
  */
 enum class NotesTab {
 	HOME,
+	UNLOAD,
 	NOTES,
 	REMINDERS,
 	SPACES,

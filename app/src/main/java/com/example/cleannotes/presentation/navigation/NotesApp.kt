@@ -61,6 +61,9 @@ import com.example.cleannotes.presentation.ui.settings.SettingsScreen
 import com.example.cleannotes.presentation.ui.settings.SettingsViewModel
 import com.example.cleannotes.presentation.ui.theme.CleanMindTheme
 import com.example.cleannotes.sync.SyncEngine
+import com.example.cleannotes.unload.QuickUnloadSheet
+import com.example.cleannotes.unload.UnloadScreen
+import com.example.cleannotes.unload.UnloadViewModel
 import com.example.cleannotes.workspace.toCsv
 
 @Composable
@@ -170,6 +173,9 @@ fun NotesApp(
 								val spaces by workspaceViewModel.state.collectAsStateWithLifecycle()
 								val studyViewModel = hiltViewModel<StudyViewModel>()
 								val studying by studyViewModel.state.collectAsStateWithLifecycle()
+								val unloadViewModel = hiltViewModel<UnloadViewModel>()
+								val unloadState by unloadViewModel.uiState.collectAsStateWithLifecycle()
+								var showQuickUnload by rememberSaveable { mutableStateOf(false) }
 								val syncMessage by SyncEngine.status.collectAsStateWithLifecycle()
 								val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
 								AIAssistantHost(
@@ -244,7 +250,32 @@ fun NotesApp(
 												onAISettings = { open(Destination.AISettings) },
 											)
 										},
+										unloadPendingCount = unloadState.pendingCount,
+										onQuickUnload = { showQuickUnload = true },
+										unloadContent = { bottomSpace ->
+											UnloadScreen(
+												state = unloadState,
+												bottomSpace = bottomSpace,
+												onDraftChange = unloadViewModel::updateDraft,
+												onCapture = { text, mode -> unloadViewModel.captureThought(text, mode) },
+												onEditThought = unloadViewModel::editThought,
+												onArchiveThought = unloadViewModel::archiveThought,
+												onDeleteThought = unloadViewModel::deleteThought,
+												onOrganize = { unloadViewModel.organizeWithAI() },
+												onApplyProposal = unloadViewModel::applyProposal,
+												onSync = unloadViewModel::syncNow,
+												onDismissMessages = unloadViewModel::dismissMessages,
+											)
+										},
 									)
+									if (showQuickUnload) {
+										QuickUnloadSheet(
+											onDismiss = { showQuickUnload = false },
+											onCapture = { text, mode ->
+												unloadViewModel.captureThought(text, mode, clearDraft = false)
+											},
+										)
+									}
 								}
 							}
 							entry<Destination.Project> { destination ->
@@ -435,6 +466,7 @@ fun NotesApp(
 private fun NotesTab.assistantScreen() =
 	when (this) {
 		NotesTab.HOME -> AIScreen.HOME
+		NotesTab.UNLOAD -> AIScreen.HOME
 		NotesTab.NOTES -> AIScreen.NOTES
 		NotesTab.REMINDERS -> AIScreen.REMINDERS
 		NotesTab.SEARCH -> AIScreen.SEARCH
