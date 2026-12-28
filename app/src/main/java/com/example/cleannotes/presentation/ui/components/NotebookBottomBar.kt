@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -23,15 +24,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cleannotes.R
 import com.example.cleannotes.presentation.notebook.NotesTab
+import com.example.cleannotes.presentation.ui.design.MindIcons
 import com.example.cleannotes.presentation.ui.design.RoundedIcons
 
-private val BarTabs = listOf(NotesTab.HOME, NotesTab.NOTES, NotesTab.REMINDERS, NotesTab.SPACES)
+private val BarTabs = listOf(NotesTab.HOME, NotesTab.UNLOAD, NotesTab.NOTES, NotesTab.REMINDERS, NotesTab.SPACES)
 
 /** From this font scale the names no longer fit under their icons, so TalkBack keeps them alone. */
 private const val LargeText = 1.3f
 
 /**
- * Four named destinations in a floating pill beside the create button. A section of Espacios
+ * Five named destinations in a floating pill beside the create button. A section of Espacios
  * keeps Espacios marked, and touching it goes back to the hub.
  */
 @Composable
@@ -40,6 +42,7 @@ fun NotebookBottomBar(
 	onTabSelected: (NotesTab) -> Unit,
 	modifier: Modifier = Modifier,
 	enabled: Boolean = true,
+	unloadPendingCount: Int = 0,
 ) {
 	val colors = MaterialTheme.colorScheme
 	val current = if (selectedTab.isSection) NotesTab.SPACES else selectedTab
@@ -53,24 +56,29 @@ fun NotebookBottomBar(
 		shadowElevation = 6.dp,
 	) {
 		Row(
-			Modifier.widthIn(max = 340.dp).fillMaxWidth().padding(4.dp).selectableGroup(),
+			Modifier.widthIn(max = 360.dp).fillMaxWidth().padding(4.dp).selectableGroup(),
 			horizontalArrangement = Arrangement.SpaceBetween,
 		) {
 			BarTabs.forEach { tab ->
 				val label = when (tab) {
 					NotesTab.HOME -> stringResource(R.string.notebook)
+					NotesTab.UNLOAD -> stringResource(R.string.nav_unload)
 					NotesTab.NOTES -> stringResource(R.string.notes)
 					NotesTab.REMINDERS -> stringResource(R.string.nav_reminders)
 					else -> stringResource(R.string.spaces)
 				}
 				val icon = when (tab) {
 					NotesTab.HOME -> RoundedIcons.Home
+					NotesTab.UNLOAD -> MindIcons.EditNote
 					NotesTab.NOTES -> RoundedIcons.Note
 					NotesTab.REMINDERS -> RoundedIcons.Bell
 					else -> RoundedIcons.Spaces
 				}
 				val selected = current == tab
 				val tint = (if (selected) colors.tertiary else colors.onSurfaceVariant).copy(alpha = if (enabled) 1f else 0.38f)
+				val tabDescription = if (tab == NotesTab.UNLOAD && unloadPendingCount > 0) {
+					"$label, $unloadPendingCount"
+				} else label
 				Column(
 					Modifier.weight(1f).height(48.dp)
 						.clip(RoundedCornerShape(16.dp))
@@ -81,11 +89,21 @@ fun NotebookBottomBar(
 							role = Role.Tab,
 							onClick = { onTabSelected(tab) },
 						)
-						.semantics { contentDescription = label },
+						.semantics { contentDescription = tabDescription },
 					verticalArrangement = Arrangement.Center,
 					horizontalAlignment = Alignment.CenterHorizontally,
 				) {
-					Icon(icon, null, Modifier.size(22.dp), tint = tint)
+					Box(contentAlignment = Alignment.TopEnd) {
+						Icon(icon, null, Modifier.size(22.dp), tint = tint)
+						if (tab == NotesTab.UNLOAD && unloadPendingCount > 0) {
+							Box(
+								Modifier
+									.size(6.dp)
+									.clip(CircleShape)
+									.background(colors.tertiary)
+							)
+						}
+					}
 					if (named) Text(
 						label,
 						Modifier.clearAndSetSemantics {},
