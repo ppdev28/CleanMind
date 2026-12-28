@@ -20,7 +20,7 @@ internal fun visibleNotes(state: NotesUiState, filter: String): List<Note> {
 	val folderId = folder?.takeUnless { it == 0 }
 	return state.allNotes.filter { note ->
 		when (state.selectedTab) {
-			NotesTab.SPACES, NotesTab.DOCUMENTS, NotesTab.PROJECTS, NotesTab.SHEETS, NotesTab.STUDY, NotesTab.SEARCH -> false
+			NotesTab.UNLOAD, NotesTab.SPACES, NotesTab.DOCUMENTS, NotesTab.PROJECTS, NotesTab.SHEETS, NotesTab.STUDY, NotesTab.SEARCH -> false
 			NotesTab.HOME -> !note.isReminder
 			NotesTab.REMINDERS -> note.isPendingTask
 			NotesTab.NOTES -> {

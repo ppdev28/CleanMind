@@ -28,6 +28,8 @@ fun CustomTopBar(
 	/** Opens the search of everything; absent while searching. */
 	onSearch: (() -> Unit)? = null,
 	searchEnabled: Boolean = true,
+	/** Optional discreet quick-capture action for Mind Unload. */
+	onQuickUnload: (() -> Unit)? = null,
 	/** The way back from a section, with where it leads. */
 	onBack: (() -> Unit)? = null,
 	backLabel: String = "Volver",
@@ -64,6 +66,11 @@ fun CustomTopBar(
 			}
 		},
 		actions = {
+			onQuickUnload?.let { capture ->
+				IconButton(onClick = capture, enabled = searchEnabled, modifier = Modifier.size(48.dp)) {
+					Icon(MindIcons.Add, stringResource(R.string.unload_quick_title))
+				}
+			}
 			onSearch?.let { open ->
 				IconButton(onClick = open, enabled = searchEnabled, modifier = Modifier.size(48.dp)) {
 					Icon(MindIcons.Search, stringResource(R.string.search))
