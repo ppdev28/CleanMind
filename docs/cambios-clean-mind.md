@@ -4,6 +4,7 @@ Resumen de las versiones publicadas. El detalle está en las [releases de GitHub
 
 | Versión | Fecha | Cambios principales |
 | --- | --- | --- |
+| 1.11.0 | 28 dic 2026 | Mind Unload: captura rápida, inbox cronológico y propuestas de organización con IA sincronizadas con la web. |
 | 1.10.0 | 26 dic 2026 | Documentos pasa a llamarse Archivos, con cuadrícula, miniaturas y selección múltiple. Carpeta visible en cada nota. La selección ya no mueve el contenido. Iconos redondeados en la barra inferior. |
 | 1.9.0 | 26 dic 2026 | Guardar desde otras aplicaciones. Actualizaciones desde la propia app. Cabecera con lupa y un único menú. |
 | 1.8.0 | 25 dic 2026 | Espacios: archivos de la web, proyectos y cuentas. Búsqueda en todo. Paleta igual que la de la web. |
