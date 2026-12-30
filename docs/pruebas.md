@@ -69,7 +69,9 @@ Los filtros mostrados corresponden a las clases presentes en el repositorio.
 | `SyncOutboxTest` | 4 | Ciclo `PENDING → IN_FLIGHT → ACKNOWLEDGED`, `RETRYABLE_ERROR` con backoff exponencial, `CONFLICT` y sustitución limpia de ID en `captureQuick`. |
 | `SyncWorkerTest` | 3 | `SyncWorker` (`Result.success()`/`Result.retry()`), programación periódica y encolado one-time de `WorkManager` con `NetworkType.CONNECTED`. |
 | `SyncTokenStoreTest` | 4 | Ausencia de `"token"` en claro en `cleanmind-sync.json`, migración perezosa con verificación de lectura, protección ante fallo de verificación y borrado en `disconnectNow`. |
-| `ContractParityTest` | 7 | Paridad exacta de parsers, serializers y flujos reales de Android frente a las 7 *golden fixtures* OpenAPI 3.1 en `app/src/test/resources/contracts/`. |
+| `ContractParityTest` | 8 | Paridad exacta de parsers, serializers y flujos reales de Android frente a las 8 *golden fixtures* OpenAPI 3.1 en `app/src/test/resources/contracts/` (incluida `sync-ai.json`). |
+| `CentralAIClientTest` | 4 | Cliente central OkHttp: `/api/sync/ai/status`, `testConnection`, streaming NDJSON (`heartbeat`/`delta`/`done` con `toolCalls`, `providerState` opaco y `usage`), `503 ai_unavailable`, `401`/`403`/`429`, evento `error`, desconexión y timeout. |
+| `CentralAIRoutingTest` | 7 | Enrutamiento `AUTO`, `CENTRAL_ONLY`, `LOCAL_BYOK`, fallback BYOK antes de texto solo con clave local, sin fallback tras texto o en `401`/`403`/`429`, confirmación obligatoria antes de escribir y `AISettingsViewModel` con selector de modo. |
 | `PairingQrTest` | 5 | Contenido y caducidad del QR de vinculación. |
 | `UnloadStoreTest` | 5 | Sesiones de Mind Unload en Room v7, idempotencia por `operationId`, duplicados deterministas, preservación de `originalText` y exportación de rollback. |
 | `UnloadJsonMigratorTest` | 5 | Migración completa de `unload.json` → Room v7 con backup SHA-256 y `sync_outbox`, idempotencia, cuarentena de JSON corrupto, rollback atómico y `exportSnapshotForRollback`. |
@@ -78,7 +80,7 @@ Los filtros mostrados corresponden a las clases presentes en el repositorio.
 | `ShareTest` | 7 | Contenido recibido de otras aplicaciones y su destino. |
 | `AppUpdaterTest` | 8 | Búsqueda, descarga y comprobación de versiones nuevas. |
 
-Total actual: **492 pruebas locales en 56 suites** (**489 superadas**, 0 fallos, 0 errores y **3 omitidas**, las de `GeminiLiveTest`, que necesitan una clave); una es el ejemplo aritmético original. La tabla no detalla las clases del asistente, descritas en [Asistente de IA](ia.md). Esta cifra describe la suite actual; no es un porcentaje de cobertura de código.
+Total actual: **504 pruebas locales en 58 suites** (**501 superadas**, 0 fallos, 0 errores y **3 omitidas**, las de `GeminiLiveTest`, que necesitan una clave); una es el ejemplo aritmético original. La tabla no detalla las clases restantes del asistente, descritas en [Asistente de IA](ia.md). Esta cifra describe la suite actual; no es un porcentaje de cobertura de código.
 
 Las pruebas de ViewModel usan `kotlinx-coroutines-test` para controlar la ejecución y el tiempo virtual. `FakeNoteRepository` permite simular lentitud, errores y cambios observables.
 
@@ -428,3 +430,11 @@ La versión con los cambios no se probó con una clave real: la instalación de 
   - **`SyncTokenStoreTest` (4/4):** comprueba que `pairNow` nunca escribe `"token"` en claro en `cleanmind-sync.json`, la migración perezosa segura con verificación de lectura y el borrado en `disconnectNow`.
   - **`ContractParityTest` (7/7):** paridad íntegra con `protocol: 1` tras la migración a Room v7.
 - La prueba instrumentada real del Keystore de sincronización en hardware físico queda pendiente para validación en dispositivo/emulador.
+
+## Fase 5: orquestador central de IA y fallback BYOK opcional · 30 de diciembre de 2026
+
+- **Pruebas locales:** **504 pruebas en 58 suites** (**501 superadas**, 0 fallos, 0 errores y **3 omitidas** en `GeminiLiveTest`). `:app:assembleDebug` y `:app:lintDebug` sin errores (**36 avisos**, 0 nuevos).
+  - **`ContractParityTest` (8/8):** incorpora `app/src/test/resources/contracts/sync-ai.json` (copia exacta byte a byte desde `cleanmindweb`) validando `SyncAIStatusResponse`, `SyncAIUnavailableError`, `SyncAICompleteRequest`, eventos NDJSON (`heartbeat`, `delta`, `done`, `error`), `SyncAIApplyRequest`/`Response` y `CentralAIClient` contra `MockWebServer`.
+  - **`CentralAIClientTest` (4/4):** valida cabecera `Authorization: Bearer`, `fetchStatus`/`testConnection`, NDJSON con `toolCalls`, `providerState` opaco y `usage`, errores `503 ai_unavailable`, `401`/`403`/`429`, evento `error`, desconexión y timeout.
+  - **`CentralAIRoutingTest` (7/7):** valida `AUTO`, `CENTRAL_ONLY`, `LOCAL_BYOK`, fallback BYOK antes de texto solo cuando existe clave local, ausencia de fallback tras texto o en `401`/`403`/`429`, confirmación obligatoria antes de escribir vía `ActionExecutor` y selector/test en `AISettingsViewModel`.
+- Esquema Room v7 sin modificaciones.

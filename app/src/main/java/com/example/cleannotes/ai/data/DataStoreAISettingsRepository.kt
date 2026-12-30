@@ -3,6 +3,7 @@ package com.example.cleannotes.ai.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import com.example.cleannotes.ai.domain.AIProviderId
+import com.example.cleannotes.ai.domain.AIRoutingMode
 import com.example.cleannotes.ai.domain.AISettings
 import com.example.cleannotes.ai.domain.AISettingsRepository
 import javax.inject.Inject
@@ -28,6 +29,7 @@ constructor(private val dataStore: DataStore<Preferences>) : AISettingsRepositor
 			preferences[PER_DAY] = next.requestsPerDay
 			preferences[TOKENS] = next.dailyTokenLimit
 			preferences[OUTPUT] = next.maxOutputTokens
+			preferences[ROUTING_MODE] = next.routingMode.name
 		}
 	}
 
@@ -47,6 +49,9 @@ constructor(private val dataStore: DataStore<Preferences>) : AISettingsRepositor
 				requestsPerDay = preferences[PER_DAY] ?: defaults.requestsPerDay,
 				dailyTokenLimit = preferences[TOKENS] ?: defaults.dailyTokenLimit,
 				maxOutputTokens = preferences[OUTPUT] ?: defaults.maxOutputTokens,
+				routingMode =
+					AIRoutingMode.entries.firstOrNull { it.name == preferences[ROUTING_MODE] }
+						?: defaults.routingMode,
 			)
 			.normalized()
 	}
@@ -63,5 +68,6 @@ constructor(private val dataStore: DataStore<Preferences>) : AISettingsRepositor
 		val PER_DAY = intPreferencesKey("ai_requests_per_day")
 		val TOKENS = intPreferencesKey("ai_daily_tokens")
 		val OUTPUT = intPreferencesKey("ai_output_tokens")
+		val ROUTING_MODE = stringPreferencesKey("ai_routing_mode")
 	}
 }

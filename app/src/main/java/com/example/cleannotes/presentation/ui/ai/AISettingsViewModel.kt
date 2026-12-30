@@ -3,6 +3,8 @@ package com.example.cleannotes.presentation.ui.ai
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cleannotes.ai.domain.*
+import com.example.cleannotes.ai.providers.central.CentralAIGateway
+import com.example.cleannotes.ai.providers.central.SyncAIStatusResponse
 import com.example.cleannotes.ai.services.AIUsageSnapshot
 import com.example.cleannotes.ai.services.ConversationService
 import com.example.cleannotes.ai.services.UsageService
@@ -28,21 +30,58 @@ data class AISettingsUiState(
 	val message: AIMessageLine? = null,
 	val usage: AIUsageSnapshot = AIUsageSnapshot(),
 	val historyTurns: Int = 0,
+	val isServerLinked: Boolean = false,
+	val centralStatus: SyncAIStatusResponse? = null,
+	val centralStatusLoading: Boolean = false,
+	val centralStatusError: String? = null,
 ) {
 	// A key being typed must never reach diagnostics.
 	override fun toString() = "AISettingsUiState([REDACTED])"
 }
 
 @HiltViewModel
-class AISettingsViewModel
-@Inject
-constructor(
+class AISettingsViewModel private constructor(
 	private val repository: AISettingsRepository,
 	private val store: SecureStore,
 	private val providers: Set<@JvmSuppressWildcards AIProvider>,
 	usageService: UsageService,
 	private val conversation: ConversationService,
+	private val centralGateway: CentralAIGateway?,
+	@Suppress("UNUSED_PARAMETER") marker: Unit,
 ) : ViewModel() {
+	@Inject
+	constructor(
+		repository: AISettingsRepository,
+		store: SecureStore,
+		providers: Set<@JvmSuppressWildcards AIProvider>,
+		usageService: UsageService,
+		conversation: ConversationService,
+		centralGateway: CentralAIGateway,
+	) : this(
+		repository,
+		store,
+		providers,
+		usageService,
+		conversation,
+		centralGateway,
+		Unit,
+	)
+
+	constructor(
+		repository: AISettingsRepository,
+		store: SecureStore,
+		providers: Set<@JvmSuppressWildcards AIProvider>,
+		usageService: UsageService,
+		conversation: ConversationService,
+	) : this(
+		repository,
+		store,
+		providers,
+		usageService,
+		conversation,
+		null,
+		Unit,
+	)
 	private val _state = MutableStateFlow(AISettingsUiState())
 	val state = _state.asStateFlow()
 
@@ -78,18 +117,69 @@ constructor(
 				_state.update { it.copy(historyTurns = turns) }
 			}
 		}
+		refreshCentralStatus()
 	}
 
 	private suspend fun refresh(settings: AISettings) {
 		val turns = conversation.turns(settings).size
-		_state.update { it.copy(historyTurns = turns) }
+		val linked = centralGateway?.isLinked() == true
+		_state.update { it.copy(historyTurns = turns, isServerLinked = linked) }
 		val key = store.read(apiKeyName(settings.provider))
 		_state.update { it.copy(keyEnding = key?.takeLast(4)) }
+		if (linked) loadCentralStatus()
+	}
+
+	fun refreshCentralStatus() {
+		val linked = centralGateway?.isLinked() == true
+		_state.update { it.copy(isServerLinked = linked) }
+		if (!linked) {
+			_state.update { it.copy(centralStatus = null, centralStatusLoading = false, centralStatusError = null) }
+			return
+		}
+		viewModelScope.launch { loadCentralStatus() }
+	}
+
+	private suspend fun loadCentralStatus() {
+		val gateway = centralGateway ?: return
+		if (!gateway.isLinked()) return
+		_state.update { it.copy(centralStatusLoading = true, centralStatusError = null) }
+		try {
+			val status = gateway.fetchStatus()
+			_state.update {
+				it.copy(
+					isServerLinked = true,
+					centralStatus = status,
+					centralStatusLoading = false,
+					centralStatusError = null,
+				)
+			}
+		} catch (e: CancellationException) {
+			throw e
+		} catch (e: AIException) {
+			_state.update {
+				it.copy(
+					centralStatusLoading = false,
+					centralStatusError = e.kind.message,
+				)
+			}
+		} catch (_: Exception) {
+			_state.update {
+				it.copy(
+					centralStatusLoading = false,
+					centralStatusError = "No se pudo consultar el estado de la IA del servidor.",
+				)
+			}
+		}
 	}
 
 	private fun provider(id: AIProviderId) = providers.first { it.id == id }
 
 	fun setEnabled(value: Boolean) = change { it.copy(enabled = value) }
+
+	fun setRoutingMode(mode: AIRoutingMode) {
+		change("Modo de IA: ${mode.label}") { it.copy(routingMode = mode) }
+		refreshCentralStatus()
+	}
 
 	fun setModel(model: String) {
 		val clean = model.trim()
@@ -161,7 +251,7 @@ constructor(
 		show("Clave eliminada de este dispositivo.", aboutKey = true)
 	}
 
-	/** Tests the typed key, or the stored one, without generating content. */
+	/** Tests the active AI route (central server or local BYOK key) without generating content. */
 	fun testConnection() {
 		if (state.value.testing) return
 		_state.update { it.copy(testing = true, message = null) }
@@ -169,17 +259,41 @@ constructor(
 			try {
 				guarded(aboutKey = true) {
 					val settings = repository.settings.first()
-					val provider = provider(settings.provider)
-					val key =
-						state.value.keyInput.trim().ifEmpty {
-							store.read(apiKeyName(provider.id))
+					val linked = centralGateway?.isLinked() == true
+					val usesCentral =
+						settings.routingMode == AIRoutingMode.CENTRAL_ONLY ||
+							(settings.routingMode == AIRoutingMode.AUTO && linked)
+					if (usesCentral) {
+						val gateway =
+							centralGateway?.takeIf { it.isLinked() }
 								?: throw AIException(AIErrorKind.NOT_CONFIGURED)
+						val status = gateway.testConnection()
+						_state.update {
+							it.copy(
+								isServerLinked = true,
+								centralStatus = status,
+								centralStatusError = null,
+							)
 						}
-					provider.testConnection(settings.modelFor(provider), key)
-					show(
-						"Conexión correcta: la clave y el modelo responden. No se han usado tokens.",
-						aboutKey = true,
-					)
+						val providerLabel = status.provider ?: "servidor"
+						val modelLabel = status.model ?: "predeterminado"
+						show(
+							"Conexión con el servidor correcta: $providerLabel ($modelLabel). No se han usado tokens.",
+							aboutKey = true,
+						)
+					} else {
+						val provider = provider(settings.provider)
+						val key =
+							state.value.keyInput.trim().ifEmpty {
+								store.read(apiKeyName(provider.id))
+									?: throw AIException(AIErrorKind.NOT_CONFIGURED)
+							}
+						provider.testConnection(settings.modelFor(provider), key)
+						show(
+							"Conexión correcta: la clave y el modelo responden. No se han usado tokens.",
+							aboutKey = true,
+						)
+					}
 				}
 			} finally {
 				_state.update { it.copy(testing = false) }

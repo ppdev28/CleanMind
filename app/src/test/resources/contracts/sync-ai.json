@@ -1,0 +1,206 @@
+{
+  "statusResponse": {
+    "configured": true,
+    "enabled": true,
+    "provider": "gemini",
+    "providers": [
+      {
+        "id": "gemini",
+        "label": "Google Gemini",
+        "models": [
+          "gemini-3.5-flash-lite",
+          "gemini-3.6-flash",
+          "gemini-3.8-flash"
+        ],
+        "defaultModel": "gemini-3.5-flash-lite"
+      }
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "models": [
+      "gemini-3.5-flash-lite",
+      "gemini-3.6-flash",
+      "gemini-3.8-flash"
+    ],
+    "permissions": {
+      "allowNotes": true,
+      "allowTasks": true
+    },
+    "limits": {
+      "requestsPerMinute": 8,
+      "requestsPerDay": 100,
+      "dailyTokenLimit": 100000,
+      "maxOutputTokens": 4096
+    },
+    "usage": {
+      "day": "2026-12-30",
+      "requestsToday": 2,
+      "tokensToday": 640,
+      "totalRequests": 14,
+      "totalInputTokens": 2400,
+      "totalOutputTokens": 1850
+    }
+  },
+  "unavailableError": {
+    "error": "La IA del servidor no está configurada o está desactivada.",
+    "code": "ai_unavailable",
+    "ai": {
+      "configured": false,
+      "enabled": false,
+      "model": "gemini-3.5-flash-lite",
+      "provider": "gemini"
+    }
+  },
+  "completeRequest": {
+    "model": "gemini-3.5-flash-lite",
+    "systemPrompt": "Eres el asistente de Clean Mind. Responde con claridad y brevedad.",
+    "messages": [
+      {
+        "role": "user",
+        "text": "Busca mis notas de arquitectura y resume los próximos pasos."
+      },
+      {
+        "role": "assistant",
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "call-1",
+            "name": "search_notes",
+            "arguments": {
+              "query": "arquitectura"
+            }
+          }
+        ],
+        "providerState": [
+          {
+            "functionCall": {
+              "id": "call-1",
+              "name": "search_notes",
+              "args": {
+                "query": "arquitectura"
+              }
+            },
+            "thoughtSignature": "opaque-provider-signature-v1"
+          }
+        ]
+      },
+      {
+        "role": "tool_results",
+        "results": [
+          {
+            "id": "call-1",
+            "name": "search_notes",
+            "response": {
+              "items": [
+                {
+                  "id": 10,
+                  "title": "Plan de contratos"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "maxOutputTokens": 1024,
+    "tools": [
+      {
+        "name": "search_notes",
+        "description": "Busca notas por texto.",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": ["query"]
+        }
+      }
+    ],
+    "allowToolCalls": true,
+    "agent": "notes"
+  },
+  "completeEvents": [
+    {
+      "type": "heartbeat"
+    },
+    {
+      "type": "delta",
+      "text": "Resumen de próximos pasos: "
+    },
+    {
+      "type": "done",
+      "text": "Resumen de próximos pasos: validar el contrato en Android.",
+      "toolCalls": [
+        {
+          "id": "call-2",
+          "name": "create_task",
+          "arguments": {
+            "title": "Validar contrato en Android"
+          }
+        }
+      ],
+      "providerState": [
+        {
+          "text": "Resumen de próximos pasos: validar el contrato en Android."
+        },
+        {
+          "functionCall": {
+            "id": "call-2",
+            "name": "create_task",
+            "args": {
+              "title": "Validar contrato en Android"
+            }
+          },
+          "thoughtSignature": "opaque-provider-signature-v2"
+        }
+      ],
+      "usage": {
+        "inputTokens": 120,
+        "outputTokens": 45,
+        "totalTokens": 165
+      },
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "type": "error",
+      "code": "provider_error",
+      "message": "Gemini no está disponible. Inténtalo de nuevo.",
+      "status": 502
+    }
+  ],
+  "applyRequest": {
+    "ids": ["prop-a1b2c3d4-0001"],
+    "confirmDestructive": false
+  },
+  "applyResponse": {
+    "proposals": [
+      {
+        "id": "prop-a1b2c3d4-0001",
+        "description": "Crear nota «Checklist de contrato»",
+        "destructive": false,
+        "status": "done",
+        "selected": true,
+        "resultIds": [17],
+        "action": {
+          "name": "create_note",
+          "args": {
+            "title": "Checklist de contrato",
+            "text": "Verificar paridad de endpoints /api/sync/ai/*."
+          }
+        },
+        "preview": [
+          {
+            "id": null,
+            "title": "Checklist de contrato",
+            "deleted": false,
+            "folder": "Trabajo",
+            "text": "Verificar paridad de endpoints /api/sync/ai/*.",
+            "truncated": false
+          }
+        ]
+      }
+    ]
+  }
+}

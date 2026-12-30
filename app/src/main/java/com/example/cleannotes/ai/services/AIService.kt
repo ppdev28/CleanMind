@@ -2,6 +2,7 @@ package com.example.cleannotes.ai.services
 
 import com.example.cleannotes.ai.domain.*
 import com.example.cleannotes.ai.prompts.SystemPrompt
+import com.example.cleannotes.ai.providers.central.CentralAIGateway
 import com.example.cleannotes.ai.tools.ToolOutcome
 import com.example.cleannotes.ai.tools.ToolRegistry
 import com.example.cleannotes.ai.tools.Workspace
@@ -16,9 +17,7 @@ import kotlinx.serialization.json.*
  * Runs one command: checks settings and limits, sends the minimum context, streams the answer and
  * serves a bounded tool loop. It never writes user data.
  */
-class AIService
-@Inject
-constructor(
+class AIService private constructor(
 	private val settingsRepository: AISettingsRepository,
 	private val store: SecureStore,
 	private val providers: Set<@JvmSuppressWildcards AIProvider>,
@@ -30,7 +29,66 @@ constructor(
 	private val proposalFactory: ProposalFactory,
 	private val smart: SmartFeatures,
 	private val clock: AIClock,
+	private val centralGateway: CentralAIGateway?,
+	@Suppress("UNUSED_PARAMETER") marker: Unit,
 ) {
+	@Inject
+	constructor(
+		settingsRepository: AISettingsRepository,
+		store: SecureStore,
+		providers: Set<@JvmSuppressWildcards AIProvider>,
+		repository: NoteRepository,
+		contextService: ContextService,
+		tools: ToolRegistry,
+		conversation: ConversationService,
+		usageService: UsageService,
+		proposalFactory: ProposalFactory,
+		smart: SmartFeatures,
+		clock: AIClock,
+		centralGateway: CentralAIGateway,
+	) : this(
+		settingsRepository,
+		store,
+		providers,
+		repository,
+		contextService,
+		tools,
+		conversation,
+		usageService,
+		proposalFactory,
+		smart,
+		clock,
+		centralGateway,
+		Unit,
+	)
+
+	constructor(
+		settingsRepository: AISettingsRepository,
+		store: SecureStore,
+		providers: Set<@JvmSuppressWildcards AIProvider>,
+		repository: NoteRepository,
+		contextService: ContextService,
+		tools: ToolRegistry,
+		conversation: ConversationService,
+		usageService: UsageService,
+		proposalFactory: ProposalFactory,
+		smart: SmartFeatures,
+		clock: AIClock,
+	) : this(
+		settingsRepository,
+		store,
+		providers,
+		repository,
+		contextService,
+		tools,
+		conversation,
+		usageService,
+		proposalFactory,
+		smart,
+		clock,
+		null,
+		Unit,
+	)
 	/** Everything produced by one command, kept even when a later step fails. */
 	private class Session {
 		val text = StringBuilder()
@@ -54,11 +112,17 @@ constructor(
 	}
 
 	private class Target(
-		val provider: AIProvider,
-		val key: String,
 		val settings: AISettings,
+		val agent: String,
+		var useCentral: Boolean,
+		val allowByokFallback: Boolean,
+		var localProvider: AIProvider?,
+		var localKey: String?,
 	) {
-		val model = settings.modelFor(provider)
+		val model: String
+			get() =
+				if (useCentral) settings.model.trim()
+				else localProvider?.let { settings.modelFor(it) } ?: settings.model.trim()
 	}
 
 	fun run(command: AICommand): Flow<AIUpdate> = flow {
@@ -88,6 +152,39 @@ constructor(
 			throw AIException(AIErrorKind.EMPTY_INPUT)
 		if (command.prompt.length > MAX_PROMPT_CHARS)
 			throw AIException(AIErrorKind.INPUT_TOO_LONG)
+		val agent = agentFor(command)
+		val gatewayLinked = centralGateway?.isLinked() == true
+		return when (settings.routingMode) {
+			AIRoutingMode.CENTRAL_ONLY -> {
+				if (!gatewayLinked) throw AIException(AIErrorKind.NOT_CONFIGURED)
+				Target(
+					settings = settings,
+					agent = agent,
+					useCentral = true,
+					allowByokFallback = false,
+					localProvider = null,
+					localKey = null,
+				)
+			}
+			AIRoutingMode.AUTO -> {
+				if (gatewayLinked) {
+					Target(
+						settings = settings,
+						agent = agent,
+						useCentral = true,
+						allowByokFallback = true,
+						localProvider = providers.firstOrNull { it.id == settings.provider },
+						localKey = null,
+					)
+				} else {
+					prepareLocal(settings, agent)
+				}
+			}
+			AIRoutingMode.LOCAL_BYOK -> prepareLocal(settings, agent)
+		}
+	}
+
+	private suspend fun prepareLocal(settings: AISettings, agent: String): Target {
 		val provider =
 			providers.firstOrNull { it.id == settings.provider }
 				?: throw AIException(AIErrorKind.INVALID_MODEL)
@@ -95,8 +192,24 @@ constructor(
 			throw AIException(AIErrorKind.INVALID_MODEL)
 		val key =
 			store.read(apiKeyName(provider.id)) ?: throw AIException(AIErrorKind.NOT_CONFIGURED)
-		return Target(provider, key, settings)
+		return Target(
+			settings = settings,
+			agent = agent,
+			useCentral = false,
+			allowByokFallback = false,
+			localProvider = provider,
+			localKey = key,
+		)
 	}
+
+	private fun agentFor(command: AICommand): String =
+		when (command.mode) {
+			AIMode.STUDY_OUTLINE -> "study"
+			AIMode.EDIT -> "editor"
+			AIMode.PLAN_DAY, AIMode.PRIORITIZE, AIMode.BREAKDOWN -> "tasks"
+			AIMode.BRAIN_DUMP -> "unload"
+			AIMode.ASK, AIMode.SUMMARIZE -> "notes"
+		}
 
 	private suspend fun workspace(settings: AISettings) =
 		Workspace.load(repository, settings, clock.now())
@@ -286,7 +399,8 @@ constructor(
 
 	/**
 	 * One model round with limited exponential backoff. A request is only retried while nothing of
-	 * its answer has been shown.
+	 * its answer has been shown. In [AIRoutingMode.AUTO], central failures before any text delta
+	 * fall back to local BYOK only when a local API key is stored.
 	 */
 	private suspend fun FlowCollector<AIUpdate>.request(
 		target: Target,
@@ -294,20 +408,33 @@ constructor(
 		session: Session,
 		showText: Boolean,
 	): AIResponse {
+		var activeRequest = request
 		var attempt = 0
 		while (true) {
 			usageService.reserveRequest(target.settings)
 			var streamed = false
+			var anyDeltaReceived = false
 			var response: AIResponse? = null
 			try {
-				target.provider.stream(request, target.key).collect { event ->
+				val flow =
+					if (target.useCentral) {
+						val gateway = centralGateway ?: throw AIException(AIErrorKind.NOT_CONFIGURED)
+						gateway.stream(activeRequest, target.agent)
+					} else {
+						val provider = target.localProvider ?: throw AIException(AIErrorKind.INVALID_MODEL)
+						val key = target.localKey ?: throw AIException(AIErrorKind.NOT_CONFIGURED)
+						provider.stream(activeRequest, key)
+					}
+				flow.collect { event ->
 					when (event) {
-						is AIEvent.TextDelta ->
+						is AIEvent.TextDelta -> {
+							anyDeltaReceived = true
 							if (showText) {
 								streamed = true
 								session.text.append(event.text)
 								emit(AIUpdate.Text(session.text.toString()))
 							}
+						}
 						is AIEvent.Completed -> response = event.response
 					}
 				}
@@ -316,11 +443,32 @@ constructor(
 				return completed
 			} catch (error: AIException) {
 				error.usage?.let { count(it, session) }
+				if (
+					target.useCentral &&
+						target.allowByokFallback &&
+						!anyDeltaReceived &&
+						error.kind in FALLBACK_ELIGIBLE_KINDS
+				) {
+					val fallbackProvider = target.localProvider
+					val fallbackModel = fallbackProvider?.let { target.settings.modelFor(it) }
+					val fallbackKey =
+						if (fallbackProvider != null && fallbackModel != null && fallbackProvider.isSupportedModel(fallbackModel)) {
+							runCatching { store.read(apiKeyName(fallbackProvider.id)) }.getOrNull()
+						} else null
+					if (fallbackProvider != null && fallbackModel != null && fallbackKey != null) {
+						target.useCentral = false
+						target.localKey = fallbackKey
+						activeRequest = activeRequest.copy(model = fallbackModel)
+						attempt = 0
+						emit(AIUpdate.Activity("Usando clave local…"))
+						continue
+					}
+				}
 				val wait = error.retryAfterMillis ?: (BACKOFF_MILLIS shl attempt)
 				if (!error.retryable || streamed || attempt >= MAX_RETRIES || wait > MAX_WAIT)
 					throw error
 				attempt++
-				emit(AIUpdate.Activity("Gemini está ocupado. Reintentando…"))
+				emit(AIUpdate.Activity(if (target.useCentral) "Servidor ocupado. Reintentando…" else "Gemini está ocupado. Reintentando…"))
 				delay(wait)
 			}
 		}
@@ -337,6 +485,13 @@ constructor(
 		const val MAX_TOOL_CALLS = 32
 		const val MAX_PROPOSALS = 30
 		const val MAX_RETRIES = 2
+		private val FALLBACK_ELIGIBLE_KINDS =
+			setOf(
+				AIErrorKind.NOT_CONFIGURED,
+				AIErrorKind.DISABLED,
+				AIErrorKind.NETWORK,
+				AIErrorKind.TIMEOUT,
+			)
 		private const val BACKOFF_MILLIS = 1_000L
 		private const val MAX_WAIT = 20_000L
 		private const val MAX_REFERENCES = 6

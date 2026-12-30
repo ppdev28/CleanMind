@@ -26,7 +26,7 @@ La interfaz está construida con Jetpack Compose y Material 3. La arquitectura u
 - Sincronizar con Clean Mind Web en ambos sentidos, vinculando el teléfono con un QR.
 - Crear recordatorios con formulario propio de tarea, fecha y hora y guardado explícito.
 - Compartir texto mediante el selector de aplicaciones de Android.
-- Asistente opcional con Gemini: capturar, buscar, resumir, dividir tareas y planificar, con [propuestas que se confirman antes de guardar](docs/ia.md).
+- Asistente opcional de IA (vía Clean Mind Web en modo automático/servidor o con tu clave local de Gemini BYOK): capturar, buscar, resumir, dividir tareas y planificar, con [propuestas que se confirman antes de guardar](docs/ia.md).
 - Elegir modo claro, oscuro o del dispositivo, y proteger la app con bloqueo biométrico.
 - Arranque monocromo, [superficies Material 3 de contraste suave](docs/glass-ui.md) y transiciones breves entre pantallas, pestañas y herramientas.
 - Conservar el tema y restaurar determinados estados de navegación y edición.
@@ -79,8 +79,8 @@ En Windows utiliza `gradlew.bat`. El APK debug se genera en `app/build/outputs/a
 | Notas, Estudio, Mind Unload y Outbox | Room sobre SQLite (esquema v7) |
 | Proyectos, cuentas e índice de archivos | JSON con escritura atómica (`workspace.json`) |
 | Sincronización en segundo plano | WorkManager (`SyncWorker`) |
-| Red | `HttpURLConnection` (Clean Mind Web), OkHttp (Gemini directo y actualizaciones) y Jsoup (previsualizaciones) |
-| Contratos | 7 *golden fixtures* OpenAPI 3.1 en `app/src/test/resources/contracts/` verificadas en pruebas |
+| Red | `HttpURLConnection` (sync de Clean Mind Web), OkHttp (orquestador central de IA, Gemini BYOK y actualizaciones) y Jsoup (previsualizaciones) |
+| Contratos | 8 *golden fixtures* OpenAPI 3.1 en `app/src/test/resources/contracts/` verificadas en pruebas (`ContractParityTest` 8/8) |
 | Preferencias y credenciales | Preferences DataStore, `KeystoreSecureStore` (IA) y `KeystoreSyncTokenStore` (token Bearer de sincronización) |
 | Pruebas locales | JUnit, kotlinx-coroutines-test, Robolectric, WorkManager Testing y MockWebServer |
 

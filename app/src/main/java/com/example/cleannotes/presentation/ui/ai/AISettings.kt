@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.example.cleannotes.ai.domain.AIRoutingMode
 import com.example.cleannotes.ai.domain.AISettings
 import com.example.cleannotes.presentation.ui.components.ContentSheet
 import com.example.cleannotes.presentation.ui.components.ScreenTopBar
@@ -34,6 +35,7 @@ private const val TERMS_PAGE = "https://ai.google.dev/gemini-api/terms"
 data class AISettingsCallbacks(
 	val onBack: () -> Unit = {},
 	val onEnabled: (Boolean) -> Unit = {},
+	val onRoutingMode: (AIRoutingMode) -> Unit = {},
 	val onModel: (String) -> Unit = {},
 	val onKeyInput: (String) -> Unit = {},
 	val onSaveKey: () -> Unit = {},
@@ -80,6 +82,7 @@ fun AISettingsScreen(state: AISettingsUiState, callbacks: AISettingsCallbacks) {
 						callbacks.onEnabled,
 					)
 				}
+				RoutingSection(state, callbacks)
 				ModelSection(state, callbacks)
 				KeySection(state, callbacks)
 				Section("Permisos") {
@@ -116,6 +119,37 @@ fun AISettingsScreen(state: AISettingsUiState, callbacks: AISettingsCallbacks) {
 				LimitsSection(settings, callbacks.onSaveLimits)
 				InstructionsSection(settings.customInstructions, callbacks.onSaveInstructions)
 				PrivacySection()
+			}
+		}
+	}
+}
+
+@Composable
+private fun RoutingSection(state: AISettingsUiState, callbacks: AISettingsCallbacks) {
+	Section("Origen de la IA") {
+		val statusText = when {
+			!state.isServerLinked ->
+				"Teléfono no vinculado con Clean Mind Web. En modo automático se usará tu clave local si está configurada."
+			state.centralStatusLoading -> "Consultando la IA central de Clean Mind Web…"
+			state.centralStatus != null -> {
+				val cs = state.centralStatus
+				when {
+					cs.configured && cs.enabled ->
+						"Servidor listo: ${cs.provider ?: "IA"} · ${cs.model ?: "modelo por defecto"} (sin clave en este teléfono)."
+					!cs.configured -> "Clean Mind Web vinculado, pero sin proveedor de IA configurado."
+					else -> "Clean Mind Web vinculado, pero la IA del servidor está desactivada."
+				}
+			}
+			state.centralStatusError != null -> "Servidor vinculado · ${state.centralStatusError}"
+			else -> "Vinculado con Clean Mind Web."
+		}
+		Body(statusText)
+		HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+		Column(Modifier.selectableGroup()) {
+			AIRoutingMode.entries.forEach { mode ->
+				Choice(mode.label, mode.description, mode == state.settings.routingMode) {
+					callbacks.onRoutingMode(mode)
+				}
 			}
 		}
 	}
@@ -172,6 +206,9 @@ private fun KeySection(state: AISettingsUiState, callbacks: AISettingsCallbacks)
 				KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
 			modifier = Modifier.fillMaxWidth(),
 		)
+		val usesCentral =
+			state.settings.routingMode == AIRoutingMode.CENTRAL_ONLY ||
+				(state.settings.routingMode == AIRoutingMode.AUTO && state.isServerLinked)
 		FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			Button(onClick = callbacks.onSaveKey, enabled = state.keyInput.isNotBlank()) {
 				Text("Guardar clave")
@@ -179,7 +216,8 @@ private fun KeySection(state: AISettingsUiState, callbacks: AISettingsCallbacks)
 			OutlinedButton(
 				onClick = callbacks.onTest,
 				enabled =
-					!state.testing && (state.keyInput.isNotBlank() || state.keyEnding != null),
+					!state.testing &&
+						(usesCentral || state.keyInput.isNotBlank() || state.keyEnding != null),
 			) {
 				Text(if (state.testing) "Comprobando…" else "Comprobar conexión")
 			}

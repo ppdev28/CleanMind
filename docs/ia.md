@@ -1,17 +1,27 @@
-# Asistente de IA con Gemini
+# Asistente de IA (Servidor central y Gemini BYOK)
 
 Barra de comandos que entiende el contexto de la pantalla y puede crear, leer, cambiar y eliminar notas, tareas, carpetas, etiquetas y el contenido de las notas. **Propone** cada cambio: nada se escribe hasta que la persona lo confirma. Con la IA desactivada (valor inicial) la aplicación no muestra rastro de ella.
 
-> **Antes de distribuir la app.** Las [condiciones de la API de Gemini](https://ai.google.dev/gemini-api/terms) (23 de marzo de 2026) dicen que solo se pueden usar servicios de pago al ofrecer una aplicación a usuarios del Espacio Económico Europeo, Suiza o Reino Unido. También limitan el uso a mayores de 18 años y a fines profesionales o de desarrollo. La cuota gratuita sirve para desarrollar y probar; publicar en España con ella no cumple esas condiciones.
+## Origen de la IA y modos de enrutamiento
 
-## Configurar la clave
+Desde **Ajustes → Inteligencia artificial** puedes elegir cómo se atienden las peticiones (`AIRoutingMode`, guardado en DataStore como `ai_routing_mode`):
+
+- **Automático (servidor)** *(valor predeterminado)*: si el teléfono está vinculado con Clean Mind Web, usa la IA central del servidor (`GET /api/sync/ai/status` y `POST /api/sync/ai/complete` con el token Bearer cifrado en `SyncTokenStore`, sin guardar claves de proveedor en el móvil). Si el servidor falla **antes de emitir texto** por no estar configurado/activado o por error de red/timeout, recurre automáticamente a tu clave local BYOK **solo si existe**. Nunca hace fallback silencioso tras haber emitido texto ni ante errores `401`, `403`, `429` o de contrato.
+- **Solo servidor:** exige vinculación con Clean Mind Web y no usa ni pide clave local.
+- **Local (BYOK):** llama directamente a Google Gemini desde el teléfono con tu propia clave cifrada en Android Keystore.
+
+> **Antes de distribuir la app con BYOK.** Las [condiciones de la API de Gemini](https://ai.google.dev/gemini-api/terms) (23 de marzo de 2026) dicen que solo se pueden usar servicios de pago al ofrecer una aplicación a usuarios del Espacio Económico Europeo, Suiza o Reino Unido. También limitan el uso a mayores de 18 años y a fines profesionales o de desarrollo. La cuota gratuita sirve para desarrollar y probar; publicar en España con ella no cumple esas condiciones.
+
+## Configurar la clave local (BYOK opcional)
+
+Si no usas un servidor vinculado o quieres disponer de fallback/modo local:
 
 1. Crea una clave en [Google AI Studio](https://aistudio.google.com/apikey). Usa un proyecto **sin facturación** para que solo pueda consumir cuota gratuita; la app no activa ni gestiona la facturación.
 2. En Clean Mind abre **Ajustes → Inteligencia artificial**.
-3. Pega la clave, pulsa **Guardar clave** y **Comprobar conexión**. La comprobación consulta el modelo y no consume tokens.
+3. Pega la clave, pulsa **Guardar clave** y **Comprobar conexión**. La comprobación consulta el modelo (o el estado del servidor cuando el modo activo usa Clean Mind Web) y no consume tokens.
 4. Activa **Activar la IA** y los permisos **Acceso a notas** y **Acceso a tareas** que quieras conceder.
 
-La clave se cifra con AES-256-GCM y una clave de Android Keystore, en `noBackupFilesDir` (fuera de copias de seguridad y traspasos). No forma parte del APK ni del repositorio y viaja en la cabecera `x-goog-api-key`, nunca en la URL. No hay backend.
+La clave local se cifra con AES-256-GCM y una clave de Android Keystore, en `noBackupFilesDir` (fuera de copias de seguridad y traspasos). No forma parte del APK ni del repositorio y viaja en la cabecera `x-goog-api-key`, nunca en la URL. Cuando se utiliza el backend central, la app no envía ni almacena ninguna clave de proveedor.
 
 ## Uso
 
@@ -109,15 +119,16 @@ Predeterminado: `gemini-3.5-flash-lite`. También `gemini-3.6-flash` y `gemini-3
 ## Arquitectura
 
 ```
-ai/domain        AIProvider, AIRequest/AIMessage, AIAction, ajustes y errores
-ai/providers     gemini/: único código que conoce el protocolo de Google
+ai/domain        AIProvider, AIRequest/AIMessage, AIAction, AIRoutingMode, ajustes y errores
+ai/providers     central/: CentralAIClient/CentralAIGateway (OkHttp NDJSON hacia /api/sync/ai/*)
+                 gemini/: único código que conoce el protocolo directo de Google (BYOK)
 ai/services      AIService, ContextService, ConversationService, ActionExecutor,
                  SmartFeatures, ProposalFactory, UsageService
 ai/tools         esquemas, permisos y herramientas de notas, contenido, tareas y carpetas
 ai/prompts       SystemPrompt (se le añaden las instrucciones de Ajustes)
 ai/data          almacenamiento cifrado y ajustes en DataStore
 presentation/ui/ai  panel, campo de petición, respuesta, previsualización y ajustes
-di/AiModule      enlaces de Hilt
+di/AiModule      enlaces de Hilt (GeminiProvider y CentralAIClient -> CentralAIGateway)
 ```
 
 Se usa REST sobre OkHttp porque no hay un SDK de Google utilizable aquí: la [lista de bibliotecas](https://ai.google.dev/gemini-api/docs/libraries) da por retirado el SDK de Android y recomienda Firebase AI Logic, que exige un proyecto Firebase y gestiona la clave de otra forma; el SDK Java no menciona Android y requiere Java 17. Google considera `generateContent` heredado pero plenamente compatible; la alternativa, Interactions API, guarda las interacciones en servidor de forma predeterminada.

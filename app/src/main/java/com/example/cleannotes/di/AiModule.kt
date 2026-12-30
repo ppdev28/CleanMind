@@ -5,6 +5,8 @@ import com.example.cleannotes.ai.data.KeystoreSecureStore
 import com.example.cleannotes.ai.domain.AIProvider
 import com.example.cleannotes.ai.domain.AISettingsRepository
 import com.example.cleannotes.ai.domain.SecureStore
+import com.example.cleannotes.ai.providers.central.CentralAIClient
+import com.example.cleannotes.ai.providers.central.CentralAIGateway
 import com.example.cleannotes.ai.providers.gemini.GeminiProvider
 import com.example.cleannotes.ai.services.AIClock
 import dagger.Binds
@@ -32,4 +34,6 @@ abstract class AiStorageModule {
 	abstract fun settings(implementation: DataStoreAISettingsRepository): AISettingsRepository
 
 	@Binds @Singleton abstract fun secureStore(implementation: KeystoreSecureStore): SecureStore
+
+	@Binds @Singleton abstract fun centralGateway(implementation: CentralAIClient): CentralAIGateway
 }

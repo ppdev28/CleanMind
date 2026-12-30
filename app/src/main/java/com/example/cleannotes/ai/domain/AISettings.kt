@@ -2,6 +2,22 @@ package com.example.cleannotes.ai.domain
 
 import kotlinx.coroutines.flow.Flow
 
+/** How AI requests are routed between Clean Mind Web's central backend and direct BYOK Gemini. */
+enum class AIRoutingMode(val label: String, val description: String) {
+	AUTO(
+		"Automático (servidor)",
+		"Usa Clean Mind Web al estar vinculado; si no está disponible, usa tu clave local si existe.",
+	),
+	CENTRAL_ONLY(
+		"Solo servidor",
+		"Usa únicamente la IA central de Clean Mind Web, sin clave en el teléfono.",
+	),
+	LOCAL_BYOK(
+		"Local (BYOK)",
+		"Llama directamente a Gemini desde este teléfono con tu propia clave.",
+	),
+}
+
 /** Non-secret preferences. Everything that sends personal data is off until the user enables it. */
 data class AISettings(
 	val enabled: Boolean = false,
@@ -16,6 +32,7 @@ data class AISettings(
 	val requestsPerDay: Int = 100,
 	val dailyTokenLimit: Int = 100_000,
 	val maxOutputTokens: Int = 4096,
+	val routingMode: AIRoutingMode = AIRoutingMode.AUTO,
 ) {
 	fun normalized() =
 		copy(

@@ -341,6 +341,7 @@ fun NotesApp(
 									AISettingsCallbacks(
 										onBack = goBack,
 										onEnabled = viewModel::setEnabled,
+										onRoutingMode = viewModel::setRoutingMode,
 										onModel = viewModel::setModel,
 										onKeyInput = viewModel::onKeyInput,
 										onSaveKey = viewModel::saveKey,

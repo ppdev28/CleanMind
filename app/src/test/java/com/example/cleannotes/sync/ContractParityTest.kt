@@ -2,6 +2,19 @@ package com.example.cleannotes.sync
 
 import android.app.Application
 import androidx.room.Room
+import com.example.cleannotes.ai.domain.AIErrorKind
+import com.example.cleannotes.ai.domain.AIEvent
+import com.example.cleannotes.ai.domain.AIException
+import com.example.cleannotes.ai.domain.AIMessage
+import com.example.cleannotes.ai.domain.AIRequest
+import com.example.cleannotes.ai.providers.central.CentralAIClient
+import com.example.cleannotes.ai.providers.central.CentralAIJson
+import com.example.cleannotes.ai.providers.central.SyncAIApplyRequest
+import com.example.cleannotes.ai.providers.central.SyncAIApplyResponse
+import com.example.cleannotes.ai.providers.central.SyncAICompleteEvent
+import com.example.cleannotes.ai.providers.central.SyncAICompleteRequest
+import com.example.cleannotes.ai.providers.central.SyncAIStatusResponse
+import com.example.cleannotes.ai.providers.central.SyncAIUnavailableError
 import com.example.cleannotes.data.source.NoteDatabase
 import com.example.cleannotes.data.source.NoteEntity
 import com.example.cleannotes.model.NoteDocument
@@ -44,8 +57,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -472,5 +487,96 @@ class ContractParityTest {
 		val reencoded = doc.encode()
 		assertTrue(reencoded.startsWith("\u001eCleanMind:document:2\n"))
 		assertEquals(doc, NoteDocument.decode(reencoded))
+	}
+
+	@Test
+	fun syncAiFixtureMatchesCentralAIDtosAndClient() = runBlocking {
+		val root = Json.parseToJsonElement(fixtureText("sync-ai.json")).jsonObject
+
+		val statusJson = root.getValue("statusResponse").toString()
+		val status = CentralAIJson.decodeFromString<SyncAIStatusResponse>(statusJson)
+		assertTrue(status.configured && status.enabled)
+		assertEquals("gemini", status.provider)
+		assertEquals("gemini-3.5-flash-lite", status.model)
+		assertEquals(1, status.providers.size)
+		assertEquals(3, status.models.size)
+		assertTrue(status.permissions.allowNotes && status.permissions.allowTasks)
+		assertEquals(100_000, status.limits.dailyTokenLimit)
+		assertEquals(640L, status.usage.tokensToday)
+
+		val unavailableJson = root.getValue("unavailableError").toString()
+		val unavailable = CentralAIJson.decodeFromString<SyncAIUnavailableError>(unavailableJson)
+		assertEquals("ai_unavailable", unavailable.code)
+		assertEquals(false, unavailable.ai?.configured)
+
+		val completeReqJson = root.getValue("completeRequest").toString()
+		val completeReq = CentralAIJson.decodeFromString<SyncAICompleteRequest>(completeReqJson)
+		assertEquals("gemini-3.5-flash-lite", completeReq.model)
+		assertEquals("notes", completeReq.agent)
+		assertEquals(3, completeReq.messages.size)
+		assertEquals("user", completeReq.messages[0].role)
+		assertEquals("assistant", completeReq.messages[1].role)
+		assertEquals(1, completeReq.messages[1].toolCalls?.size)
+		assertNotNull(completeReq.messages[1].providerState)
+		assertEquals("tool_results", completeReq.messages[2].role)
+		assertEquals(1, completeReq.messages[2].results?.size)
+		assertEquals(1, completeReq.tools.size)
+
+		val rawEvents = root.getValue("completeEvents").jsonArray
+		assertEquals(4, rawEvents.size)
+		val decodedEvents = rawEvents.map { CentralAIJson.decodeFromString<SyncAICompleteEvent>(it.toString()) }
+		assertEquals(listOf("heartbeat", "delta", "done", "error"), decodedEvents.map { it.type })
+
+		val applyReq = CentralAIJson.decodeFromString<SyncAIApplyRequest>(root.getValue("applyRequest").toString())
+		assertEquals(listOf("prop-a1b2c3d4-0001"), applyReq.ids)
+		assertEquals(false, applyReq.confirmDestructive)
+
+		val applyRes = CentralAIJson.decodeFromString<SyncAIApplyResponse>(root.getValue("applyResponse").toString())
+		assertEquals(1, applyRes.proposals.size)
+		assertEquals(listOf(17), applyRes.proposals.single().resultIds)
+		assertEquals("create_note", applyRes.proposals.single().action?.name)
+		assertEquals(1, applyRes.proposals.single().preview.size)
+
+		// Exercise real CentralAIClient against the fixture payloads via MockWebServer.
+		MockWebServer().use { server ->
+			val ndjsonSuccess = rawEvents.take(3).joinToString("\n") { it.toString() } + "\n"
+			val ndjsonError = rawEvents[3].toString() + "\n"
+			server.enqueue(MockResponse().setResponseCode(200).setBody(statusJson))
+			server.enqueue(MockResponse().setResponseCode(200).setBody(ndjsonSuccess))
+			server.enqueue(MockResponse().setResponseCode(503).setBody(unavailableJson))
+			server.enqueue(MockResponse().setResponseCode(200).setBody(ndjsonError))
+
+			val client = CentralAIClient(configProvider = { server.url("/").toString() to "tok-ai-parity" })
+
+			val fetched = client.fetchStatus()
+			assertEquals(status, fetched)
+			val statusReq = server.takeRequest()
+			assertEquals("/api/sync/ai/status", statusReq.path)
+			assertEquals("Bearer tok-ai-parity", statusReq.getHeader("Authorization"))
+
+			val req = AIRequest(
+				model = "gemini-3.5-flash-lite",
+				systemPrompt = completeReq.systemPrompt,
+				messages = listOf(AIMessage.User("Hola")),
+				maxOutputTokens = 1024,
+			)
+			val events = client.stream(req, "notes").toList()
+			assertEquals(2, events.size)
+			assertEquals(AIEvent.TextDelta("Resumen de próximos pasos: "), events[0])
+			val done = (events[1] as AIEvent.Completed).response
+			assertEquals("Resumen de próximos pasos: validar el contrato en Android.", done.message.text)
+			assertEquals("create_task", done.message.toolCalls.single().name)
+			assertNotNull(done.message.providerState)
+			assertTrue(done.message.providerState!!.contains("opaque-provider-signature-v2"))
+			assertEquals(165, done.usage.totalTokens)
+
+			val unavailErr = runCatching { client.stream(req, "notes").toList() }.exceptionOrNull() as? AIException
+			assertNotNull(unavailErr)
+			assertEquals(AIErrorKind.NOT_CONFIGURED, unavailErr!!.kind)
+
+			val eventErr = runCatching { client.stream(req, "notes").toList() }.exceptionOrNull() as? AIException
+			assertNotNull(eventErr)
+			assertEquals(AIErrorKind.SERVER, eventErr!!.kind)
+		}
 	}
 }

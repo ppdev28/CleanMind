@@ -55,7 +55,7 @@ com/example/cleannotes/
 ├── sync/               # Vinculación por QR, sincronización, outbox Room, SyncWorker (WorkManager) y SyncTokenStore (Keystore)
 ├── share/              # Contenido recibido de otras aplicaciones
 ├── update/             # Actualizaciones desde GitHub
-├── ai/                 # Asistente de Gemini
+├── ai/                 # Asistente de IA: cliente central OkHttp (/api/sync/ai/*) y fallback BYOK Gemini
 ├── text/               # Lectura de documentos Markdown anteriores
 ├── di/                 # Módulos de Hilt
 └── presentation/
@@ -256,7 +256,7 @@ El borrado individual y múltiple comparten `deleteNotes`, con transacción del 
 
 ## Contratos OpenAPI 3.1, sincronización actual y Mind Unload (Fase 1)
 
-Los contratos HTTP con Clean Mind Web se mantienen como especificación OpenAPI 3.1 en el repositorio `cleanmindweb` (`contracts/openapi.yaml`). Siete *golden fixtures* validadas contra esa especificación y contra el servidor real se replican byte a byte en `app/src/test/resources/contracts/` (`sync-pair.json`, `sync-exchange.json`, `sync-study.json`, `sync-workspace.json`, `sync-documents.json`, `sync-unload.json` y `note-document-v2.json`) y se comprueban automáticamente desde `ContractParityTest`.
+Los contratos HTTP con Clean Mind Web se mantienen como especificación OpenAPI 3.1 en el repositorio `cleanmindweb` (`contracts/openapi.yaml`). Ocho *golden fixtures* validadas contra esa especificación y contra el servidor real se replican byte a byte en `app/src/test/resources/contracts/` (`sync-pair.json`, `sync-exchange.json`, `sync-study.json`, `sync-workspace.json`, `sync-documents.json`, `sync-unload.json`, `sync-ai.json` y `note-document-v2.json`) y se comprueban automáticamente desde `ContractParityTest` (8/8).
 
 ### Endurecimiento retrocompatible aplicado (Fase 1, commit `700342d`)
 
@@ -278,13 +278,23 @@ Los contratos HTTP con Clean Mind Web se mantienen como especificación OpenAPI 
 - **`WorkManager` (`SyncWorker`):** sustituye al antiguo `JobScheduler` (`SyncJob`, cancelando su `jobId = 8606` heredado al arrancar). `SyncEngine.install` registra `"cleanmind_periodic_sync"` (cada 15 min, `NetworkType.CONNECTED`, backoff exponencial) y `enqueuePendingSync` encola `"cleanmind_outbox_sync"` bajo demanda.
 - **Token Bearer cifrado (`SyncTokenStore`):** en producción, `KeystoreSyncTokenStore` cifra el token con AES-256-GCM en Android Keystore (`cleanmind_sync_v1`) dentro de `noBackupFilesDir/sync_bearer_token`; `cleanmind-sync.json` nunca almacena `"token"` en claro y migra perezosamente instalaciones legadas solo tras verificar la lectura cifrada.
 
+### Orquestador central de IA y fallback BYOK opcional (Fase 5)
+
+- **Preferencia de enrutamiento (`AIRoutingMode`):** persistida en Preferences DataStore (`ai_routing_mode`) con tres modos: `AUTO` (por defecto), `CENTRAL_ONLY` y `LOCAL_BYOK`.
+- **Cliente central (`ai/providers/central/`):** `CentralAIClient` (implementando `CentralAIGateway`, enlazado en `AiStorageModule`) usa OkHttp + `kotlinx.serialization` con el Bearer token cifrado de `SyncTokenStore` (cero claves de proveedor en Android) para `GET /api/sync/ai/status` y `POST /api/sync/ai/complete` (streaming NDJSON con `heartbeat`, `delta`, `done` preservando `providerState` opaco y `usage`, y `error`).
+- **Enrutamiento seguro en `AIService`:**
+  - `AUTO`: cuando el teléfono está vinculado, usa el backend central sin exigir clave local; si falla antes de emitir texto por `NOT_CONFIGURED`, `DISABLED`, `NETWORK` o `TIMEOUT`, realiza fallback al `GeminiProvider` local **solo** si existe clave BYOK guardada. No hay fallback silencioso tras emitir texto ni ante errores `401`/`403`/`429` o de contrato.
+  - `CENTRAL_ONLY`: exige vinculación con Clean Mind Web y nunca recurre a BYOK.
+  - `LOCAL_BYOK` (o sin vinculación): conserva el flujo BYOK directo a Gemini.
+  - Todas las escrituras siguen pasando por `ActionExecutor` tras confirmación explícita del usuario.
+
 ### Estado real actual frente a fases futuras
 
-- **Transporte HTTP:** todo el tráfico contra Clean Mind Web (`SyncEngine`, `StudySync`, `WorkspaceSync`, `DocumentLibrary`, `UnloadSync`) usa `java.net.HttpURLConnection`. `OkHttp` se utiliza únicamente en `GeminiProvider` (REST directo a Gemini) y `AppUpdater` (releases de GitHub); `LinkPreviews` usa `Jsoup`.
+- **Transporte HTTP:** la sincronización de notas, Estudio, Espacios, Archivos y Mind Unload usa `java.net.HttpURLConnection`. `OkHttp` se utiliza en `CentralAIClient` (`/api/sync/ai/*`), `GeminiProvider` (BYOK directo a Gemini) y `AppUpdater` (releases de GitHub); `LinkPreviews` usa `Jsoup`.
 - **Ejecución en segundo plano:** `WorkManager` (`SyncWorker`, periódico 15 min + one-time `"cleanmind_outbox_sync"`) junto a un bucle en primer plano cada 20 s y los flujos debounced de `workspace().edits` y `unload().edits`.
 - **Persistencia:** Room v7 (`notes_db`) almacena notas, carpetas, Estudio, Mind Unload (`unload_*`) y `sync_outbox`. Espacios (`filesDir/workspace.json`) y los metadatos/correspondencias de sincronización (`noBackupFilesDir/cleanmind-sync.json`, sin token) permanecen en archivos JSON atómicos; el token Bearer vive cifrado en `noBackupFilesDir/sync_bearer_token`.
-- **IA híbrida:** el asistente general, editor y Estudio llaman directamente a Google Gemini con la clave del usuario cifrada en `KeystoreSecureStore` (BYOK); la organización y aplicación de propuestas de Mind Unload delegan en el backend central de Clean Mind Web sin claves de IA en el cliente.
-- **Compatibilidad con el almacenamiento del servidor:** Clean Mind Web opera sobre SQLite (`data/cleanmind.db`) manteniendo intacto `protocol: 1`, sin cambios requeridos en los contratos de Android.
-- **Trabajo reservado a fases futuras (no implementado todavía):** migrar `workspace.json` a Room, centralizar la IA general en el backend (Fase 5) o añadir sincronización P2P/smartwatch no están implementados todavía.
+- **IA centralizada + BYOK opcional:** el asistente general, editor, Estudio y Mind Unload pueden operar mediante el backend central de Clean Mind Web sin claves de proveedor en el dispositivo, manteniendo el flujo BYOK directo a Gemini como modo opcional o fallback controlado.
+- **Compatibilidad con el almacenamiento del servidor:** Clean Mind Web opera sobre SQLite (`data/cleanmind.db`) manteniendo intacto `protocol: 1`.
+- **Trabajo reservado a fases futuras (no implementado todavía):** migrar `workspace.json` a Room o añadir sincronización P2P/smartwatch no están implementados todavía.
 
 [Índice de documentación](README.md).
