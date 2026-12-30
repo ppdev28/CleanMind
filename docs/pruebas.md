@@ -58,22 +58,27 @@ Los filtros mostrados corresponden a las clases presentes en el repositorio.
 | `ExampleUnitTest` | 1 | Prueba aritmética de ejemplo del proyecto; no valida funcionalidad de Clean Mind. |
 | `ReminderExportTest` | 5 | Repetición y serialización, programación/recuperación/cancelación de alarmas, TXT UTF-8 y paginación visual de exportación. |
 | `DesignUiTest` | 24 | Capturas locales, privacidad de previews, compartir con pulsación larga, búsqueda y cuadrícula, completado, ajustes, selección de fecha y hora, formulario de recordatorio con confirmación al descartar, carpetas, cabecera que se oculta y reaparece, borrado múltiple, navegación inferior y botón flotante. |
-| `StudyStorageTest` | 4 | Cuadernos, temas, vínculos y migración de Estudio en Room. |
+| `StudyStorageTest` | 4 | Cuadernos, temas, vínculos y migración de Estudio en Room (encadenada hasta v7). |
+| `Migration6To7Test` | 1 | Migración real Room v6 → v7 conservando notas/carpetas/estudio y verificando las 6 nuevas tablas, índices, `UNIQUE(operationId)` y cascada FK. |
 | `StudyUiTest` | 3 | Recorrido de Estudio y texto grande. |
 | `SpacesUiTest` | 14 | Espacios, archivos en lista y cuadrícula, selección de archivos, tableros, hojas y búsqueda. |
 | `SheetsTest` | 4 | Motor de fórmulas comparado con resultados de la web. |
 | `WorkspaceTest` | 12 | Trabajo sin conexión, archivo dañado, conflictos, archivos y miniaturas. |
-| `SyncEngineTest` | 9 | Intercambio de notas con el servidor, direcciones admitidas, persistencia/retrocompatibilidad de `deviceId` en `/api/sync/pair` y disparo debounced de `unload().edits`. |
-| `StudySyncTest` | 4 | Intercambio de cuadernos y conflictos. |
+| `SyncEngineTest` | 9 | Intercambio de notas con el servidor, direcciones admitidas, persistencia/retrocompatibilidad de `deviceId` en `/api/sync/pair` (sin token en claro) y disparo debounced de `unload().edits`. |
+| `StudySyncTest` | 4 | Intercambio de cuadernos, conflictos y migración v5 → v7. |
+| `SyncOutboxTest` | 4 | Ciclo `PENDING → IN_FLIGHT → ACKNOWLEDGED`, `RETRYABLE_ERROR` con backoff exponencial, `CONFLICT` y sustitución limpia de ID en `captureQuick`. |
+| `SyncWorkerTest` | 3 | `SyncWorker` (`Result.success()`/`Result.retry()`), programación periódica y encolado one-time de `WorkManager` con `NetworkType.CONNECTED`. |
+| `SyncTokenStoreTest` | 4 | Ausencia de `"token"` en claro en `cleanmind-sync.json`, migración perezosa con verificación de lectura, protección ante fallo de verificación y borrado en `disconnectNow`. |
 | `ContractParityTest` | 7 | Paridad exacta de parsers, serializers y flujos reales de Android frente a las 7 *golden fixtures* OpenAPI 3.1 en `app/src/test/resources/contracts/`. |
 | `PairingQrTest` | 5 | Contenido y caducidad del QR de vinculación. |
-| `UnloadStoreTest` | 5 | Sesiones de Mind Unload, idempotencia por `operationId`, duplicados deterministas, preservación de `originalText` y persistencia JSON atómica. |
+| `UnloadStoreTest` | 5 | Sesiones de Mind Unload en Room v7, idempotencia por `operationId`, duplicados deterministas, preservación de `originalText` y exportación de rollback. |
+| `UnloadJsonMigratorTest` | 5 | Migración completa de `unload.json` → Room v7 con backup SHA-256 y `sync_outbox`, idempotencia, cuarentena de JSON corrupto, rollback atómico y `exportSnapshotForRollback`. |
 | `UnloadSyncTest` | 5 | Endpoints `/api/sync/unload`, `/captures`, `/sessions/{id}/organize` (`200` y `503 ai_unavailable`), `/proposals/{id}/apply` (`accept`/`reject`/`modify`) y errores `401`/`500`. |
 | `UnloadViewModelTest` | 5 | Captura offline y remota con `createdAt`, edición/archivo/borrado marcando dirty, organización con IA y aplicación/rechazo/modificación de propuestas. |
 | `ShareTest` | 7 | Contenido recibido de otras aplicaciones y su destino. |
 | `AppUpdaterTest` | 8 | Búsqueda, descarga y comprobación de versiones nuevas. |
 
-Total actual: **475 pruebas locales en 51 suites** (**472 superadas**, 0 fallos, 0 errores y **3 omitidas**, las de `GeminiLiveTest`, que necesitan una clave); una es el ejemplo aritmético original. La tabla no detalla las clases del asistente, descritas en [Asistente de IA](ia.md). Esta cifra describe la suite actual; no es un porcentaje de cobertura de código.
+Total actual: **492 pruebas locales en 56 suites** (**489 superadas**, 0 fallos, 0 errores y **3 omitidas**, las de `GeminiLiveTest`, que necesitan una clave); una es el ejemplo aritmético original. La tabla no detalla las clases del asistente, descritas en [Asistente de IA](ia.md). Esta cifra describe la suite actual; no es un porcentaje de cobertura de código.
 
 Las pruebas de ViewModel usan `kotlinx-coroutines-test` para controlar la ejecución y el tiempo virtual. `FakeNoteRepository` permite simular lentitud, errores y cambios observables.
 
@@ -412,3 +417,14 @@ La versión con los cambios no se probó con una clave real: la instalación de 
   - **`SyncEngineTest` (9/9, +3):** añade persistencia y limpieza de `deviceId` en `/api/sync/pair`, compatibilidad con `cleanmind-sync.json` legados o sin `deviceId`, y disparo seguro de `unload().edits` vinculado frente a desvinculado.
   - **`UnloadStoreTest` (5/5):** mantiene cubierta la persistencia JSON atómica, idempotencia y duplicados deterministas.
 - No se realizó prueba física adicional en dispositivo durante esta fase (validación JVM/Robolectric y compilación debug).
+
+## Fase 4: Room v7 (`UnloadStore` + `SyncOutbox`), `WorkManager` y token cifrado · 30 de diciembre de 2026
+
+- **Pruebas locales:** **492 pruebas en 56 suites** (**489 superadas**, 0 fallos, 0 errores y **3 omitidas** en `GeminiLiveTest`). `:app:assembleDebug` y `:app:lintDebug` sin errores (0 avisos nuevos en archivos creados o modificados).
+  - **`Migration6To7Test` (1/1):** valida la migración real v6 → v7, la conservación de notas/carpetas/estudio, las 6 tablas nuevas (`unload_*` y `sync_outbox`), índices, unicidad de `operationId` y cascada FK en `unload_proposal`.
+  - **`UnloadJsonMigratorTest` (5/5):** cubre migración de `unload.json` completo, verificación SHA-256 del backup `unload.json.pre-room.bak`, idempotencia al reabrir, cuarentena de JSON corrupto, rollback transaccional ante fallo y `exportSnapshotForRollback`.
+  - **`SyncOutboxTest` (4/4):** cubre `PENDING → IN_FLIGHT → ACKNOWLEDGED`, `RETRYABLE_ERROR` con backoff exponencial acotado a 15 minutos, `CONFLICT` y sustitución limpia de ID local en `captureQuick`.
+  - **`SyncWorkerTest` (3/3):** cubre `SyncWorker` (`Result.success()` / `Result.retry()`) y encolado periódico/one-time en `WorkManager` mediante `WorkManagerTestInitHelper`.
+  - **`SyncTokenStoreTest` (4/4):** comprueba que `pairNow` nunca escribe `"token"` en claro en `cleanmind-sync.json`, la migración perezosa segura con verificación de lectura y el borrado en `disconnectNow`.
+  - **`ContractParityTest` (7/7):** paridad íntegra con `protocol: 1` tras la migración a Room v7.
+- La prueba instrumentada real del Keystore de sincronización en hardware físico queda pendiente para validación en dispositivo/emulador.

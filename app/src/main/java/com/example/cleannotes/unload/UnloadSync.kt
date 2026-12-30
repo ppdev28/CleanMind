@@ -1,5 +1,6 @@
 package com.example.cleannotes.unload
 
+import android.content.Context
 import com.example.cleannotes.sync.SyncEngine
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -86,33 +87,46 @@ object UnloadSync {
 		urls: String,
 		token: String,
 		store: UnloadStore,
+		context: Context? = null,
+		nowMs: Long = System.currentTimeMillis(),
 	): UnloadSyncResult<UnloadSyncResponse> = withContext(Dispatchers.IO) {
 		if (urls.isBlank() || token.isBlank()) return@withContext UnloadSyncResult.NotLinked()
+		var prepared: PreparedUnloadSync? = null
 		try {
-			val request = store.pendingChanges()
-			val sentSessionIds = request.sessions.map { it.id }.toSet()
-			val sentThoughtIds = request.thoughts.map { it.id }.toSet()
-			val body = UnloadJson.encodeToString(request)
+			prepared = store.prepareOutboxSync(nowMs)
+			val body = UnloadJson.encodeToString(prepared.request)
 			val (status, responseText) = postJson(urls, token, "/api/sync/unload", body)
 			if (status == 401) {
+				store.markOutboxRetryableError(prepared.operationIds, "Dispositivo desvinculado (401)", nowMs)
 				return@withContext UnloadSyncResult.Error(
 					"Dispositivo desvinculado. Vuelve a vincularlo en Ajustes.",
 					status,
 				)
 			}
 			if (status !in 200..299) {
-				return@withContext UnloadSyncResult.Error(
-					parseErrorMessage(responseText, "El servidor respondió $status al sincronizar Mind Unload."),
-					status,
-				)
+				val message = parseErrorMessage(responseText, "El servidor respondió $status al sincronizar Mind Unload.")
+				if (status >= 500 || status == 408 || status == 429) {
+					store.markOutboxRetryableError(prepared.operationIds, message, nowMs)
+					context?.let { SyncEngine.enqueuePendingSync(it) }
+				}
+				return@withContext UnloadSyncResult.Error(message, status)
 			}
 			val response = UnloadJson.decodeFromString<UnloadSyncResponse>(responseText)
-			store.applyRemoteSync(response, sentSessionIds, sentThoughtIds)
+			store.applyRemoteSync(response, prepared.sentSessionIds, prepared.sentThoughtIds, nowMs)
 			UnloadSyncResult.Success(response)
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: Exception) {
-			UnloadSyncResult.Error(SyncEngine.explain(e) ?: "Sin conexión con el servidor.")
+			val message = SyncEngine.explain(e) ?: "Sin conexión con el servidor."
+			prepared?.let {
+				try {
+					store.markOutboxRetryableError(it.operationIds, message, nowMs)
+				} catch (_: Exception) {
+					// Preserve original network error.
+				}
+			}
+			context?.let { SyncEngine.enqueuePendingSync(it) }
+			UnloadSyncResult.Error(message)
 		}
 	}
 
@@ -120,29 +134,45 @@ object UnloadSync {
 		urls: String,
 		token: String,
 		request: UnloadCaptureRequest,
+		store: UnloadStore? = null,
+		context: Context? = null,
+		nowMs: Long = System.currentTimeMillis(),
 	): UnloadSyncResult<UnloadCaptureResponse> = withContext(Dispatchers.IO) {
 		if (urls.isBlank() || token.isBlank()) return@withContext UnloadSyncResult.NotLinked()
 		try {
+			store?.markCaptureInFlight(request.operationId, nowMs)
 			val body = UnloadJson.encodeToString(request)
 			val (status, responseText) = postJson(urls, token, "/api/sync/unload/captures", body)
 			if (status == 401) {
+				store?.markOutboxRetryableError(listOf(request.operationId), "Dispositivo desvinculado (401)", nowMs)
 				return@withContext UnloadSyncResult.Error(
 					"Dispositivo desvinculado. Vuelve a vincularlo en Ajustes.",
 					status,
 				)
 			}
 			if (status !in 200..299) {
-				return@withContext UnloadSyncResult.Error(
-					parseErrorMessage(responseText, "No se pudo enviar la captura ($status)."),
-					status,
-				)
+				val message = parseErrorMessage(responseText, "No se pudo enviar la captura ($status).")
+				if (status >= 500 || status == 408 || status == 429) {
+					store?.markOutboxRetryableError(listOf(request.operationId), message, nowMs)
+					context?.let { SyncEngine.enqueuePendingSync(it) }
+				}
+				return@withContext UnloadSyncResult.Error(message, status)
 			}
 			val response = UnloadJson.decodeFromString<UnloadCaptureResponse>(responseText)
 			UnloadSyncResult.Success(response)
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: Exception) {
-			UnloadSyncResult.Error(SyncEngine.explain(e) ?: "Sin conexión con el servidor.")
+			val message = SyncEngine.explain(e) ?: "Sin conexión con el servidor."
+			store?.let {
+				try {
+					it.markOutboxRetryableError(listOf(request.operationId), message, nowMs)
+				} catch (_: Exception) {
+					// Preserve original network error.
+				}
+			}
+			context?.let { SyncEngine.enqueuePendingSync(it) }
+			UnloadSyncResult.Error(message)
 		}
 	}
 

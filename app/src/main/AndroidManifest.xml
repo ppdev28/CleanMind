@@ -28,10 +28,6 @@
             android:name=".data.pdf.PdfRenderService"
             android:exported="false"
             android:isolatedProcess="true" />
-        <service
-            android:name=".sync.SyncJob"
-            android:exported="false"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver
             android:name=".data.reminders.ReminderReceiver"
             android:exported="false">

@@ -1,6 +1,8 @@
 package com.example.cleannotes.unload
 
 import android.app.Application
+import androidx.room.Room
+import com.example.cleannotes.data.source.NoteDatabase
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +22,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -27,15 +30,23 @@ import org.robolectric.annotation.Config
 class UnloadSyncTest {
 	@get:Rule val folder = TemporaryFolder()
 	private val scopes = mutableListOf<CoroutineScope>()
+	private val databases = mutableListOf<NoteDatabase>()
+	private val context get() = RuntimeEnvironment.getApplication()
 
 	private fun createStore(fileName: String = "unload-sync.json"): UnloadStore {
+		val db = Room.inMemoryDatabaseBuilder(context, NoteDatabase::class.java)
+			.allowMainThreadQueries()
+			.build()
+			.also(databases::add)
 		val scope = CoroutineScope(Job() + Dispatchers.IO).also(scopes::add)
-		return UnloadStore(File(folder.root, fileName), scope)
+		return UnloadStore(db, File(folder.root, fileName), scope)
 	}
 
 	@After
 	fun tearDown() {
 		scopes.forEach { it.cancel() }
+		databases.forEach { it.close() }
+		databases.clear()
 	}
 
 	@Test

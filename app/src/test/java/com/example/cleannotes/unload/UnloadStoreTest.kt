@@ -1,6 +1,8 @@
 package com.example.cleannotes.unload
 
 import android.app.Application
+import androidx.room.Room
+import com.example.cleannotes.data.source.NoteDatabase
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +19,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -24,15 +27,28 @@ import org.robolectric.annotation.Config
 class UnloadStoreTest {
 	@get:Rule val folder = TemporaryFolder()
 	private val scopes = mutableListOf<CoroutineScope>()
+	private val databases = mutableListOf<NoteDatabase>()
+	private val context get() = RuntimeEnvironment.getApplication()
 
-	private fun createStore(fileName: String = "unload.json"): UnloadStore {
+	private fun createInMemoryDb(): NoteDatabase =
+		Room.inMemoryDatabaseBuilder(context, NoteDatabase::class.java)
+			.allowMainThreadQueries()
+			.build()
+			.also(databases::add)
+
+	private fun createStore(
+		db: NoteDatabase = createInMemoryDb(),
+		fileName: String = "unload.json",
+	): UnloadStore {
 		val scope = CoroutineScope(Job() + Dispatchers.IO).also(scopes::add)
-		return UnloadStore(File(folder.root, fileName), scope)
+		return UnloadStore(db, File(folder.root, fileName), scope)
 	}
 
 	@After
 	fun tearDown() {
 		scopes.forEach { it.cancel() }
+		databases.forEach { it.close() }
+		databases.clear()
 	}
 
 	@Test
@@ -109,9 +125,9 @@ class UnloadStoreTest {
 	}
 
 	@Test
-	fun persistsAndReloadsSnapshotViaAtomicJson() = runBlocking {
-		val fileName = "roundtrip-unload.json"
-		val firstStore = createStore(fileName)
+	fun persistsAndReloadsSnapshotViaRoomAndRollbackExport() = runBlocking {
+		val db = createInMemoryDb()
+		val firstStore = createStore(db, "roundtrip-unload.json")
 		val session = firstStore.createSession(title = "Persistida")
 		val thought = firstStore.addThought(
 			text = "Llevar el coche al taller",
@@ -121,7 +137,7 @@ class UnloadStoreTest {
 		firstStore.editThought(thought.thought.id, "Llevar el coche al taller el jueves")
 		firstStore.flush()
 
-		val reloaded = createStore(fileName)
+		val reloaded = createStore(db, "roundtrip-unload.json")
 		val snapshot = reloaded.ready()
 
 		assertNotNull(snapshot.activeSessionId)
@@ -132,5 +148,12 @@ class UnloadStoreTest {
 		assertEquals("Llevar el coche al taller", loadedThought.originalText)
 		assertEquals(1, snapshot.pendingCount)
 		assertTrue(loadedThought.id in snapshot.dirtyThoughtIds)
+
+		val exportedFile = File(folder.root, "rollback-export.json")
+		val exported = reloaded.exportSnapshotForRollback(exportedFile)
+		assertTrue(exportedFile.exists())
+		val parsed = UnloadJson.decodeFromString<UnloadSnapshot>(exportedFile.readText())
+		assertEquals(exported.sessions, parsed.sessions)
+		assertEquals(exported.thoughts, parsed.thoughts)
 	}
 }

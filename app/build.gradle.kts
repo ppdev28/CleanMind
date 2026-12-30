@@ -103,6 +103,8 @@ dependencies {
 	implementation(libs.androidx.navigation3.ui)
 	implementation(libs.androidx.datastore.preferences)
 	implementation(libs.kotlinx.serialization.json)
+	implementation(libs.androidx.work.runtime.ktx)
+	testImplementation(libs.androidx.work.testing)
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {

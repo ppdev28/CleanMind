@@ -4,10 +4,11 @@
 
 | Dato | Almacén |
 | --- | --- |
-| Notas, recordatorios, carpetas y Estudio | Room (`notes_db`) |
+| Notas, recordatorios, carpetas, Estudio, Mind Unload y cola `sync_outbox` | Room (`notes_db`, v7) |
 | Proyectos, hojas e índice de archivos | `filesDir/workspace.json` |
 | Tema, bloqueo biométrico y ajustes de IA | Preferences DataStore |
-| Vinculación con la web y correspondencias | `noBackupFilesDir/cleanmind-sync.json` |
+| Token Bearer de sincronización web | `noBackupFilesDir/sync_bearer_token` (cifrado AES-256-GCM vía Android Keystore `cleanmind_sync_v1`) |
+| URLs, `deviceId` y correspondencias de sincronización (sin token) | `noBackupFilesDir/cleanmind-sync.json` |
 | Imágenes y adjuntos de notas | `filesDir/note_images` y `filesDir/note_files` |
 | Archivos abiertos, miniaturas, exportaciones y APK descargados | `cacheDir`; Android puede borrarlos |
 
@@ -31,9 +32,9 @@ No hay columnas independientes de creación, vencimiento, etiqueta o estado comp
 ## Persistencia Room
 
 - Base de datos: `notes_db`.
-- Tablas: `note`, `folder`, `study_notebook`, `study_topic`, `study_note_link` y `study_sync_revision`.
-- Versión actual: **6**.
-- Esquema exportado: [6.json](../app/schemas/com.example.cleannotes.data.source.NoteDatabase/6.json).
+- Tablas: `note`, `folder`, `study_notebook`, `study_topic`, `study_note_link`, `study_sync_revision`, `unload_meta`, `unload_session`, `unload_thought`, `unload_analysis`, `unload_proposal` y `sync_outbox`.
+- Versión actual: **7**.
+- Esquema exportado: [7.json](../app/schemas/com.example.cleannotes.data.source.NoteDatabase/7.json).
 - Orden de las notas: `timestamp DESC, id DESC`.
 - Columna de tipo: `isReminder INTEGER NOT NULL DEFAULT 0`.
 
@@ -75,17 +76,18 @@ Tras la migración, escribir `Remember` en una nota normal no cambia su tipo.
 
 | Base de datos de partida | Tratamiento |
 | --- | --- |
-| Sin base de datos | Room crea el esquema 6. |
-| Esquema 2 | Se aplican `MIGRATION_2_3` y las siguientes. |
+| Sin base de datos | Room crea el esquema 7. |
+| Esquema 2 | Se aplican `MIGRATION_2_3` y las siguientes hasta 7. |
 | Esquema 3 | Se aplica `MIGRATION_3_4` y las siguientes; las notas conservan sus campos y empiezan sin carpeta. |
-| Esquema 4 | Se aplican `MIGRATION_4_5` y `MIGRATION_5_6`; las notas no cambian. |
-| Esquema 5 | Se aplica `MIGRATION_5_6`. |
-| Esquema 6 | Se abre sin transformación de versión. |
+| Esquema 4 | Se aplican `MIGRATION_4_5`, `MIGRATION_5_6` y `MIGRATION_6_7`; las notas no cambian. |
+| Esquema 5 | Se aplican `MIGRATION_5_6` y `MIGRATION_6_7`. |
+| Esquema 6 | Se aplica `MIGRATION_6_7` (añade tablas de Mind Unload y `sync_outbox`). |
+| Esquema 7 | Se abre sin transformación de versión. |
 | Otra versión sin ruta registrada | No hay una migración implementada que garantice su apertura. |
 
 Las migraciones están registradas en `StorageModule`. No hay fallback de migración destructiva. En caso de una versión no soportada, hay que implementar y comprobar la transición antes de distribuir una actualización; no se debe borrar la base de datos como solución automática.
 
-El repositorio conserva los esquemas exportados 3 a 6. La prueba de migración recrea la tabla anterior a partir de su estructura conocida; no se incluye un JSON histórico de la versión 2.
+El repositorio conserva los esquemas exportados 3 a 7. La prueba de migración recrea la tabla anterior a partir de su estructura conocida; no se incluye un JSON histórico de la versión 2.
 
 ## Migración de la versión 3 a la 4
 
@@ -96,6 +98,28 @@ Añade carpetas con nombres únicos y una clave externa nullable en las notas. L
 La versión 5 añade Estudio: cuadernos, temas y vínculos con notas, sin tocar `note`. Al eliminar un cuaderno o un tema se eliminan sus vínculos, nunca las notas. Un vínculo guarda el ID y la fecha de creación de la nota, porque SQLite puede reutilizar un ID; no tiene clave externa, de modo que una nota borrada sigue apareciendo como no disponible.
 
 La versión 6 añade lo necesario para sincronizar Estudio: identificadores del servidor en temas y vínculos, y `study_sync_revision`, que recuerda la última revisión de cada cuaderno incluso después de borrarlo.
+
+## Migración de la versión 6 a la 7 (Mind Unload, `sync_outbox` y token cifrado)
+
+La versión 7 (`MIGRATION_6_7`) añade seis tablas nuevas sin modificar `note`, `folder` ni `study_*`:
+
+- `unload_meta`, `unload_session`, `unload_thought` (índice único en `operationId`), `unload_analysis` y `unload_proposal` (`FOREIGN KEY(analysisId)` con `ON DELETE CASCADE`).
+- `sync_outbox` (`PENDING`, `IN_FLIGHT`, `ACKNOWLEDGED`, `RETRYABLE_ERROR`, `CONFLICT`) con índices por `(status, nextRetryAt)` y `(subsystem, entityId)` para reintentos con backoff exponencial coordinados con `WorkManager` (`SyncWorker`).
+
+### Migración no destructiva desde `unload.json`
+
+Al abrir `UnloadStore`, `UnloadJsonMigrator` detecta instalaciones previas con `noBackupFilesDir/unload.json`:
+
+1. Valida y parsea el JSON (si está dañado lo aparta como `unload-<timestamp>.damaged` sin tocar Room).
+2. Copia `unload.json` a `unload.json.pre-room.bak` y comprueba la integridad SHA-256 byte a byte antes de escribir en Room.
+3. En una sola transacción `withTransaction`, inserta metadatos, sesiones, pensamientos (preservando `originalText`), análisis, propuestas (`targetRef`) y filas `PENDING` en `sync_outbox` para los elementos dirty, verificando todos los recuentos exactos antes de confirmar.
+4. Tras confirmar la transacción, renombra `unload.json` a `unload.json.migrated` conservando `unload.json.pre-room.bak` para rollback; `UnloadStore.exportSnapshotForRollback(...)` permite exportar el estado de Room de vuelta a JSON atómico.
+
+### Migración del token de sincronización a Android Keystore
+
+`KeystoreSyncTokenStore` cifra el Bearer `token` con AES-256-GCM (alias `cleanmind_sync_v1`) en `noBackupFilesDir/sync_bearer_token`. `SyncEngine` nunca vuelve a escribir `"token"` en claro en `cleanmind-sync.json`. Si una instalación anterior tenía `"token"` en claro en `cleanmind-sync.json`, se copia al almacén cifrado, se verifica la lectura exacta y solo entonces se retira la clave `"token"` del JSON conservando `urls`, `deviceId`, `bindings`, `uploaded` y `lastSync`.
+
+`workspace.json` permanece sin cambios en esta fase (previsto para una fase posterior).
 
 ## Proyectos, hojas y archivos
 

@@ -1,11 +1,15 @@
 package com.example.cleannotes.unload
 
 import android.content.Context
-import android.util.AtomicFile
+import androidx.room.withTransaction
+import com.example.cleannotes.data.source.NoteDatabase
+import com.example.cleannotes.sync.SyncEngine
+import com.example.cleannotes.sync.SyncOutboxEntity
+import com.example.cleannotes.sync.SyncOutboxStatus
+import com.example.cleannotes.sync.SyncOutboxSubsystem
 import com.example.cleannotes.workspace.isoNow
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import java.io.FileNotFoundException
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -13,7 +17,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,44 +27,50 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+
+internal data class PreparedUnloadSync(
+	val request: UnloadSyncRequest,
+	val sentSessionIds: Set<String>,
+	val sentThoughtIds: Set<String>,
+	val operationIds: List<String>,
+)
 
 /**
- * Atomic JSON store for Mind Unload sessions, thoughts, and analyses.
- * Stored in `noBackupFilesDir/unload.json` so Room schema v6 stays untouched.
+ * Room-backed store for Mind Unload sessions, thoughts, analyses, proposals and outbox entries.
+ * Automatically migrates legacy `noBackupFilesDir/unload.json` on first run without data loss.
  */
 @Singleton
 class UnloadStore internal constructor(
-	private val file: File,
+	private val database: NoteDatabase,
+	private val legacyFile: File,
 	private val scope: CoroutineScope,
+	private val context: Context? = null,
 ) {
 	@Inject
-	constructor(@ApplicationContext context: Context) : this(
-		File(context.noBackupFilesDir, "unload.json"),
-		CoroutineScope(SupervisorJob() + Dispatchers.IO),
+	constructor(
+		@ApplicationContext context: Context,
+		database: NoteDatabase,
+	) : this(
+		database = database,
+		legacyFile = File(context.noBackupFilesDir, "unload.json"),
+		scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+		context = context.applicationContext,
 	)
 
+	private val unloadDao get() = database.unloadDao
+	private val outboxDao get() = database.syncOutboxDao
+
 	private val current = MutableStateFlow<UnloadSnapshot?>(null)
+	private val _state = MutableStateFlow(UnloadSnapshot())
 	private val _pendingCount = MutableStateFlow(0)
-	private val pendingWrites = Channel<Unit>(Channel.CONFLATED)
 	private val writing = Mutex()
-	private var written: UnloadSnapshot? = null
 	private val localEdits = MutableSharedFlow<Unit>(
 		extraBufferCapacity = 1,
 		onBufferOverflow = BufferOverflow.DROP_OLDEST,
 	)
 
-	val state: StateFlow<UnloadSnapshot> = MutableStateFlow(UnloadSnapshot()).also { flow ->
-		scope.launch {
-			current.filterNotNull().collect { snapshot ->
-				flow.value = snapshot
-				_pendingCount.value = snapshot.pendingCount
-			}
-		}
-	}.asStateFlow()
-
+	val state: StateFlow<UnloadSnapshot> = _state.asStateFlow()
 	val pendingCount: StateFlow<Int> = _pendingCount.asStateFlow()
-
 	val edits: Flow<Unit> = localEdits
 
 	private val _writeFailed = MutableStateFlow(false)
@@ -69,140 +78,140 @@ class UnloadStore internal constructor(
 
 	init {
 		scope.launch {
-			val loaded = load()
-			current.value = loaded
-			_pendingCount.value = loaded.pendingCount
-			for (request in pendingWrites) {
-				runCatching { save() }.also { _writeFailed.value = it.isFailure }
+			val loaded = runCatching {
+				UnloadJsonMigrator.migrateIfNeeded(database, legacyFile)
+				outboxDao.resetStaleInFlight(System.currentTimeMillis())
+				UnloadJsonMigrator.readSnapshotFromRoom(database)
+			}.getOrElse {
+				_writeFailed.value = true
+				UnloadSnapshot()
 			}
+			publish(loaded)
 		}
+	}
+
+	private fun publish(snapshot: UnloadSnapshot) {
+		current.value = snapshot
+		_state.value = snapshot
+		_pendingCount.value = snapshot.pendingCount
 	}
 
 	suspend fun ready(): UnloadSnapshot = current.filterNotNull().first()
 
-	private fun load(): UnloadSnapshot {
-		val text = try {
-			AtomicFile(file).openRead().use { it.readBytes().decodeToString() }
-		} catch (_: FileNotFoundException) {
-			return UnloadSnapshot()
-		}
-		return runCatching {
-			val decoded = UnloadJson.decodeFromString<UnloadSnapshot>(text)
-			recomputeDerived(decoded)
-		}.getOrElse {
-			runCatching {
-				file.copyTo(
-					File(file.parentFile, "unload-${System.currentTimeMillis()}.damaged"),
-					overwrite = true,
-				)
-			}
-			UnloadSnapshot()
+	suspend fun flush() {
+		ready()
+		writing.withLock {
+			// Room transactions are committed synchronously; flush waits for any in-flight mutation.
 		}
 	}
 
-	private suspend fun save() = withContext(Dispatchers.IO) {
-		writing.withLock {
-			val snapshot = current.value ?: return@withLock
-			if (snapshot === written) return@withLock
-			file.parentFile?.mkdirs()
-			val bytes = UnloadJson.encodeToString(snapshot).encodeToByteArray()
-			val target = AtomicFile(file)
-			val out = target.startWrite()
+	suspend fun exportSnapshotForRollback(targetFile: File): UnloadSnapshot {
+		ready()
+		return writing.withLock {
+			UnloadJsonMigrator.exportSnapshotForRollback(database, targetFile)
+		}
+	}
+
+	private suspend fun <T> commitTransaction(
+		emitEdit: Boolean = true,
+		scheduleOutbox: Boolean = false,
+		block: suspend () -> T,
+	): T {
+		ready()
+		val result = writing.withLock {
 			try {
-				out.write(bytes)
-				target.finishWrite(out)
-				written = snapshot
+				val value = database.withTransaction { block() }
+				val snapshot = UnloadJsonMigrator.readSnapshotFromRoom(database)
+				publish(snapshot)
+				_writeFailed.value = false
+				value
 			} catch (e: Exception) {
-				target.failWrite(out)
+				_writeFailed.value = true
 				throw e
 			}
 		}
+		if (emitEdit) localEdits.tryEmit(Unit)
+		if (scheduleOutbox) context?.let { SyncEngine.enqueuePendingSync(it) }
+		return result
 	}
 
-	suspend fun flush() {
-		ready()
-		save()
-	}
+	private suspend fun ensureMeta(): UnloadMetaEntity =
+		unloadDao.getMeta() ?: UnloadMetaEntity().also { unloadDao.upsertMeta(it) }
 
-	private fun mutate(
-		emitEdit: Boolean = true,
-		transform: (UnloadSnapshot) -> UnloadSnapshot,
-	): UnloadSnapshot {
-		while (true) {
-			val before = current.value ?: UnloadSnapshot()
-			val after = recomputeDerived(transform(before))
-			if (after == before) return before
-			if (current.compareAndSet(before, after)) {
-				_pendingCount.value = after.pendingCount
-				pendingWrites.trySend(Unit)
-				if (emitEdit) localEdits.tryEmit(Unit)
-				return after
-			}
-			if (current.value == null) {
-				current.compareAndSet(null, after)
-				_pendingCount.value = after.pendingCount
-				pendingWrites.trySend(Unit)
-				if (emitEdit) localEdits.tryEmit(Unit)
-				return after
-			}
-		}
-	}
-
-	private fun recomputeDerived(snapshot: UnloadSnapshot): UnloadSnapshot {
-		val openSessionIds = snapshot.sessions
-			.filter { !it.deleted && it.status != "archived" }
-			.map { it.id }
-			.toSet()
-		val count = snapshot.thoughts.count { t ->
-			!t.deleted &&
-				t.status == "captured" &&
-				(openSessionIds.isEmpty() || t.sessionId in openSessionIds)
-		}
-		val duplicates = detectDeterministicDuplicates(snapshot.thoughts)
-		val activeId = snapshot.activeSessionId
-			?.takeIf { id -> snapshot.sessions.any { it.id == id && !it.deleted } }
-			?: snapshot.sessions
-				.filter { !it.deleted && it.status != "archived" }
-				.maxByOrNull { it.updatedAt }
-				?.id
-		return snapshot.copy(
-			pendingCount = count,
-			duplicates = duplicates,
-			activeSessionId = activeId,
-		)
-	}
-
-	suspend fun createSession(title: String = "", source: String = "android"): UnloadSession {
-		ready()
-		val now = isoNow()
-		val created = UnloadSession(
-			id = UUID.randomUUID().toString(),
-			title = title.trim().take(120),
-			status = "open",
-			source = source,
-			createdAt = now,
-			updatedAt = now,
-			revision = 1,
-			deleted = false,
-		)
-		mutate { snapshot ->
-			snapshot.copy(
-				sessions = listOf(created) + snapshot.sessions,
-				activeSessionId = created.id,
-				dirtySessionIds = snapshot.dirtySessionIds + created.id,
-				revision = snapshot.revision + 1,
+	private suspend fun enqueueSessionOutbox(session: UnloadSessionEntity, action: String, nowMs: Long) {
+		outboxDao.upsert(
+			SyncOutboxEntity(
+				operationId = UnloadJsonMigrator.sessionOutboxOperationId(session.id),
+				subsystem = SyncOutboxSubsystem.UNLOAD_SESSION,
+				entityId = session.id,
+				action = action,
+				baseRevision = session.baseRevision?.toLong(),
+				payloadJson = UnloadJson.encodeToString(session.toModel()),
+				status = SyncOutboxStatus.PENDING,
+				attempts = 0,
+				lastError = null,
+				createdAt = nowMs,
+				updatedAt = nowMs,
+				nextRetryAt = 0L,
 			)
-		}
-		return created
+		)
 	}
+
+	private suspend fun enqueueThoughtOutbox(thought: UnloadThoughtEntity, action: String, nowMs: Long) {
+		val existing = outboxDao.getByOperationId(thought.operationId)
+		outboxDao.upsert(
+			SyncOutboxEntity(
+				operationId = thought.operationId,
+				subsystem = SyncOutboxSubsystem.UNLOAD_THOUGHT,
+				entityId = thought.id,
+				action = action,
+				baseRevision = thought.baseRevision?.toLong(),
+				payloadJson = UnloadJson.encodeToString(thought.toModel()),
+				status = SyncOutboxStatus.PENDING,
+				attempts = 0,
+				lastError = null,
+				createdAt = existing?.createdAt ?: nowMs,
+				updatedAt = nowMs,
+				nextRetryAt = 0L,
+			)
+		)
+	}
+
+	suspend fun createSession(title: String = "", source: String = "android"): UnloadSession =
+		commitTransaction(emitEdit = true, scheduleOutbox = true) {
+			val nowIso = isoNow()
+			val nowMs = System.currentTimeMillis()
+			val created = UnloadSession(
+				id = UUID.randomUUID().toString(),
+				title = title.trim().take(120),
+				status = "open",
+				source = source,
+				createdAt = nowIso,
+				updatedAt = nowIso,
+				revision = 1,
+				deleted = false,
+			)
+			val entity = created.toEntity(dirty = true)
+			unloadDao.upsertSession(entity)
+			enqueueSessionOutbox(entity, "upsert", nowMs)
+			val meta = ensureMeta()
+			unloadDao.upsertMeta(
+				meta.copy(
+					activeSessionId = created.id,
+					revision = meta.revision + 1,
+				)
+			)
+			created
+		}
 
 	suspend fun selectSession(sessionId: String) {
-		ready()
-		mutate(emitEdit = false) { snapshot ->
-			if (snapshot.sessions.any { it.id == sessionId && !it.deleted }) {
-				snapshot.copy(activeSessionId = sessionId)
-			} else {
-				snapshot
+		commitTransaction(emitEdit = false, scheduleOutbox = false) {
+			val existing = unloadDao.getSession(sessionId)
+			if (existing != null && !existing.deleted) {
+				val meta = ensureMeta()
+				if (meta.activeSessionId != sessionId) {
+					unloadDao.upsertMeta(meta.copy(activeSessionId = sessionId))
+				}
 			}
 		}
 	}
@@ -214,68 +223,72 @@ class UnloadStore internal constructor(
 		operationId: String = UUID.randomUUID().toString(),
 		sessionId: String? = null,
 	): AddThoughtResult {
-		ready()
 		val cleanText = text.replace("\r\n", "\n").trim().take(8000)
 		require(cleanText.isNotEmpty()) { "Escribe un pensamiento antes de guardarlo." }
 		val normalizedMode = if (inputMode in setOf("text", "voice", "watch")) inputMode else "text"
 
-		var result: AddThoughtResult? = null
-		mutate { snapshot ->
-			val existing = snapshot.thoughts.firstOrNull { it.operationId == operationId }
+		var wasReplayed = false
+		val result = commitTransaction(emitEdit = false, scheduleOutbox = false) {
+			val existing = unloadDao.getThoughtByOperationId(operationId)
 			if (existing != null) {
-				val existingSession = snapshot.sessions.firstOrNull { it.id == existing.sessionId }
+				wasReplayed = true
+				val existingSession = unloadDao.getSession(existing.sessionId)?.toModel()
 					?: UnloadSession(id = existing.sessionId)
-				result = AddThoughtResult(
-					thought = existing,
+				val currentPending = UnloadJsonMigrator.readSnapshotFromRoom(database).pendingCount
+				return@commitTransaction AddThoughtResult(
+					thought = existing.toModel(),
 					session = existingSession,
 					duplicate = false,
 					replayed = true,
-					pendingCount = snapshot.pendingCount,
+					pendingCount = currentPending,
 				)
-				return@mutate snapshot
 			}
 
-			val now = isoNow()
-			var nextSessions = snapshot.sessions
-			var nextDirtySessions = snapshot.dirtySessionIds
-			val targetSession = sessionId
-				?.let { id -> snapshot.sessions.firstOrNull { it.id == id && !it.deleted } }
-				?: snapshot.activeSessionId
-					?.let { id -> snapshot.sessions.firstOrNull { it.id == id && !it.deleted && it.status == "open" } }
-				?: snapshot.sessions
+			val nowIso = isoNow()
+			val nowMs = System.currentTimeMillis()
+			val meta = ensureMeta()
+			val sessions = unloadDao.getAllSessions()
+
+			var targetSessionEntity = sessionId
+				?.let { id -> sessions.firstOrNull { it.id == id && !it.deleted } }
+				?: meta.activeSessionId
+					?.let { id -> sessions.firstOrNull { it.id == id && !it.deleted && it.status == "open" } }
+				?: sessions
 					.filter { !it.deleted && it.status == "open" }
 					.maxByOrNull { it.updatedAt }
-				?: run {
-					val created = UnloadSession(
-						id = UUID.randomUUID().toString(),
-						title = "",
-						status = "open",
-						source = when (normalizedMode) {
-							"watch" -> "watch"
-							"voice" -> "voice"
-							else -> "android"
-						},
-						createdAt = now,
-						updatedAt = now,
-						revision = 1,
-						deleted = false,
-					)
-					nextSessions = listOf(created) + nextSessions
-					nextDirtySessions = nextDirtySessions + created.id
-					created
-				}
+
+			if (targetSessionEntity == null) {
+				val createdSession = UnloadSession(
+					id = UUID.randomUUID().toString(),
+					title = "",
+					status = "open",
+					source = when (normalizedMode) {
+						"watch" -> "watch"
+						"voice" -> "voice"
+						else -> "android"
+					},
+					createdAt = nowIso,
+					updatedAt = nowIso,
+					revision = 1,
+					deleted = false,
+				)
+				targetSessionEntity = createdSession.toEntity(dirty = true)
+				unloadDao.upsertSession(targetSessionEntity)
+				enqueueSessionOutbox(targetSessionEntity, "upsert", nowMs)
+			}
 
 			val hash = contentHashOf(cleanText)
-			val duplicate = snapshot.thoughts.any {
+			val existingThoughts = unloadDao.getAllThoughts()
+			val duplicate = existingThoughts.any {
 				!it.deleted &&
 					it.status != "dismissed" &&
-					it.sessionId == targetSession.id &&
+					it.sessionId == targetSessionEntity.id &&
 					(it.contentHash.ifBlank { contentHashOf(it.text) }) == hash
 			}
 
 			val thought = UnloadThought(
 				id = UUID.randomUUID().toString(),
-				sessionId = targetSession.id,
+				sessionId = targetSessionEntity.id,
 				operationId = operationId,
 				text = cleanText,
 				originalText = cleanText,
@@ -283,120 +296,132 @@ class UnloadStore internal constructor(
 				sourceDevice = sourceDevice.trim().take(80).ifBlank { "android" },
 				contentHash = hash,
 				status = "captured",
-				createdAt = now,
-				updatedAt = now,
+				createdAt = nowIso,
+				updatedAt = nowIso,
 				revision = 1,
 				deleted = false,
 			)
+			val thoughtEntity = thought.toEntity(dirty = true)
+			unloadDao.upsertThought(thoughtEntity)
+			enqueueThoughtOutbox(thoughtEntity, "capture", nowMs)
 
-			val updatedSession = targetSession.copy(
-				status = if (targetSession.status == "developed" || targetSession.status == "organized") "open" else targetSession.status,
-				updatedAt = now,
-				revision = targetSession.revision,
+			val reopened = targetSessionEntity.status == "developed" || targetSessionEntity.status == "organized"
+			val updatedSessionEntity = targetSessionEntity.copy(
+				status = if (reopened) "open" else targetSessionEntity.status,
+				updatedAt = nowIso,
+				dirty = targetSessionEntity.dirty || reopened,
 			)
-			nextSessions = nextSessions.map { if (it.id == updatedSession.id) updatedSession else it }
-			if (updatedSession.status != targetSession.status) {
-				nextDirtySessions = nextDirtySessions + updatedSession.id
+			unloadDao.upsertSession(updatedSessionEntity)
+			if (reopened) {
+				enqueueSessionOutbox(updatedSessionEntity, "upsert", nowMs)
 			}
 
-			val updated = snapshot.copy(
-				sessions = nextSessions,
-				thoughts = listOf(thought) + snapshot.thoughts,
-				activeSessionId = targetSession.id,
-				dirtySessionIds = nextDirtySessions,
-				dirtyThoughtIds = snapshot.dirtyThoughtIds + thought.id,
-				revision = snapshot.revision + 1,
+			unloadDao.upsertMeta(
+				meta.copy(
+					activeSessionId = updatedSessionEntity.id,
+					revision = meta.revision + 1,
+				)
 			)
-			val openCount = recomputeDerived(updated).pendingCount
-			result = AddThoughtResult(
+
+			val openCount = UnloadJsonMigrator.readSnapshotFromRoom(database).pendingCount
+			AddThoughtResult(
 				thought = thought,
-				session = updatedSession,
+				session = updatedSessionEntity.toModel(),
 				duplicate = duplicate,
 				replayed = false,
 				pendingCount = openCount,
 			)
-			updated
 		}
-		return result!!
+		if (!wasReplayed) {
+			localEdits.tryEmit(Unit)
+			context?.let { SyncEngine.enqueuePendingSync(it) }
+		}
+		return result
 	}
 
 	suspend fun editThought(id: String, newText: String): Boolean {
-		ready()
 		val cleanText = newText.replace("\r\n", "\n").trim().take(8000)
 		if (cleanText.isEmpty()) return false
 		var changed = false
-		mutate { snapshot ->
-			val now = isoNow()
-			val nextThoughts = snapshot.thoughts.map { t ->
-				if (t.id == id && !t.deleted) {
-					changed = true
-					t.copy(
-						text = cleanText,
-						originalText = t.originalText.ifBlank { t.text },
-						contentHash = contentHashOf(cleanText),
-						updatedAt = now,
-						baseRevision = t.baseRevision ?: t.revision,
-					)
-				} else t
+		commitTransaction(emitEdit = false, scheduleOutbox = false) {
+			val existing = unloadDao.getThought(id)
+			if (existing != null && !existing.deleted) {
+				changed = true
+				val nowIso = isoNow()
+				val nowMs = System.currentTimeMillis()
+				val updated = existing.copy(
+					text = cleanText,
+					originalText = existing.originalText.ifBlank { existing.text },
+					contentHash = contentHashOf(cleanText),
+					updatedAt = nowIso,
+					baseRevision = existing.baseRevision ?: existing.revision,
+					dirty = true,
+				)
+				unloadDao.upsertThought(updated)
+				enqueueThoughtOutbox(updated, "edit", nowMs)
+				val meta = ensureMeta()
+				unloadDao.upsertMeta(meta.copy(revision = meta.revision + 1))
 			}
-			if (!changed) snapshot
-			else snapshot.copy(
-				thoughts = nextThoughts,
-				dirtyThoughtIds = snapshot.dirtyThoughtIds + id,
-				revision = snapshot.revision + 1,
-			)
+		}
+		if (changed) {
+			localEdits.tryEmit(Unit)
+			context?.let { SyncEngine.enqueuePendingSync(it) }
 		}
 		return changed
 	}
 
 	suspend fun archiveThought(id: String): Boolean {
-		ready()
 		var changed = false
-		mutate { snapshot ->
-			val now = isoNow()
-			val nextThoughts = snapshot.thoughts.map { t ->
-				if (t.id == id && !t.deleted) {
-					changed = true
-					t.copy(
-						status = "archived",
-						originalText = t.originalText.ifBlank { t.text },
-						updatedAt = now,
-						baseRevision = t.baseRevision ?: t.revision,
-					)
-				} else t
+		commitTransaction(emitEdit = false, scheduleOutbox = false) {
+			val existing = unloadDao.getThought(id)
+			if (existing != null && !existing.deleted) {
+				changed = true
+				val nowIso = isoNow()
+				val nowMs = System.currentTimeMillis()
+				val updated = existing.copy(
+					status = "archived",
+					originalText = existing.originalText.ifBlank { existing.text },
+					updatedAt = nowIso,
+					baseRevision = existing.baseRevision ?: existing.revision,
+					dirty = true,
+				)
+				unloadDao.upsertThought(updated)
+				enqueueThoughtOutbox(updated, "archive", nowMs)
+				val meta = ensureMeta()
+				unloadDao.upsertMeta(meta.copy(revision = meta.revision + 1))
 			}
-			if (!changed) snapshot
-			else snapshot.copy(
-				thoughts = nextThoughts,
-				dirtyThoughtIds = snapshot.dirtyThoughtIds + id,
-				revision = snapshot.revision + 1,
-			)
+		}
+		if (changed) {
+			localEdits.tryEmit(Unit)
+			context?.let { SyncEngine.enqueuePendingSync(it) }
 		}
 		return changed
 	}
 
 	suspend fun deleteThought(id: String): Boolean {
-		ready()
 		var changed = false
-		mutate { snapshot ->
-			val now = isoNow()
-			val nextThoughts = snapshot.thoughts.map { t ->
-				if (t.id == id && !t.deleted) {
-					changed = true
-					t.copy(
-						deleted = true,
-						originalText = t.originalText.ifBlank { t.text },
-						updatedAt = now,
-						baseRevision = t.baseRevision ?: t.revision,
-					)
-				} else t
+		commitTransaction(emitEdit = false, scheduleOutbox = false) {
+			val existing = unloadDao.getThought(id)
+			if (existing != null && !existing.deleted) {
+				changed = true
+				val nowIso = isoNow()
+				val nowMs = System.currentTimeMillis()
+				val updated = existing.copy(
+					deleted = true,
+					originalText = existing.originalText.ifBlank { existing.text },
+					updatedAt = nowIso,
+					baseRevision = existing.baseRevision ?: existing.revision,
+					dirty = true,
+				)
+				unloadDao.upsertThought(updated)
+				enqueueThoughtOutbox(updated, "delete", nowMs)
+				val meta = ensureMeta()
+				unloadDao.upsertMeta(meta.copy(revision = meta.revision + 1))
 			}
-			if (!changed) snapshot
-			else snapshot.copy(
-				thoughts = nextThoughts,
-				dirtyThoughtIds = snapshot.dirtyThoughtIds + id,
-				revision = snapshot.revision + 1,
-			)
+		}
+		if (changed) {
+			localEdits.tryEmit(Unit)
+			context?.let { SyncEngine.enqueuePendingSync(it) }
 		}
 		return changed
 	}
@@ -412,120 +437,313 @@ class UnloadStore internal constructor(
 		)
 	}
 
+	internal suspend fun prepareOutboxSync(
+		nowMs: Long = System.currentTimeMillis(),
+	): PreparedUnloadSync = commitTransaction(emitEdit = false, scheduleOutbox = false) {
+		val allSessions = unloadDao.getAllSessions()
+		val allThoughts = unloadDao.getAllThoughts()
+		val outboxByOpId = outboxDao.getBySubsystems(
+			listOf(SyncOutboxSubsystem.UNLOAD_SESSION, SyncOutboxSubsystem.UNLOAD_THOUGHT)
+		).associateBy { it.operationId }
+
+		val selectedSessions = mutableListOf<UnloadSession>()
+		val selectedThoughts = mutableListOf<UnloadThought>()
+		val inFlightOps = mutableListOf<String>()
+
+		for (session in allSessions.filter { it.dirty }) {
+			val opId = UnloadJsonMigrator.sessionOutboxOperationId(session.id)
+			val entry = outboxByOpId[opId]
+			if (entry != null && entry.status == SyncOutboxStatus.RETRYABLE_ERROR && entry.nextRetryAt > nowMs) {
+				continue
+			}
+			if (entry == null) {
+				enqueueSessionOutbox(session, if (session.deleted) "delete" else "upsert", nowMs)
+			}
+			selectedSessions += session.toModel()
+			inFlightOps += opId
+		}
+
+		for (thought in allThoughts.filter { it.dirty }) {
+			val opId = thought.operationId
+			val entry = outboxByOpId[opId]
+			if (entry != null && entry.status == SyncOutboxStatus.RETRYABLE_ERROR && entry.nextRetryAt > nowMs) {
+				continue
+			}
+			if (entry == null) {
+				enqueueThoughtOutbox(
+					thought,
+					when {
+						thought.deleted -> "delete"
+						thought.status == "archived" -> "archive"
+						else -> "upsert"
+					},
+					nowMs,
+				)
+			}
+			selectedThoughts += thought.toModel()
+			inFlightOps += opId
+		}
+
+		if (inFlightOps.isNotEmpty()) {
+			outboxDao.markInFlight(inFlightOps, nowMs)
+		}
+
+		PreparedUnloadSync(
+			request = UnloadSyncRequest(
+				protocol = UNLOAD_PROTOCOL,
+				sessions = selectedSessions,
+				thoughts = selectedThoughts,
+			),
+			sentSessionIds = selectedSessions.mapTo(mutableSetOf()) { it.id },
+			sentThoughtIds = selectedThoughts.mapTo(mutableSetOf()) { it.id },
+			operationIds = inFlightOps,
+		)
+	}
+
+	internal suspend fun markCaptureInFlight(
+		operationId: String,
+		nowMs: Long = System.currentTimeMillis(),
+	) {
+		commitTransaction(emitEdit = false, scheduleOutbox = false) {
+			if (outboxDao.getByOperationId(operationId) != null) {
+				outboxDao.markInFlight(listOf(operationId), nowMs)
+			}
+		}
+	}
+
+	internal suspend fun markOutboxRetryableError(
+		operationIds: List<String>,
+		error: String?,
+		nowMs: Long = System.currentTimeMillis(),
+	) {
+		if (operationIds.isEmpty()) return
+		commitTransaction(emitEdit = false, scheduleOutbox = false) {
+			for (opId in operationIds) {
+				val existing = outboxDao.getByOperationId(opId) ?: continue
+				val nextAttempts = existing.attempts + 1
+				val delay = SyncOutboxStatus.backoffDelayMs(nextAttempts)
+				outboxDao.markRetryableError(
+					operationId = opId,
+					attempts = nextAttempts,
+					error = error?.take(500),
+					nextRetryAt = nowMs + delay,
+					now = nowMs,
+				)
+			}
+		}
+	}
+
 	suspend fun applyRemoteSync(
 		response: UnloadSyncResponse,
 		sentSessionIds: Set<String>,
 		sentThoughtIds: Set<String>,
+		nowMs: Long = System.currentTimeMillis(),
 	) {
-		ready()
 		val conflictedSessionIds = response.conflicts.filter { it.type == "session" }.map { it.id }.toSet()
 		val conflictedThoughtIds = response.conflicts.filter { it.type == "thought" }.map { it.id }.toSet()
-		mutate(emitEdit = false) { now ->
+		val conflictReasonById = response.conflicts.associate {
+			it.id to "Conflicto con revisión del servidor (${it.serverRevision})."
+		}
+
+		commitTransaction(emitEdit = false, scheduleOutbox = false) {
+			val localSessions = unloadDao.getAllSessions().associateBy { it.id }
+			val localThoughts = unloadDao.getAllThoughts().associateBy { it.id }
 			val remoteSessionMap = response.sessions.associateBy { it.id }
-			val localOnlySessions = now.sessions.filter { it.id !in remoteSessionMap && it.id in now.dirtySessionIds }
-			val mergedSessions = (response.sessions.map { remote ->
-				val local = now.sessions.firstOrNull { it.id == remote.id }
-				if (local != null && local.id in now.dirtySessionIds && local.id !in sentSessionIds) {
-					local
-				} else {
-					remote.copy(baseRevision = null)
-				}
-			} + localOnlySessions).sortedByDescending { it.updatedAt }
-
 			val remoteThoughtMap = response.thoughts.associateBy { it.id }
-			val localOnlyThoughts = now.thoughts.filter { it.id !in remoteThoughtMap && it.id in now.dirtyThoughtIds }
-			val mergedThoughts = (response.thoughts.map { remote ->
-				val local = now.thoughts.firstOrNull { it.id == remote.id }
-				if (local != null && local.id in now.dirtyThoughtIds && local.id !in sentThoughtIds) {
-					local
-				} else {
-					remote.copy(
-						originalText = remote.originalText.ifBlank { local?.originalText ?: remote.text },
-						baseRevision = null,
-					)
+
+			val dirtySessionIds = localSessions.values.filter { it.dirty }.mapTo(mutableSetOf()) { it.id }
+			val dirtyThoughtIds = localThoughts.values.filter { it.dirty }.mapTo(mutableSetOf()) { it.id }
+
+			val remainingDirtySessions = (dirtySessionIds - sentSessionIds) + conflictedSessionIds
+			val remainingDirtyThoughts = (dirtyThoughtIds - sentThoughtIds) + conflictedThoughtIds
+
+			val mergedSessions = buildList {
+				for (remote in response.sessions) {
+					val local = localSessions[remote.id]
+					val keepLocal = local != null && local.dirty && local.id !in sentSessionIds
+					val next = if (keepLocal) {
+						local
+					} else {
+						remote.copy(baseRevision = null).toEntity(dirty = remote.id in remainingDirtySessions)
+					}
+					add(next)
 				}
-			} + localOnlyThoughts).sortedByDescending { it.createdAt }
+				for (local in localSessions.values) {
+					if (local.id !in remoteSessionMap && local.dirty) {
+						add(local.copy(dirty = local.id in remainingDirtySessions))
+					}
+				}
+			}
 
-			val remainingDirtySessions = (now.dirtySessionIds - sentSessionIds) + conflictedSessionIds
-			val remainingDirtyThoughts = (now.dirtyThoughtIds - sentThoughtIds) + conflictedThoughtIds
+			val mergedThoughts = buildList {
+				val seenOpIds = HashSet<String>()
+				for (remote in response.thoughts) {
+					val local = localThoughts[remote.id]
+					val keepLocal = local != null && local.dirty && local.id !in sentThoughtIds
+					val next = if (keepLocal) {
+						local
+					} else {
+						remote.copy(
+							originalText = remote.originalText.ifBlank { local?.originalText ?: remote.text },
+							baseRevision = null,
+						).toEntity(dirty = remote.id in remainingDirtyThoughts)
+					}
+					if (seenOpIds.add(next.operationId)) {
+						add(next)
+					}
+				}
+				for (local in localThoughts.values) {
+					if (local.id !in remoteThoughtMap && local.dirty && seenOpIds.add(local.operationId)) {
+						add(local.copy(dirty = local.id in remainingDirtyThoughts))
+					}
+				}
+			}
 
-			now.copy(
-				revision = response.revision,
-				sessions = mergedSessions,
-				thoughts = mergedThoughts,
-				analyses = response.analyses,
-				ai = response.ai,
-				dirtySessionIds = remainingDirtySessions,
-				dirtyThoughtIds = remainingDirtyThoughts,
-				lastSyncedAt = isoNow(),
+			unloadDao.deleteAllSessions()
+			if (mergedSessions.isNotEmpty()) unloadDao.upsertSessions(mergedSessions)
+
+			unloadDao.deleteAllThoughts()
+			if (mergedThoughts.isNotEmpty()) unloadDao.upsertThoughts(mergedThoughts)
+
+			unloadDao.deleteAllAnalyses()
+			if (response.analyses.isNotEmpty()) {
+				unloadDao.upsertAnalyses(response.analyses.map { it.toEntity() })
+				val proposals = response.analyses.flatMap { analysis ->
+					analysis.proposals.mapIndexed { idx, proposal ->
+						proposal.toEntity(analysisId = analysis.id, position = idx)
+					}
+				}
+				if (proposals.isNotEmpty()) unloadDao.upsertProposals(proposals)
+			}
+
+			// Update outbox state for sent operations
+			val ackOps = mutableListOf<String>()
+			val conflictOps = mutableListOf<Pair<String, String?>>()
+
+			for (sessionId in sentSessionIds) {
+				val opId = UnloadJsonMigrator.sessionOutboxOperationId(sessionId)
+				if (sessionId in conflictedSessionIds) {
+					conflictOps += opId to conflictReasonById[sessionId]
+				} else {
+					ackOps += opId
+				}
+			}
+			for (thoughtId in sentThoughtIds) {
+				val opId = localThoughts[thoughtId]?.operationId ?: remoteThoughtMap[thoughtId]?.operationId ?: continue
+				if (thoughtId in conflictedThoughtIds) {
+					conflictOps += opId to conflictReasonById[thoughtId]
+				} else {
+					ackOps += opId
+				}
+			}
+			// Also mark any conflict IDs reported by server even if not in sentThoughtIds
+			for (conflict in response.conflicts) {
+				if (conflict.type == "thought") {
+					val opId = localThoughts[conflict.id]?.operationId ?: continue
+					if (conflictOps.none { it.first == opId }) {
+						conflictOps += opId to conflictReasonById[conflict.id]
+					}
+				} else if (conflict.type == "session") {
+					val opId = UnloadJsonMigrator.sessionOutboxOperationId(conflict.id)
+					if (conflictOps.none { it.first == opId }) {
+						conflictOps += opId to conflictReasonById[conflict.id]
+					}
+				}
+			}
+
+			if (ackOps.isNotEmpty()) {
+				outboxDao.markAcknowledged(ackOps.distinct(), nowMs)
+			}
+			for ((opId, reason) in conflictOps) {
+				outboxDao.markConflict(listOf(opId), reason, nowMs)
+			}
+			outboxDao.deleteAcknowledgedOlderThan(nowMs - ACKNOWLEDGED_TTL_MS)
+
+			val meta = ensureMeta()
+			unloadDao.upsertMeta(
+				meta.copy(
+					revision = response.revision,
+					aiConfigured = response.ai.configured,
+					aiEnabled = response.ai.enabled,
+					aiModel = response.ai.model,
+					aiProvider = response.ai.provider,
+					lastSyncedAt = isoNow(),
+				)
 			)
 		}
-		save()
 	}
 
-	suspend fun applyRemoteCapture(response: UnloadCaptureResponse) {
-		ready()
-		mutate(emitEdit = false) { now ->
-			val nextSessions = if (now.sessions.any { it.id == response.session.id }) {
-				now.sessions.map { if (it.id == response.session.id) response.session else it }
-			} else {
-				listOf(response.session) + now.sessions
+	suspend fun applyRemoteCapture(
+		response: UnloadCaptureResponse,
+		nowMs: Long = System.currentTimeMillis(),
+	) {
+		commitTransaction(emitEdit = false, scheduleOutbox = false) {
+			unloadDao.upsertSession(response.session.copy(baseRevision = null).toEntity(dirty = false))
+			// If local placeholder used a different ID for the same operationId, replace cleanly.
+			val existingByOp = unloadDao.getThoughtByOperationId(response.thought.operationId)
+			if (existingByOp != null && existingByOp.id != response.thought.id) {
+				unloadDao.deleteThoughtById(existingByOp.id)
 			}
-			val nextThoughts = if (now.thoughts.any { it.id == response.thought.id }) {
-				now.thoughts.map { if (it.id == response.thought.id) response.thought else it }
-			} else {
-				listOf(response.thought) + now.thoughts
-			}
-			now.copy(
-				sessions = nextSessions,
-				thoughts = nextThoughts,
-				dirtySessionIds = now.dirtySessionIds - response.session.id,
-				dirtyThoughtIds = now.dirtyThoughtIds - response.thought.id,
-				activeSessionId = response.session.id,
+			val localExisting = unloadDao.getThought(response.thought.id) ?: existingByOp
+			val thoughtToSave = response.thought.copy(
+				originalText = response.thought.originalText.ifBlank { localExisting?.originalText ?: response.thought.text },
+				baseRevision = null,
 			)
+			unloadDao.upsertThought(thoughtToSave.toEntity(dirty = false))
+
+			val ackOps = listOf(
+				UnloadJsonMigrator.sessionOutboxOperationId(response.session.id),
+				thoughtToSave.operationId,
+			)
+			outboxDao.markAcknowledged(ackOps, nowMs)
+
+			val meta = ensureMeta()
+			unloadDao.upsertMeta(meta.copy(activeSessionId = response.session.id))
 		}
-		save()
 	}
 
 	suspend fun applyRemoteAnalysis(analysis: UnloadAnalysis, session: UnloadSession?) {
-		ready()
-		mutate(emitEdit = false) { now ->
-			val nextAnalyses = (listOf(analysis) + now.analyses.filterNot { it.id == analysis.id })
-				.sortedByDescending { it.createdAt }
-			val nextSessions = if (session != null) {
-				now.sessions.map { if (it.id == session.id) session else it }
-			} else {
-				now.sessions
+		commitTransaction(emitEdit = false, scheduleOutbox = false) {
+			unloadDao.upsertAnalysis(analysis.toEntity())
+			unloadDao.deleteProposalsForAnalysis(analysis.id)
+			if (analysis.proposals.isNotEmpty()) {
+				unloadDao.upsertProposals(
+					analysis.proposals.mapIndexed { idx, proposal ->
+						proposal.toEntity(analysisId = analysis.id, position = idx)
+					}
+				)
+			}
+			if (session != null) {
+				val existing = unloadDao.getSession(session.id)
+				unloadDao.upsertSession(session.toEntity(dirty = existing?.dirty ?: false))
 			}
 			val groupedIds = (
 				analysis.clusters.flatMap { it.thoughtIds } +
 					analysis.proposals.flatMap { it.thoughtIds }
 				).toSet()
-			val nextThoughts = now.thoughts.map { t ->
+			val updatedThoughts = unloadDao.getAllThoughts().mapNotNull { t ->
 				if (!t.deleted && t.sessionId == analysis.sessionId && t.status == "captured" &&
 					(groupedIds.isEmpty() || t.id in groupedIds)
 				) {
 					t.copy(status = "grouped")
-				} else t
+				} else null
 			}
-			now.copy(
-				analyses = nextAnalyses,
-				sessions = nextSessions,
-				thoughts = nextThoughts,
-			)
+			if (updatedThoughts.isNotEmpty()) {
+				unloadDao.upsertThoughts(updatedThoughts)
+			}
 		}
-		save()
 	}
 
 	suspend fun applyRemoteProposal(proposal: UnloadProposal) {
-		ready()
-		mutate(emitEdit = false) { now ->
-			val nextAnalyses = now.analyses.map { analysis ->
-				if (analysis.proposals.any { it.id == proposal.id }) {
-					analysis.copy(
-						proposals = analysis.proposals.map { if (it.id == proposal.id) proposal else it }
+		commitTransaction(emitEdit = false, scheduleOutbox = false) {
+			val existingProposal = unloadDao.getProposal(proposal.id)
+			if (existingProposal != null) {
+				unloadDao.upsertProposal(
+					proposal.toEntity(
+						analysisId = existingProposal.analysisId,
+						position = existingProposal.position,
 					)
-				} else analysis
+				)
 			}
 			val nextThoughtStatus = when {
 				proposal.status == "rejected" -> null
@@ -533,17 +751,44 @@ class UnloadStore internal constructor(
 				else -> "developed"
 			}
 			val linkedIds = proposal.thoughtIds.toSet()
-			val nextThoughts = if (nextThoughtStatus != null && linkedIds.isNotEmpty()) {
-				now.thoughts.map { t ->
-					if (!t.deleted && t.id in linkedIds) t.copy(status = nextThoughtStatus) else t
+			if (nextThoughtStatus != null && linkedIds.isNotEmpty()) {
+				val updatedThoughts = unloadDao.getAllThoughts().mapNotNull { t ->
+					if (!t.deleted && t.id in linkedIds) t.copy(status = nextThoughtStatus) else null
 				}
-			} else now.thoughts
-			now.copy(analyses = nextAnalyses, thoughts = nextThoughts)
+				if (updatedThoughts.isNotEmpty()) {
+					unloadDao.upsertThoughts(updatedThoughts)
+				}
+			}
 		}
-		save()
 	}
 
 	companion object {
+		private const val ACKNOWLEDGED_TTL_MS = 24L * 60 * 60 * 1000L
+
+		internal fun recomputeDerived(snapshot: UnloadSnapshot): UnloadSnapshot {
+			val openSessionIds = snapshot.sessions
+				.filter { !it.deleted && it.status != "archived" }
+				.map { it.id }
+				.toSet()
+			val count = snapshot.thoughts.count { t ->
+				!t.deleted &&
+					t.status == "captured" &&
+					(openSessionIds.isEmpty() || t.sessionId in openSessionIds)
+			}
+			val duplicates = detectDeterministicDuplicates(snapshot.thoughts)
+			val activeId = snapshot.activeSessionId
+				?.takeIf { id -> snapshot.sessions.any { it.id == id && !it.deleted } }
+				?: snapshot.sessions
+					.filter { !it.deleted && it.status != "archived" }
+					.maxByOrNull { it.updatedAt }
+					?.id
+			return snapshot.copy(
+				pendingCount = count,
+				duplicates = duplicates,
+				activeSessionId = activeId,
+			)
+		}
+
 		fun detectDeterministicDuplicates(thoughts: List<UnloadThought>): List<UnloadDuplicate> {
 			val groups = linkedMapOf<String, MutableList<String>>()
 			for (t in thoughts) {

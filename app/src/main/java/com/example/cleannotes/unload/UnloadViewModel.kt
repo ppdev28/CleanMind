@@ -141,6 +141,8 @@ class UnloadViewModel @Inject constructor(
 						sessionId = null,
 						createdAt = added.thought.createdAt.takeIf { it.isNotBlank() },
 					),
+					store = store,
+					context = context,
 				)
 				if (res is UnloadSyncResult.Success) {
 					store.applyRemoteCapture(res.value)
@@ -205,7 +207,7 @@ class UnloadViewModel @Inject constructor(
 		}
 		viewModelScope.launch {
 			_uiState.update { it.copy(isSyncing = true, errorMessage = null) }
-			when (val result = UnloadSync.sync(config.first, config.second, store)) {
+			when (val result = UnloadSync.sync(config.first, config.second, store, context)) {
 				is UnloadSyncResult.Success -> _uiState.update {
 					it.copy(
 						isSyncing = false,
@@ -258,7 +260,7 @@ class UnloadViewModel @Inject constructor(
 				)
 			}
 			// Sync dirty local thoughts first so backend organizes the latest session contents.
-			when (val syncResult = UnloadSync.sync(config.first, config.second, store)) {
+			when (val syncResult = UnloadSync.sync(config.first, config.second, store, context)) {
 				is UnloadSyncResult.Error -> {
 					_uiState.update {
 						it.copy(

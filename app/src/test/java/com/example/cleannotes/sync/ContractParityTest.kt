@@ -81,6 +81,7 @@ class ContractParityTest {
 		val responseJson = fixture.getJSONObject("response")
 		val stateFile = File(context.noBackupFilesDir, "cleanmind-sync.json")
 		stateFile.delete()
+		SyncEngine.tokenStore.delete(context)
 		try {
 			MockWebServer().use { server ->
 				server.enqueue(
@@ -107,6 +108,7 @@ class ContractParityTest {
 			}
 		} finally {
 			stateFile.delete()
+			SyncEngine.tokenStore.delete(context)
 		}
 	}
 
@@ -361,10 +363,25 @@ class ContractParityTest {
 		assertEquals("16", applyRes.targetRef?.id)
 		assertEquals("16", applyRes.proposal.targetRef?.id)
 
+		val db = Room.inMemoryDatabaseBuilder(context, NoteDatabase::class.java)
+			.allowMainThreadQueries()
+			.build()
 		val storeScope = CoroutineScope(Job() + Dispatchers.IO)
 		try {
-			val store = UnloadStore(File(folder.root, "unload-parity.json"), storeScope)
+			val store = UnloadStore(db, File(folder.root, "unload-parity.json"), storeScope)
 			store.ready()
+			// Seed a local thought matching the fixture's conflict ID to verify conflict persistence in Room + Outbox.
+			db.unloadDao.upsertThought(
+				com.example.cleannotes.unload.UnloadThoughtEntity(
+					id = "thought-stale-2",
+					sessionId = "unload-sess-1",
+					operationId = "op-stale-2",
+					text = "Stale local thought",
+					originalText = "Stale local thought",
+					contentHash = "stale-hash",
+					dirty = true,
+				)
+			)
 			MockWebServer().use { server ->
 				server.enqueue(MockResponse().setResponseCode(200).setBody(syncResJson))
 				server.enqueue(MockResponse().setResponseCode(503).setBody(unavailableJson))
@@ -374,6 +391,7 @@ class ContractParityTest {
 				val synced = UnloadSync.sync(url, "tok-parity", store)
 				assertTrue(synced is UnloadSyncResult.Success)
 				assertTrue("thought-stale-2" in store.ready().dirtyThoughtIds)
+				assertEquals(SyncOutboxStatus.CONFLICT, db.syncOutboxDao.getByOperationId("op-stale-2")?.status)
 
 				val unavailable = UnloadSync.organize(url, "tok-parity", "unload-sess-1")
 				assertTrue(unavailable is UnloadSyncResult.AiUnavailable)
@@ -389,6 +407,7 @@ class ContractParityTest {
 			}
 		} finally {
 			storeScope.cancel()
+			db.close()
 		}
 	}
 

@@ -61,7 +61,7 @@ class StudyStorageTest {
 			it.version = 4
 		}
 		fun open() = Room.databaseBuilder(context, NoteDatabase::class.java, name)
-			.addMigrations(NoteDatabase.MIGRATION_4_5, NoteDatabase.MIGRATION_5_6).build()
+			.addMigrations(NoteDatabase.MIGRATION_4_5, NoteDatabase.MIGRATION_5_6, NoteDatabase.MIGRATION_6_7).build()
 		try {
 			open().use { db ->
 				val notes = NoteRepositoryImpl(db.noteDao, context)

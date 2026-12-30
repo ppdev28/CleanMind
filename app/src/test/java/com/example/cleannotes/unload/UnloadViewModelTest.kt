@@ -1,6 +1,9 @@
 package com.example.cleannotes.unload
 
 import android.app.Application
+import androidx.room.Room
+import com.example.cleannotes.data.source.NoteDatabase
+import com.example.cleannotes.sync.SyncEngine
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -38,32 +41,43 @@ import org.robolectric.annotation.Config
 class UnloadViewModelTest {
 	@get:Rule val folder = TemporaryFolder()
 	private val scopes = mutableListOf<CoroutineScope>()
+	private val databases = mutableListOf<NoteDatabase>()
 	private val context get() = RuntimeEnvironment.getApplication()
 	private val syncStateFile get() = File(context.noBackupFilesDir, "cleanmind-sync.json")
 
 	@Before
 	fun setUp() {
 		Dispatchers.setMain(UnconfinedTestDispatcher())
+		SyncEngine.resetTokenStore()
+		SyncEngine.tokenStore.delete(context)
 		syncStateFile.delete()
 	}
 
 	@After
 	fun tearDown() {
 		scopes.forEach { it.cancel() }
+		databases.forEach { it.close() }
+		databases.clear()
+		SyncEngine.tokenStore.delete(context)
+		SyncEngine.resetTokenStore()
 		syncStateFile.delete()
 		Dispatchers.resetMain()
 	}
 
 	private fun createStore(fileName: String): UnloadStore {
+		val db = Room.inMemoryDatabaseBuilder(context, NoteDatabase::class.java)
+			.allowMainThreadQueries()
+			.build()
+			.also(databases::add)
 		val scope = CoroutineScope(Job() + Dispatchers.IO).also(scopes::add)
-		return UnloadStore(File(folder.root, fileName), scope)
+		return UnloadStore(db, File(folder.root, fileName), scope)
 	}
 
 	private fun linkTo(server: MockWebServer, token: String = "test-tok") {
+		SyncEngine.tokenStore.write(context, token)
 		syncStateFile.parentFile?.mkdirs()
 		syncStateFile.writeText(
 			JSONObject()
-				.put("token", token)
 				.put("urls", server.url("/").toString())
 				.put("deviceId", "dev-vm-1")
 				.toString()

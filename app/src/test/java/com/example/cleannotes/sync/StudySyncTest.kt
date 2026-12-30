@@ -162,7 +162,7 @@ class StudySyncTest {
                 it.version = 5
             }
             Room.databaseBuilder(context, NoteDatabase::class.java, name)
-                .addMigrations(NoteDatabase.MIGRATION_5_6).build().use { db ->
+                .addMigrations(NoteDatabase.MIGRATION_5_6, NoteDatabase.MIGRATION_6_7).build().use { db ->
                     val topic = StudyRepository(db).observeNotebooks().first().single().topics.single()
                     assertEquals(StudyStatus.REVIEWED, topic.status)
                     assertEquals(note.toNote(), topic.notes.single().resolve(listOf(db.noteDao.getNoteById(3)!!.toNote())))

@@ -2,16 +2,24 @@ package com.example.cleannotes.sync
 
 import android.app.Activity
 import android.app.Application
-import android.app.job.JobInfo
 import android.app.job.JobScheduler
-import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
-import android.provider.OpenableColumns
+import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.util.AtomicFile
 import android.util.Base64
 import androidx.room.withTransaction
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkRequest
 import com.example.cleannotes.data.reminders.ReminderScheduler
 import com.example.cleannotes.data.source.FolderEntity
 import com.example.cleannotes.data.source.NoteDatabase
@@ -34,6 +42,7 @@ import java.net.InetAddress
 import java.net.URI
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
@@ -84,8 +93,21 @@ data class DocumentUpload(
 enum class SyncPhase { UNLINKED, IDLE, SYNCING, SYNCED, ATTENTION, OFFLINE }
 
 object SyncEngine {
+    private const val LEGACY_JOB_ID = 8606
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
+    private val tokenMigrationLock = Any()
+    private val isRobolectric: Boolean
+        get() = Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
+    private val defaultTokenStore: SyncTokenStore by lazy {
+        if (isRobolectric) InMemorySyncTokenStore() else KeystoreSyncTokenStore()
+    }
+    @Volatile internal var tokenStore: SyncTokenStore = defaultTokenStore
+
+    internal fun resetTokenStore() {
+        tokenStore = defaultTokenStore
+    }
+
     @Volatile var editing = false
     @Volatile private var editingEpoch = 0L
     @Volatile private var started = 0
@@ -94,7 +116,7 @@ object SyncEngine {
     /** The same state as [status], typed for the indicator next to Settings. */
     val phase = MutableStateFlow(SyncPhase.UNLINKED)
 
-    private fun report(next: SyncPhase, message: String) {
+    internal fun report(next: SyncPhase, message: String) {
         phase.value = next
         status.value = message
     }
@@ -119,7 +141,10 @@ object SyncEngine {
         }
 
     private fun write(context: Context, state: JSONObject) {
+        // Bearer token must never be persisted in plaintext inside cleanmind-sync.json.
+        state.remove("token")
         val file = stateFile(context)
+        file.baseFile.parentFile?.mkdirs()
         val out = file.startWrite()
         try {
             out.write(state.toString().toByteArray())
@@ -129,6 +154,31 @@ object SyncEngine {
             throw e
         }
     }
+
+    /**
+     * Reads the Bearer token from [tokenStore]. Lazily migrates a legacy plaintext `"token"` from
+     * `cleanmind-sync.json` into [tokenStore], verifies read-back, and strips it from JSON.
+     */
+    private fun readToken(context: Context, cachedState: JSONObject? = null): String =
+        synchronized(tokenMigrationLock) {
+            val stored = runCatching { tokenStore.read(context) }.getOrNull()?.trim().orEmpty()
+            if (stored.isNotEmpty()) {
+                val state = cachedState ?: read(context)
+                if (state.has("token")) {
+                    state.remove("token")
+                    runCatching { write(context, state) }
+                }
+                return stored
+            }
+            val state = cachedState ?: read(context)
+            val legacy = state.optionalString("token") ?: return ""
+            tokenStore.write(context, legacy)
+            val verified = tokenStore.read(context)
+            check(verified == legacy) { "No se pudo verificar el token cifrado en Keystore." }
+            state.remove("token")
+            write(context, state)
+            legacy
+        }
 
     private fun entry(context: Context) =
         EntryPointAccessors.fromApplication(context.applicationContext, SyncDatabaseEntry::class.java)
@@ -149,7 +199,7 @@ object SyncEngine {
         if (isNull(key)) null else optString(key).trim().takeIf { it.isNotEmpty() }
 
     fun configured(context: Context) =
-        runCatching { read(context).optString("token").isNotEmpty() }.getOrDefault(false)
+        runCatching { readToken(context).isNotEmpty() }.getOrDefault(false)
 
     fun configuredUrls(context: Context): String =
         runCatching { read(context).optString("urls") }.getOrDefault("")
@@ -162,7 +212,7 @@ object SyncEngine {
         runCatching {
             val state = read(context)
             val urls = state.optString("urls").trim()
-            val token = state.optString("token").trim()
+            val token = readToken(context, state)
             if (urls.isNotEmpty() && token.isNotEmpty()) urls to token else null
         }.getOrNull()
 
@@ -219,13 +269,59 @@ object SyncEngine {
         }
         // Mind Unload thoughts reach the web shortly after the last local edit.
         observeUnloadEdits(app, entry(app).unload(), scope)
-        val job =
-            JobInfo.Builder(8606, ComponentName(app, SyncJob::class.java))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setPeriodic(15 * 60 * 1000L)
-                .setPersisted(true)
+        // Cancel legacy JobScheduler periodic job from v1.11.0 to avoid duplicate background sync.
+        runCatching {
+            (app.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler)?.cancel(LEGACY_JOB_ID)
+        }
+        schedulePeriodicSync(app)
+    }
+
+    internal fun schedulePeriodicSync(context: Context) {
+        val constraints =
+            Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
-        (app.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).schedule(job)
+        val request =
+            PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
+                .setConstraints(constraints)
+                .setBackoffCriteria(
+                    BackoffPolicy.EXPONENTIAL,
+                    WorkRequest.MIN_BACKOFF_MILLIS,
+                    TimeUnit.MILLISECONDS,
+                )
+                .build()
+        runCatching {
+            WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
+                SyncWorker.PERIODIC_WORK_NAME,
+                ExistingPeriodicWorkPolicy.UPDATE,
+                request,
+            )
+        }
+    }
+
+    /** Enqueues a connected one-time sync worker when local outbox changes are pending. */
+    fun enqueuePendingSync(context: Context) {
+        if (!configured(context)) return
+        val constraints =
+            Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+        val request =
+            OneTimeWorkRequestBuilder<SyncWorker>()
+                .setConstraints(constraints)
+                .setBackoffCriteria(
+                    BackoffPolicy.EXPONENTIAL,
+                    WorkRequest.MIN_BACKOFF_MILLIS,
+                    TimeUnit.MILLISECONDS,
+                )
+                .build()
+        runCatching {
+            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+                SyncWorker.OUTBOX_WORK_NAME,
+                ExistingWorkPolicy.KEEP,
+                request,
+            )
+        }
     }
 
     fun request(context: Context) {
@@ -256,9 +352,14 @@ object SyncEngine {
                             )
                             .toString(Charsets.UTF_8)
                     )
+                val token = result.getString("token").trim()
+                require(token.isNotEmpty()) { "El servidor no devolvió un token válido." }
+                tokenStore.write(context, token)
+                check(tokenStore.read(context) == token) {
+                    "No se pudo guardar el token de forma segura."
+                }
                 val nextState =
                     JSONObject()
-                        .put("token", result.getString("token"))
                         .put("urls", urls.trim())
                         .put("bindings", JSONObject())
                         .put("uploaded", JSONObject())
@@ -289,6 +390,7 @@ object SyncEngine {
         onDisconnected: suspend () -> Unit = { entry(context).workspace().serverChanged() },
     ) {
         mutex.withLock {
+            runCatching { tokenStore.delete(context) }
             stateFile(context).delete()
             onDisconnected()
             report(SyncPhase.UNLINKED, "Sin vincular. Las notas locales se conservan.")
@@ -391,7 +493,7 @@ object SyncEngine {
         body: String? = null,
     ): String? = withContext(Dispatchers.IO) {
         val state = read(context)
-        val token = state.optString("token").ifBlank { return@withContext null }
+        val token = readToken(context, state).ifBlank { return@withContext null }
         request(state.optString("urls"), route, method, token, body?.toByteArray()).decodeToString()
     }
 
@@ -399,7 +501,7 @@ object SyncEngine {
     internal suspend fun downloadDocument(context: Context, id: String, target: File): Boolean =
         withContext(Dispatchers.IO) {
             val state = read(context)
-            val token = state.optString("token").ifBlank { return@withContext false }
+            val token = readToken(context, state).ifBlank { return@withContext false }
             val coroutine = currentCoroutineContext()
             requestWithResponse(state.optString("urls"), "/api/sync/documents/$id/file", "GET", token) { response ->
                 val size = response.getHeaderField("Content-Length")?.toLongOrNull()
@@ -497,7 +599,7 @@ object SyncEngine {
     suspend fun uploadDocuments(context: Context, files: List<Uri>): DocumentUpload =
         withContext(Dispatchers.IO) {
             val state = read(context)
-            val token = state.optString("token")
+            val token = readToken(context, state)
             val urls = state.optString("urls")
             if (token.isBlank() || urls.isBlank())
                 return@withContext DocumentUpload(
@@ -597,7 +699,7 @@ object SyncEngine {
 
     internal suspend fun downloadReferencedPdf(context: Context, reference: WebPdfReference, target: File) {
         val state = read(context)
-        val token = state.optString("token")
+        val token = readToken(context, state)
         val urls = state.optString("urls")
         val coroutine = currentCoroutineContext()
         if (token.isBlank() || urls.isBlank())
@@ -717,7 +819,7 @@ object SyncEngine {
             if (editing) return@withLock
             try {
                 val state = read(context)
-                val token = state.optString("token")
+                val token = readToken(context, state)
                 if (token.isBlank()) return@withLock
                 val urls = state.getString("urls")
                 val bindings = state.optJSONObject("bindings") ?: JSONObject()
@@ -1026,8 +1128,8 @@ object SyncEngine {
                     }
                 // Best-effort Mind Unload sync: never breaks notes, workspace, or study sync.
                 runCatching {
-                    UnloadSync.sync(urls, token, entry(context).unload())
-                }
+                    UnloadSync.sync(urls, token, entry(context).unload(), context)
+                }.getOrNull()
                 if (workspace == null)
                     report(
                         SyncPhase.ATTENTION,

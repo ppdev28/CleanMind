@@ -1,6 +1,8 @@
 package com.example.cleannotes.sync
 
 import android.app.Application
+import androidx.room.Room
+import com.example.cleannotes.data.source.NoteDatabase
 import com.example.cleannotes.data.source.NoteEntity
 import com.example.cleannotes.model.WebPdfReference
 import com.example.cleannotes.unload.UnloadStore
@@ -64,6 +66,7 @@ class SyncEngineTest {
         } finally {
             file.delete()
             state.delete()
+            SyncEngine.tokenStore.delete(context)
         }
     }
 
@@ -168,9 +171,11 @@ class SyncEngineTest {
                 assertTrue(paired)
                 assertTrue(SyncEngine.configured(context))
                 assertEquals("dev-android-42", SyncEngine.configuredDeviceId(context))
+                assertEquals("pair-tok-1", SyncEngine.linkedConfig(context)?.second)
+                assertEquals("pair-tok-1", SyncEngine.tokenStore.read(context))
                 val saved = JSONObject(stateFile.readText())
                 assertEquals("dev-android-42", saved.getString("deviceId"))
-                assertEquals("pair-tok-1", saved.getString("token"))
+                assertFalse("Bearer token must not be written in plaintext JSON", saved.has("token"))
 
                 val req = server.takeRequest()
                 assertEquals("/api/sync/pair", req.path)
@@ -179,9 +184,11 @@ class SyncEngineTest {
                 SyncEngine.disconnectNow(context, onDisconnected = {})
                 assertFalse(SyncEngine.configured(context))
                 assertNull(SyncEngine.configuredDeviceId(context))
+                assertNull(SyncEngine.tokenStore.read(context))
             }
         } finally {
             stateFile.delete()
+            SyncEngine.tokenStore.delete(context)
         }
     }
 
@@ -215,7 +222,8 @@ class SyncEngineTest {
                 assertNull(SyncEngine.configuredDeviceId(context))
             }
 
-            // Legacy cleanmind-sync.json without deviceId key
+            // Legacy cleanmind-sync.json without deviceId key (also triggers lazy token migration)
+            SyncEngine.tokenStore.delete(context)
             stateFile.writeText(
                 JSONObject()
                     .put("token", "legacy-token")
@@ -226,8 +234,10 @@ class SyncEngineTest {
             assertTrue(SyncEngine.configured(context))
             assertNull(SyncEngine.configuredDeviceId(context))
             assertEquals("http://127.0.0.1:8086" to "legacy-token", SyncEngine.linkedConfig(context))
+            assertFalse(JSONObject(stateFile.readText()).has("token"))
         } finally {
             stateFile.delete()
+            SyncEngine.tokenStore.delete(context)
         }
     }
 
@@ -238,10 +248,14 @@ class SyncEngineTest {
         val unloadFile = File.createTempFile("unload-edits-", ".json", context.cacheDir)
         unloadFile.delete()
         stateFile.delete()
+        SyncEngine.tokenStore.delete(context)
+        val db = Room.inMemoryDatabaseBuilder(context, NoteDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
         val storeScope = CoroutineScope(Job() + Dispatchers.IO)
         val observerScope = CoroutineScope(Job() + Dispatchers.IO)
         try {
-            val store = UnloadStore(unloadFile, storeScope)
+            val store = UnloadStore(db, unloadFile, storeScope)
             store.ready()
             val calls = AtomicInteger(0)
             val triggered = CompletableDeferred<Unit>()
@@ -262,9 +276,9 @@ class SyncEngineTest {
             assertEquals(0, calls.get())
 
             // Linked: local edit must trigger sync after debounce.
+            SyncEngine.tokenStore.write(context, "linked-token")
             stateFile.writeText(
                 JSONObject()
-                    .put("token", "linked-token")
                     .put("urls", "http://127.0.0.1:8086")
                     .toString()
             )
@@ -274,7 +288,9 @@ class SyncEngineTest {
         } finally {
             observerScope.cancel()
             storeScope.cancel()
+            db.close()
             stateFile.delete()
+            SyncEngine.tokenStore.delete(context)
             unloadFile.delete()
         }
     }

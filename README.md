@@ -76,12 +76,13 @@ En Windows utiliza `gradlew.bat`. El APK debug se genera en `app/build/outputs/a
 | Estado | ViewModel, StateFlow y SavedStateHandle |
 | Navegación | Navigation 3 y destinos serializables |
 | Inyección | Hilt |
-| Notas y Estudio | Room sobre SQLite (esquema v6) |
-| Proyectos, cuentas, Mind Unload e índice de archivos | JSON con escritura atómica (`workspace.json`, `unload.json`) |
+| Notas, Estudio, Mind Unload y Outbox | Room sobre SQLite (esquema v7) |
+| Proyectos, cuentas e índice de archivos | JSON con escritura atómica (`workspace.json`) |
+| Sincronización en segundo plano | WorkManager (`SyncWorker`) |
 | Red | `HttpURLConnection` (Clean Mind Web), OkHttp (Gemini directo y actualizaciones) y Jsoup (previsualizaciones) |
 | Contratos | 7 *golden fixtures* OpenAPI 3.1 en `app/src/test/resources/contracts/` verificadas en pruebas |
-| Preferencias | Preferences DataStore y `KeystoreSecureStore` (claves de IA) |
-| Pruebas locales | JUnit, kotlinx-coroutines-test, Robolectric y MockWebServer |
+| Preferencias y credenciales | Preferences DataStore, `KeystoreSecureStore` (IA) y `KeystoreSyncTokenStore` (token Bearer de sincronización) |
+| Pruebas locales | JUnit, kotlinx-coroutines-test, Robolectric, WorkManager Testing y MockWebServer |
 
 Las versiones configuradas están en [libs.versions.toml](gradle/libs.versions.toml). El SDK y las opciones de compilación están en [app/build.gradle.kts](app/build.gradle.kts).
 
