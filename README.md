@@ -22,6 +22,7 @@ La interfaz está construida con Jetpack Compose y Material 3. La arquitectura u
 - Llevar proyectos en tableros y cuentas en hojas de cálculo, también sin conexión, sincronizados con la web.
 - Organizar notas en [carpetas](docs/carpetas.md), visibles como filtros y en cada nota.
 - Preparar temarios en Estudio, con progreso de repaso y apuntes vinculados.
+- Capturar pensamientos al vuelo en Mind Unload (texto o voz, incluso sin conexión) y organizarlos con propuestas de IA del servidor al sincronizar con Clean Mind Web.
 - Sincronizar con Clean Mind Web en ambos sentidos, vinculando el teléfono con un QR.
 - Crear recordatorios con formulario propio de tarea, fecha y hora y guardado explícito.
 - Compartir texto mediante el selector de aplicaciones de Android.
@@ -75,11 +76,12 @@ En Windows utiliza `gradlew.bat`. El APK debug se genera en `app/build/outputs/a
 | Estado | ViewModel, StateFlow y SavedStateHandle |
 | Navegación | Navigation 3 y destinos serializables |
 | Inyección | Hilt |
-| Notas y Estudio | Room sobre SQLite |
-| Proyectos, cuentas e índice de archivos | JSON con escritura atómica |
-| Red | OkHttp |
-| Preferencias | Preferences DataStore |
-| Pruebas locales | JUnit, kotlinx-coroutines-test y Robolectric |
+| Notas y Estudio | Room sobre SQLite (esquema v6) |
+| Proyectos, cuentas, Mind Unload e índice de archivos | JSON con escritura atómica (`workspace.json`, `unload.json`) |
+| Red | `HttpURLConnection` (Clean Mind Web), OkHttp (Gemini directo y actualizaciones) y Jsoup (previsualizaciones) |
+| Contratos | 7 *golden fixtures* OpenAPI 3.1 en `app/src/test/resources/contracts/` verificadas en pruebas |
+| Preferencias | Preferences DataStore y `KeystoreSecureStore` (claves de IA) |
+| Pruebas locales | JUnit, kotlinx-coroutines-test, Robolectric y MockWebServer |
 
 Las versiones configuradas están en [libs.versions.toml](gradle/libs.versions.toml). El SDK y las opciones de compilación están en [app/build.gradle.kts](app/build.gradle.kts).
 

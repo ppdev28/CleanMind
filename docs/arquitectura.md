@@ -51,6 +51,7 @@ com/example/cleannotes/
 │   ├── export/, links/, pdf/, reminders/, samples/
 ├── study/              # Cuadernos, temas y vínculos (Room)
 ├── workspace/          # Proyectos, hojas y archivos: modelos, almacén, fórmulas, miniaturas e intercambio
+├── unload/             # Mind Unload: captura rápida, almacén JSON atómico, sync y UI
 ├── sync/               # Vinculación por QR, sincronización y ajustes de Clean Mind Web
 ├── share/              # Contenido recibido de otras aplicaciones
 ├── update/             # Actualizaciones desde GitHub
@@ -87,7 +88,10 @@ com/example/cleannotes/
 | `UserPreferencesRepository` | Contrato de observación y cambio del tema y del bloqueo. |
 | `NoteDao` | Consultas y escrituras SQLite mediante Room. |
 | `WorkspaceStore` | Tableros, hojas e índice de documentos en memoria y en `workspace.json`, escrito de forma atómica. Un archivo dañado se aparta, no se sobrescribe. |
-| `SyncEngine` | Vincular el teléfono e intercambiar notas, recordatorios, adjuntos y Estudio con la web; `SyncJob` lo repite en segundo plano. |
+| `UnloadStore` | Sesiones, pensamientos, análisis y propuestas de Mind Unload en `noBackupFilesDir/unload.json`, escrito de forma atómica y separado de Room v6. |
+| `UnloadSync` | Cliente HTTP Bearer (`HttpURLConnection`) para `/api/sync/unload`, `/captures`, `/sessions/{id}/organize` y `/proposals/{id}/apply`. |
+| `UnloadViewModel` | Captura offline/online, edición/archivo/borrado y organización/aplicación de propuestas de Mind Unload. |
+| `SyncEngine` | Vincular el teléfono e intercambiar notas, recordatorios, adjuntos, Estudio, Espacios y Mind Unload con la web; `SyncJob` (`JobScheduler`) lo repite en segundo plano. |
 | `WorkspaceSync` | Intercambiar proyectos y hojas con `POST /api/sync/workspace` por revisión y fusionar la respuesta sin perder ediciones hechas mientras tanto. |
 | `DocumentLibrary` | Descargar archivos a la caché y enviar favoritos, cambios y anotaciones. |
 | `DocumentThumbnails` | Crear y conservar en caché las miniaturas de imágenes y PDF, con descargas de hasta 8 MB. |
@@ -249,5 +253,30 @@ El borrado individual y múltiple comparten `deleteNotes`, con transacción del 
 ## Miniaturas de archivos
 
 `DocumentThumbnails` busca primero en memoria y después en `cacheDir/thumbnails`. Si no existe, usa el archivo ya descargado o, hasta 8 MB, lo descarga con cualquier conexión. Prepara dos a la vez, a 480 px como máximo, y tras un fallo de conexión espera 30 segundos. Los PDF se dibujan en `PdfRenderService`, un proceso aislado; `OrientedImages` aplica la orientación EXIF. Los archivos sin imagen posible conservan su icono.
+
+## Contratos OpenAPI 3.1, sincronización actual y Mind Unload (Fase 1)
+
+Los contratos HTTP con Clean Mind Web se mantienen como especificación OpenAPI 3.1 en el repositorio `cleanmindweb` (`contracts/openapi.yaml`). Siete *golden fixtures* validadas contra esa especificación y contra el servidor real se replican byte a byte en `app/src/test/resources/contracts/` (`sync-pair.json`, `sync-exchange.json`, `sync-study.json`, `sync-workspace.json`, `sync-documents.json`, `sync-unload.json` y `note-document-v2.json`) y se comprueban automáticamente desde `ContractParityTest`.
+
+### Endurecimiento retrocompatible aplicado (Fase 1, commit `700342d`)
+
+- **Identificador de dispositivo (`deviceId`):** `POST /api/sync/pair` persiste el campo opcional `deviceId` en `noBackupFilesDir/cleanmind-sync.json`, expuesto mediante `SyncEngine.configuredDeviceId(...)` y eliminado al desvincular. Sigue siendo totalmente compatible con archivos `cleanmind-sync.json` legados y respuestas sin `deviceId`.
+- **Disparo reactivo de Mind Unload:** `SyncEngine.install` se suscribe a `unload().edits.debounce(2_000)` (vía `observeUnloadEdits`), siguiendo el mismo patrón seguro que `workspace().edits`: no actúa sin vinculación, no rompe el modo offline y respeta `protectEditor`.
+- **Alineación de DTOs y errores:**
+  - `UnloadCaptureRequest` añade `createdAt: String? = null` y `UnloadViewModel.captureThought` reenvía la marca temporal real de captura en `POST /api/sync/unload/captures`.
+  - `UnloadApplyProposalRequest` soporta `"modify"` además de `"accept"` y `"reject"`, con overrides opcionales (`kind`, `title`, `body`, `folderName`, `due`, `projectId`) omitidos en JSON cuando son `null`.
+  - `UnloadTargetRef.id` utiliza `FlexibleIdSerializer` para aceptar tanto enteros JSON (notas) como cadenas UUID (proyectos/tarjetas).
+  - `UnloadSync.organize` parsea el bloque opcional `ai` (`UnloadAiInfo`) en respuestas `503` con `code = "ai_unavailable"`.
+  - `UnloadSync` unifica el manejo explícito de HTTP `401` (dispositivo desvinculado) en sus cuatro endpoints.
+  - `WorkspaceRequest` define `etag: String? = null` por defecto y `SyncEngine` lee `folderName` de forma defensiva frente a valores nulos.
+
+### Estado real actual frente a fases futuras
+
+- **Transporte HTTP:** todo el tráfico contra Clean Mind Web (`SyncEngine`, `StudySync`, `WorkspaceSync`, `DocumentLibrary`, `UnloadSync`) usa `java.net.HttpURLConnection`. `OkHttp` se utiliza únicamente en `GeminiProvider` (REST directo a Gemini) y `AppUpdater` (releases de GitHub); `LinkPreviews` usa `Jsoup`.
+- **Ejecución en segundo plano:** la sincronización periódica usa `JobScheduler` (`SyncJob`, cada 15 minutos con red) junto a un bucle en primer plano cada 20 s y los flujos debounced de `workspace().edits` y `unload().edits`.
+- **Persistencia separada:** Room v6 (`notes_db`) almacena notas, carpetas y Estudio. El estado de sincronización (`noBackupFilesDir/cleanmind-sync.json`), Espacios (`filesDir/workspace.json`) y Mind Unload (`noBackupFilesDir/unload.json`) permanecen en archivos JSON atómicos independientes.
+- **IA híbrida:** el asistente general, editor y Estudio llaman directamente a Google Gemini con la clave del usuario cifrada en `KeystoreSecureStore` (BYOK); la organización y aplicación de propuestas de Mind Unload delegan en el backend central de Clean Mind Web sin claves de IA en el cliente.
+- **Compatibilidad con el almacenamiento del servidor:** Clean Mind Web dispone ya de soporte opcional sobre SQLite (`node:sqlite`, Fase 3 en `cleanmindweb`) manteniendo intacto `protocol: 1`, sin cambios necesarios en Android.
+- **Trabajo reservado a fases futuras (no implementado todavía):** migrar `UnloadStore` y una cola *outbox* a Room, sustituir `JobScheduler` por `WorkManager`, trasladar el token de sincronización a `KeystoreSecureStore`, centralizar la IA general en el servidor o añadir sincronización P2P/smartwatch pertenecen a fases posteriores (Fases 4–5+).
 
 [Índice de documentación](README.md).

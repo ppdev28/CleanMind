@@ -63,13 +63,17 @@ Los filtros mostrados corresponden a las clases presentes en el repositorio.
 | `SpacesUiTest` | 14 | Espacios, archivos en lista y cuadrícula, selección de archivos, tableros, hojas y búsqueda. |
 | `SheetsTest` | 4 | Motor de fórmulas comparado con resultados de la web. |
 | `WorkspaceTest` | 12 | Trabajo sin conexión, archivo dañado, conflictos, archivos y miniaturas. |
-| `SyncEngineTest` | 6 | Intercambio de notas con el servidor y direcciones admitidas. |
+| `SyncEngineTest` | 9 | Intercambio de notas con el servidor, direcciones admitidas, persistencia/retrocompatibilidad de `deviceId` en `/api/sync/pair` y disparo debounced de `unload().edits`. |
 | `StudySyncTest` | 4 | Intercambio de cuadernos y conflictos. |
+| `ContractParityTest` | 7 | Paridad exacta de parsers, serializers y flujos reales de Android frente a las 7 *golden fixtures* OpenAPI 3.1 en `app/src/test/resources/contracts/`. |
 | `PairingQrTest` | 5 | Contenido y caducidad del QR de vinculación. |
+| `UnloadStoreTest` | 5 | Sesiones de Mind Unload, idempotencia por `operationId`, duplicados deterministas, preservación de `originalText` y persistencia JSON atómica. |
+| `UnloadSyncTest` | 5 | Endpoints `/api/sync/unload`, `/captures`, `/sessions/{id}/organize` (`200` y `503 ai_unavailable`), `/proposals/{id}/apply` (`accept`/`reject`/`modify`) y errores `401`/`500`. |
+| `UnloadViewModelTest` | 5 | Captura offline y remota con `createdAt`, edición/archivo/borrado marcando dirty, organización con IA y aplicación/rechazo/modificación de propuestas. |
 | `ShareTest` | 7 | Contenido recibido de otras aplicaciones y su destino. |
 | `AppUpdaterTest` | 8 | Búsqueda, descarga y comprobación de versiones nuevas. |
 
-Total actual: **450 pruebas locales** (447 superadas y 3 omitidas, las de `GeminiLiveTest`, que necesitan una clave), con la versión 1.10.0; una es el ejemplo aritmético original. La tabla no detalla las clases del asistente, descritas en [Asistente de IA](ia.md). Esta cifra describe la suite actual; no es un porcentaje de cobertura de código.
+Total actual: **475 pruebas locales en 51 suites** (**472 superadas**, 0 fallos, 0 errores y **3 omitidas**, las de `GeminiLiveTest`, que necesitan una clave); una es el ejemplo aritmético original. La tabla no detalla las clases del asistente, descritas en [Asistente de IA](ia.md). Esta cifra describe la suite actual; no es un porcentaje de cobertura de código.
 
 Las pruebas de ViewModel usan `kotlinx-coroutines-test` para controlar la ejecución y el tiempo virtual. `FakeNoteRepository` permite simular lentitud, errores y cambios observables.
 
@@ -398,3 +402,13 @@ La versión con los cambios no se probó con una clave real: la instalación de 
   - `selectingNotesNeverMovesThem` y su equivalente para archivos comparan la posición de cada elemento antes y durante la selección.
   - `thumbnailsAreMadeOnceAndSpareTheConnection` cubre la caché, el límite de 8 MB y la pausa tras un fallo.
 - **Xiaomi (instalación `.prueba`, compilación release minificada):** con un servidor aparte y archivos inventados se vieron las miniaturas de una foto, de otra girada por EXIF y de un PDF; un PDF dañado y una imagen de 18 MB mostraron su icono. Se marcaron, compartieron y eliminaron varios archivos a la vez, y los cambios llegaron al servidor.
+
+## Fase 1: contratos OpenAPI 3.1 y cobertura de Mind Unload · 30 de diciembre de 2026
+
+- **Pruebas locales:** **475 pruebas en 51 suites** (**472 superadas**, 0 fallos, 0 errores y **3 omitidas** en `GeminiLiveTest`). `:app:assembleDebug` y `:app:lintDebug` sin errores (0 avisos en los archivos nuevos o modificados).
+  - **`ContractParityTest` (7/7):** valida los parsers, serializers y clientes reales de Android frente a las 7 *golden fixtures* OpenAPI 3.1 copiadas byte a byte en `app/src/test/resources/contracts/` (`sync-pair.json`, `sync-exchange.json`, `sync-study.json`, `sync-workspace.json`, `sync-documents.json`, `sync-unload.json` y `note-document-v2.json`).
+  - **`UnloadSyncTest` (5/5):** comprueba los cuatro endpoints de Mind Unload con `MockWebServer` (dirty sync y conflictos, captura con `createdAt`, `organize` `200` y `503 ai_unavailable` con bloque `ai`, `apply` para `accept`/`reject`/`modify` con overrides y `targetRef`, y errores `401`/`500`).
+  - **`UnloadViewModelTest` (5/5):** comprueba captura offline y remota, conservación de `originalText` en edición/archivo/borrado, organización con IA (éxito y `AiUnavailable`) y aplicación de propuestas.
+  - **`SyncEngineTest` (9/9, +3):** añade persistencia y limpieza de `deviceId` en `/api/sync/pair`, compatibilidad con `cleanmind-sync.json` legados o sin `deviceId`, y disparo seguro de `unload().edits` vinculado frente a desvinculado.
+  - **`UnloadStoreTest` (5/5):** mantiene cubierta la persistencia JSON atómica, idempotencia y duplicados deterministas.
+- No se realizó prueba física adicional en dispositivo durante esta fase (validación JVM/Robolectric y compilación debug).

@@ -4,6 +4,7 @@ Resumen de las versiones publicadas. El detalle está en las [releases de GitHub
 
 | Versión | Fecha | Cambios principales |
 | --- | --- | --- |
+| En desarrollo (`master`) | 30 dic 2026 | Fase 1 de contratos: paridad verificada con 7 *golden fixtures* OpenAPI 3.1 (`ContractParityTest`), persistencia retrocompatible de `deviceId` en `SyncEngine`, suscripción de `unload().edits` al ciclo de sync, alineación de Mind Unload (`createdAt` en capturas, `modify` con overrides, `targetRef.id` polimórfico, `ai` en `503 ai_unavailable`, manejo uniforme de `401`) y nueva cobertura de tests (`UnloadSyncTest`, `UnloadViewModelTest`, `SyncEngineTest`). |
 | 1.11.0 | 28 dic 2026 | Mind Unload: captura rápida, inbox cronológico y propuestas de organización con IA sincronizadas con la web. |
 | 1.10.0 | 26 dic 2026 | Documentos pasa a llamarse Archivos, con cuadrícula, miniaturas y selección múltiple. Carpeta visible en cada nota. La selección ya no mueve el contenido. Iconos redondeados en la barra inferior. |
 | 1.9.0 | 26 dic 2026 | Guardar desde otras aplicaciones. Actualizaciones desde la propia app. Cabecera con lupa y un único menú. |
