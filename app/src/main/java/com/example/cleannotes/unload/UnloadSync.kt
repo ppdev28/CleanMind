@@ -7,6 +7,7 @@ import java.net.URL
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -75,6 +76,12 @@ object UnloadSync {
 				?.takeIf { it.isNotBlank() }
 		}.getOrNull() ?: fallback
 
+	private fun parseErrorAi(body: String): UnloadAiInfo? =
+		runCatching {
+			val aiElement = UnloadJson.parseToJsonElement(body).jsonObject["ai"] ?: return null
+			UnloadJson.decodeFromJsonElement<UnloadAiInfo>(aiElement)
+		}.getOrNull()
+
 	suspend fun sync(
 		urls: String,
 		token: String,
@@ -118,6 +125,12 @@ object UnloadSync {
 		try {
 			val body = UnloadJson.encodeToString(request)
 			val (status, responseText) = postJson(urls, token, "/api/sync/unload/captures", body)
+			if (status == 401) {
+				return@withContext UnloadSyncResult.Error(
+					"Dispositivo desvinculado. Vuelve a vincularlo en Ajustes.",
+					status,
+				)
+			}
 			if (status !in 200..299) {
 				return@withContext UnloadSyncResult.Error(
 					parseErrorMessage(responseText, "No se pudo enviar la captura ($status)."),
@@ -149,12 +162,19 @@ object UnloadSync {
 				body,
 				readTimeoutMs = 60_000,
 			)
+			if (status == 401) {
+				return@withContext UnloadSyncResult.Error(
+					"Dispositivo desvinculado. Vuelve a vincularlo en Ajustes.",
+					status,
+				)
+			}
 			if (status == 503 && parseErrorCode(responseText) == "ai_unavailable") {
 				return@withContext UnloadSyncResult.AiUnavailable(
-					parseErrorMessage(
+					message = parseErrorMessage(
 						responseText,
 						"La IA del servidor no está configurada o está desactivada.",
 					),
+					ai = parseErrorAi(responseText),
 				)
 			}
 			if (status !in 200..299) {
@@ -187,6 +207,12 @@ object UnloadSync {
 				"/api/sync/unload/proposals/$proposalId/apply",
 				body,
 			)
+			if (status == 401) {
+				return@withContext UnloadSyncResult.Error(
+					"Dispositivo desvinculado. Vuelve a vincularlo en Ajustes.",
+					status,
+				)
+			}
 			if (status !in 200..299) {
 				return@withContext UnloadSyncResult.Error(
 					parseErrorMessage(responseText, "No se pudo aplicar la propuesta ($status)."),

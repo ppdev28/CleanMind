@@ -49,7 +49,7 @@ internal data class StudySyncRecord(
 }
 
 @Serializable
-private data class StudySyncChange(
+internal data class StudySyncChange(
     val id: String,
     val baseRevision: Long,
     val notebook: StudySyncContents? = null,
@@ -57,10 +57,12 @@ private data class StudySyncChange(
 )
 
 @Serializable
-private data class StudySyncRequest(val changes: List<StudySyncChange>, val protocol: Int = 1)
+internal data class StudySyncRequest(val changes: List<StudySyncChange>, val protocol: Int = 1)
 
 @Serializable
-private data class StudySyncResponse(val notebooks: List<StudySyncRecord>, val conflicts: Int)
+internal data class StudySyncResponse(val notebooks: List<StudySyncRecord>, val conflicts: Int)
+
+internal val StudySyncJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 internal class StudySync(
     private val database: NoteDatabase,
@@ -68,7 +70,7 @@ internal class StudySync(
     bindings: JSONObject,
 ) {
     private val dao = database.studyDao
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = StudySyncJson
     private val noteIdentities = bindings.keys().asSequence().mapNotNull { localId ->
         val binding = bindings.getJSONObject(localId)
         val serverId = binding.optInt("serverId")

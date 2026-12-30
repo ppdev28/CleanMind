@@ -1,0 +1,219 @@
+{
+  "syncRequest": {
+    "protocol": 1,
+    "sessions": [
+      {
+        "id": "unload-sess-1",
+        "title": "Ideas de producto",
+        "status": "open",
+        "source": "android",
+        "createdAt": "2026-12-30T09:00:00.000Z",
+        "updatedAt": "2026-12-30T09:05:00.000Z",
+        "baseRevision": 1,
+        "deleted": false
+      }
+    ],
+    "thoughts": [
+      {
+        "id": "thought-1",
+        "sessionId": "unload-sess-1",
+        "operationId": "op-thought-1",
+        "text": "Preparar checklist de lanzamiento para la nueva versión móvil",
+        "originalText": "Preparar checklist de lanzamiento para la nueva versión móvil",
+        "inputMode": "voice",
+        "sourceDevice": "Pixel 9",
+        "status": "captured",
+        "createdAt": "2026-12-30T09:01:00.000Z",
+        "baseRevision": 1,
+        "deleted": false
+      }
+    ]
+  },
+  "syncResponse": {
+    "protocol": 1,
+    "revision": 5,
+    "pendingCount": 1,
+    "sessions": [
+      {
+        "id": "unload-sess-1",
+        "title": "Ideas de producto",
+        "status": "open",
+        "source": "android",
+        "createdAt": "2026-12-30T09:00:00.000Z",
+        "updatedAt": "2026-12-30T09:05:00.000Z",
+        "revision": 2,
+        "deleted": false
+      }
+    ],
+    "thoughts": [
+      {
+        "id": "thought-1",
+        "sessionId": "unload-sess-1",
+        "operationId": "op-thought-1",
+        "text": "Preparar checklist de lanzamiento para la nueva versión móvil",
+        "originalText": "Preparar checklist de lanzamiento para la nueva versión móvil",
+        "inputMode": "voice",
+        "sourceDevice": "Pixel 9",
+        "contentHash": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
+        "status": "captured",
+        "createdAt": "2026-12-30T09:01:00.000Z",
+        "updatedAt": "2026-12-30T09:05:00.000Z",
+        "revision": 1,
+        "deleted": false
+      }
+    ],
+    "analyses": [],
+    "duplicates": [],
+    "ai": {
+      "configured": true,
+      "enabled": true,
+      "model": "gemini-3.5-flash-lite",
+      "provider": "gemini"
+    },
+    "conflicts": [
+      {
+        "type": "thought",
+        "id": "thought-stale-2",
+        "serverRevision": 3
+      }
+    ]
+  },
+  "captureRequest": {
+    "sessionId": "unload-sess-1",
+    "operationId": "op-capture-2",
+    "text": "Revisar consumo de batería en sincronización periódica",
+    "inputMode": "voice",
+    "sourceDevice": "Pixel 9",
+    "createdAt": "2026-12-30T09:10:00.000Z"
+  },
+  "captureResponse": {
+    "thought": {
+      "id": "thought-2",
+      "sessionId": "unload-sess-1",
+      "operationId": "op-capture-2",
+      "text": "Revisar consumo de batería en sincronización periódica",
+      "originalText": "Revisar consumo de batería en sincronización periódica",
+      "inputMode": "voice",
+      "sourceDevice": "Pixel 9",
+      "contentHash": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+      "status": "captured",
+      "createdAt": "2026-12-30T09:10:00.000Z",
+      "updatedAt": "2026-12-30T09:10:00.000Z",
+      "revision": 1,
+      "deleted": false
+    },
+    "session": {
+      "id": "unload-sess-1",
+      "title": "Ideas de producto",
+      "status": "open",
+      "source": "android",
+      "createdAt": "2026-12-30T09:00:00.000Z",
+      "updatedAt": "2026-12-30T09:10:00.000Z",
+      "revision": 3,
+      "deleted": false
+    },
+    "duplicate": false,
+    "replayed": false,
+    "pendingCount": 2
+  },
+  "organizeRequest": {
+    "prompt": "Agrupa por prioridad técnica"
+  },
+  "organizeResponse": {
+    "analysis": {
+      "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+      "sessionId": "unload-sess-1",
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "status": "ready",
+      "summary": "Dos acciones técnicas relacionadas con la próxima release móvil.",
+      "clusters": [
+        {
+          "id": "1a2b3c4d-5e6f-4789-8abc-def012345678",
+          "label": "Release móvil",
+          "theme": "Calidad y preparación antes de publicar",
+          "thoughtIds": ["thought-1", "thought-2"],
+          "kind": "note"
+        }
+      ],
+      "connections": [
+        {
+          "id": "2b3c4d5e-6f7a-4890-9bcd-ef0123456789",
+          "fromThoughtId": "thought-1",
+          "toThoughtId": "thought-2",
+          "reason": "La comprobación de batería forma parte del checklist de lanzamiento."
+        }
+      ],
+      "duplicates": [],
+      "proposals": [
+        {
+          "id": "3c4d5e6f-7a8b-4901-8cde-f01234567890",
+          "kind": "note",
+          "title": "Checklist de lanzamiento móvil",
+          "body": "Revisar consumo de batería y validar pasos previos a la publicación.",
+          "thoughtIds": ["thought-1", "thought-2"],
+          "folderName": "Trabajo",
+          "due": "",
+          "status": "pending",
+          "targetRef": null
+        }
+      ],
+      "clarifications": [
+        "¿Quieres fijar una fecha concreta para la publicación?"
+      ],
+      "baseThoughtsHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "createdAt": "2026-12-30T09:15:00.000Z"
+    },
+    "session": {
+      "id": "unload-sess-1",
+      "title": "Ideas de producto",
+      "status": "organized",
+      "source": "android",
+      "createdAt": "2026-12-30T09:00:00.000Z",
+      "updatedAt": "2026-12-30T09:15:00.000Z",
+      "revision": 4,
+      "deleted": false
+    },
+    "pendingCount": 0
+  },
+  "organizeUnavailableError": {
+    "error": "La IA del servidor no está configurada o está desactivada.",
+    "code": "ai_unavailable",
+    "ai": {
+      "configured": false,
+      "enabled": false,
+      "model": "gemini-3.5-flash-lite",
+      "provider": "gemini"
+    }
+  },
+  "applyProposalRequest": {
+    "action": "accept",
+    "kind": "note",
+    "title": "Checklist de lanzamiento móvil",
+    "body": "Revisar consumo de batería y validar pasos previos a la publicación.",
+    "folderName": "Trabajo"
+  },
+  "applyProposalResponse": {
+    "proposal": {
+      "id": "3c4d5e6f-7a8b-4901-8cde-f01234567890",
+      "kind": "note",
+      "title": "Checklist de lanzamiento móvil",
+      "body": "Revisar consumo de batería y validar pasos previos a la publicación.",
+      "thoughtIds": ["thought-1", "thought-2"],
+      "folderName": "Trabajo",
+      "due": "",
+      "status": "accepted",
+      "targetRef": {
+        "type": "note",
+        "id": 16,
+        "title": "Checklist de lanzamiento móvil"
+      }
+    },
+    "targetRef": {
+      "type": "note",
+      "id": 16,
+      "title": "Checklist de lanzamiento móvil"
+    },
+    "pendingCount": 0
+  }
+}

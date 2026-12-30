@@ -1,0 +1,68 @@
+{
+  "request": {
+    "protocol": 1,
+    "changes": [
+      {
+        "id": "nb-systems-101",
+        "baseRevision": 0,
+        "deleted": false,
+        "notebook": {
+          "name": "Sistemas Distribuidos",
+          "description": "Temario base de consistencia y replicación",
+          "topics": [
+            {
+              "id": "topic-1",
+              "title": "Consenso y Raft",
+              "status": "studying",
+              "noteIds": [10]
+            },
+            {
+              "id": "topic-2",
+              "title": "Replicación optimista",
+              "status": "pending",
+              "noteIds": []
+            },
+            {
+              "id": "topic-3",
+              "title": "Idempotencia en APIs",
+              "status": "reviewed",
+              "noteIds": [13]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "response": {
+    "notebooks": [
+      {
+        "id": "nb-systems-101",
+        "name": "Sistemas Distribuidos",
+        "description": "Temario base de consistencia y replicación",
+        "topics": [
+          {
+            "id": "topic-1",
+            "title": "Consenso y Raft",
+            "status": "studying",
+            "noteIds": [10]
+          },
+          {
+            "id": "topic-2",
+            "title": "Replicación optimista",
+            "status": "pending",
+            "noteIds": []
+          },
+          {
+            "id": "topic-3",
+            "title": "Idempotencia en APIs",
+            "status": "reviewed",
+            "noteIds": [13]
+          }
+        ],
+        "revision": 1,
+        "updatedAt": "2026-12-30T12:05:00.000Z"
+      }
+    ],
+    "conflicts": 0
+  }
+}

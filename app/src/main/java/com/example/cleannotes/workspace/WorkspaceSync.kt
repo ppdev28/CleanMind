@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 @Serializable
-private data class WorkspaceChange(
+internal data class WorkspaceChange(
 	val kind: String,
 	val id: String,
 	val baseRevision: Long,
@@ -13,13 +13,17 @@ private data class WorkspaceChange(
 )
 
 @Serializable
-private data class WorkspaceRequest(val etag: String?, val changes: List<WorkspaceChange>, val protocol: Int = 1)
+internal data class WorkspaceRequest(
+	val etag: String? = null,
+	val changes: List<WorkspaceChange>,
+	val protocol: Int = 1,
+)
 
 @Serializable
-private data class RejectedChange(val kind: String, val id: String, val error: String = "")
+internal data class RejectedChange(val kind: String, val id: String, val error: String = "")
 
 @Serializable
-private data class RemoteProject(
+internal data class RemoteProject(
 	val id: String,
 	val revision: Long,
 	val createdAt: String,
@@ -34,7 +38,7 @@ private data class RemoteProject(
 }
 
 @Serializable
-private data class RemoteSheet(
+internal data class RemoteSheet(
 	val id: String,
 	val revision: Long,
 	val createdAt: String,
@@ -50,7 +54,7 @@ private data class RemoteSheet(
 }
 
 @Serializable
-private data class WorkspaceResponse(
+internal data class WorkspaceResponse(
 	val scope: String,
 	val etag: String,
 	val conflicts: Int = 0,

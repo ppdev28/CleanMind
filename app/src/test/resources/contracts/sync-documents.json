@@ -1,0 +1,72 @@
+{
+  "document": {
+    "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+    "name": "especificacion-arquitectura.pdf",
+    "mimeType": "application/pdf",
+    "size": 245760,
+    "pageCount": 12,
+    "tags": ["arquitectura", "referencia"],
+    "favorite": true,
+    "createdAt": "2026-12-30T11:00:00.000Z",
+    "updatedAt": "2026-12-30T11:30:00.000Z",
+    "lastOpenedAt": "2026-12-30T11:45:00.000Z",
+    "reading": {
+      "page": 3,
+      "position": 0.42,
+      "rotation": 0,
+      "view": "continuous",
+      "fit": "width",
+      "zoom": 1.25
+    },
+    "manualNoteIds": [10],
+    "referencedNoteIds": [13],
+    "relatedNoteIds": [10, 13],
+    "annotationCount": 2
+  },
+  "reading": {
+    "page": 3,
+    "position": 0.42,
+    "rotation": 0,
+    "view": "continuous",
+    "fit": "width",
+    "zoom": 1.25
+  },
+  "readingResponse": {
+    "reading": {
+      "page": 3,
+      "position": 0.42,
+      "rotation": 0,
+      "view": "continuous",
+      "fit": "width",
+      "zoom": 1.25
+    },
+    "lastOpenedAt": "2026-12-30T11:45:00.000Z"
+  },
+  "annotations": [
+    {
+      "id": "11111111-2222-4333-8444-555555555555",
+      "type": "highlight",
+      "page": 3,
+      "rectangles": [
+        { "x": 0.12, "y": 0.24, "width": 0.64, "height": 0.03 }
+      ],
+      "selectedText": "Cada cambio lleva un identificador de operación único.",
+      "comment": "Clave para la idempotencia en reintentos móviles.",
+      "color": "sand",
+      "noteId": 13,
+      "createdAt": "2026-12-30T11:15:00.000Z",
+      "updatedAt": "2026-12-30T11:15:00.000Z"
+    },
+    {
+      "id": "66666666-7777-4888-9999-aaaaaaaaaaaa",
+      "type": "bookmark",
+      "page": 7,
+      "rectangles": [],
+      "selectedText": "",
+      "comment": "Tabla de límites de almacenamiento",
+      "color": "blue",
+      "createdAt": "2026-12-30T11:20:00.000Z",
+      "updatedAt": "2026-12-30T11:20:00.000Z"
+    }
+  ]
+}

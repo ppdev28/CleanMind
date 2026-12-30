@@ -3,8 +3,17 @@ package com.example.cleannotes.sync
 import android.app.Application
 import com.example.cleannotes.data.source.NoteEntity
 import com.example.cleannotes.model.WebPdfReference
+import com.example.cleannotes.unload.UnloadStore
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.json.JSONObject
@@ -135,5 +144,138 @@ class SyncEngineTest {
             SyncEngine.fingerprint(n.copy(content = "Changed"), "Ideas"),
         )
         assertNotEquals(SyncEngine.fingerprint(n, "Ideas"), SyncEngine.fingerprint(n, "Other"))
+    }
+
+    @Test
+    fun pairPersistsDeviceIdWhenPresentAndClearsOnDisconnect() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val stateFile = File(context.noBackupFilesDir, "cleanmind-sync.json")
+        stateFile.delete()
+        try {
+            MockWebServer().use { server ->
+                server.enqueue(
+                    MockResponse()
+                        .setResponseCode(200)
+                        .setHeader("Content-Type", "application/json")
+                        .setBody("""{"token":"pair-tok-1","deviceId":"dev-android-42"}""")
+                )
+                val paired = SyncEngine.pairNow(
+                    context = context,
+                    urls = server.url("/").toString(),
+                    code = "12345678",
+                    onPaired = {},
+                )
+                assertTrue(paired)
+                assertTrue(SyncEngine.configured(context))
+                assertEquals("dev-android-42", SyncEngine.configuredDeviceId(context))
+                val saved = JSONObject(stateFile.readText())
+                assertEquals("dev-android-42", saved.getString("deviceId"))
+                assertEquals("pair-tok-1", saved.getString("token"))
+
+                val req = server.takeRequest()
+                assertEquals("/api/sync/pair", req.path)
+                assertEquals("12345678", JSONObject(req.body.readUtf8()).getString("code"))
+
+                SyncEngine.disconnectNow(context, onDisconnected = {})
+                assertFalse(SyncEngine.configured(context))
+                assertNull(SyncEngine.configuredDeviceId(context))
+            }
+        } finally {
+            stateFile.delete()
+        }
+    }
+
+    @Test
+    fun pairAndLegacySyncFileWorkWithoutDeviceId() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val stateFile = File(context.noBackupFilesDir, "cleanmind-sync.json")
+        stateFile.delete()
+        try {
+            MockWebServer().use { server ->
+                // Server response without deviceId
+                server.enqueue(
+                    MockResponse()
+                        .setResponseCode(200)
+                        .setHeader("Content-Type", "application/json")
+                        .setBody("""{"token":"tok-no-id"}""")
+                )
+                assertTrue(SyncEngine.pairNow(context, server.url("/").toString(), "87654321", onPaired = {}))
+                assertTrue(SyncEngine.configured(context))
+                assertNull(SyncEngine.configuredDeviceId(context))
+
+                // Server response with explicit JSON null deviceId
+                server.enqueue(
+                    MockResponse()
+                        .setResponseCode(200)
+                        .setHeader("Content-Type", "application/json")
+                        .setBody("""{"token":"tok-null-id","deviceId":null}""")
+                )
+                assertTrue(SyncEngine.pairNow(context, server.url("/").toString(), "11223344", onPaired = {}))
+                assertTrue(SyncEngine.configured(context))
+                assertNull(SyncEngine.configuredDeviceId(context))
+            }
+
+            // Legacy cleanmind-sync.json without deviceId key
+            stateFile.writeText(
+                JSONObject()
+                    .put("token", "legacy-token")
+                    .put("urls", "http://127.0.0.1:8086")
+                    .put("bindings", JSONObject())
+                    .toString()
+            )
+            assertTrue(SyncEngine.configured(context))
+            assertNull(SyncEngine.configuredDeviceId(context))
+            assertEquals("http://127.0.0.1:8086" to "legacy-token", SyncEngine.linkedConfig(context))
+        } finally {
+            stateFile.delete()
+        }
+    }
+
+    @Test
+    fun unloadEditsTriggersSyncWhenLinkedAndIsSafeWhenUnlinked() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val stateFile = File(context.noBackupFilesDir, "cleanmind-sync.json")
+        val unloadFile = File.createTempFile("unload-edits-", ".json", context.cacheDir)
+        unloadFile.delete()
+        stateFile.delete()
+        val storeScope = CoroutineScope(Job() + Dispatchers.IO)
+        val observerScope = CoroutineScope(Job() + Dispatchers.IO)
+        try {
+            val store = UnloadStore(unloadFile, storeScope)
+            store.ready()
+            val calls = AtomicInteger(0)
+            val triggered = CompletableDeferred<Unit>()
+            SyncEngine.observeUnloadEdits(
+                context = context,
+                store = store,
+                coroutineScope = observerScope,
+                debounceMs = 40L,
+                trigger = {
+                    calls.incrementAndGet()
+                    triggered.complete(Unit)
+                },
+            )
+
+            // Unlinked: local edit must succeed without triggering remote sync or failing.
+            store.addThought("Idea offline sin vincular")
+            delay(120)
+            assertEquals(0, calls.get())
+
+            // Linked: local edit must trigger sync after debounce.
+            stateFile.writeText(
+                JSONObject()
+                    .put("token", "linked-token")
+                    .put("urls", "http://127.0.0.1:8086")
+                    .toString()
+            )
+            store.addThought("Idea vinculada")
+            withTimeout(2_000) { triggered.await() }
+            assertEquals(1, calls.get())
+        } finally {
+            observerScope.cancel()
+            storeScope.cancel()
+            stateFile.delete()
+            unloadFile.delete()
+        }
     }
 }

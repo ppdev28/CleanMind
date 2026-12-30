@@ -139,6 +139,7 @@ class UnloadViewModel @Inject constructor(
 						inputMode = added.thought.inputMode,
 						sourceDevice = added.thought.sourceDevice,
 						sessionId = null,
+						createdAt = added.thought.createdAt.takeIf { it.isNotBlank() },
 					),
 				)
 				if (res is UnloadSyncResult.Success) {
@@ -312,7 +313,10 @@ class UnloadViewModel @Inject constructor(
 		}
 	}
 
-	fun applyProposal(proposal: UnloadProposal, action: String) {
+	fun applyProposal(proposal: UnloadProposal, action: String) =
+		applyProposal(proposal, UnloadApplyProposalRequest(action = action))
+
+	fun applyProposal(proposal: UnloadProposal, request: UnloadApplyProposalRequest) {
 		if (_uiState.value.applyingProposalId != null) return
 		val config = SyncEngine.linkedConfig(context)
 		if (config == null) {
@@ -323,14 +327,17 @@ class UnloadViewModel @Inject constructor(
 		}
 		viewModelScope.launch {
 			_uiState.update { it.copy(applyingProposalId = proposal.id, errorMessage = null) }
-			val request = UnloadApplyProposalRequest(action = action)
 			when (val result = UnloadSync.applyProposal(config.first, config.second, proposal.id, request)) {
 				is UnloadSyncResult.Success -> {
 					store.applyRemoteProposal(result.value.proposal)
 					_uiState.update {
 						it.copy(
 							applyingProposalId = null,
-							statusMessage = if (action == "reject") "Propuesta descartada." else "Propuesta aplicada.",
+							statusMessage = when (request.action) {
+								"reject" -> "Propuesta descartada."
+								"modify" -> "Propuesta modificada y aplicada."
+								else -> "Propuesta aplicada."
+							},
 						)
 					}
 					SyncEngine.request(context)

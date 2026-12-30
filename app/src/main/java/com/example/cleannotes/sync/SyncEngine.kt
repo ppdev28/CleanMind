@@ -145,11 +145,17 @@ object SyncEngine {
             }
         }.getOrDefault(emptyMap())
 
+    private fun JSONObject.optionalString(key: String): String? =
+        if (isNull(key)) null else optString(key).trim().takeIf { it.isNotEmpty() }
+
     fun configured(context: Context) =
         runCatching { read(context).optString("token").isNotEmpty() }.getOrDefault(false)
 
     fun configuredUrls(context: Context): String =
         runCatching { read(context).optString("urls") }.getOrDefault("")
+
+    fun configuredDeviceId(context: Context): String? =
+        runCatching { read(context).optionalString("deviceId") }.getOrNull()
 
     /** Returns `(urls, token)` when this device is linked, or null otherwise. */
     internal fun linkedConfig(context: Context): Pair<String, String>? =
@@ -159,6 +165,23 @@ object SyncEngine {
             val token = state.optString("token").trim()
             if (urls.isNotEmpty() && token.isNotEmpty()) urls to token else null
         }.getOrNull()
+
+    @OptIn(FlowPreview::class)
+    internal fun observeUnloadEdits(
+        context: Context,
+        store: UnloadStore,
+        coroutineScope: CoroutineScope = scope,
+        debounceMs: Long = 2_000L,
+        trigger: suspend (Context) -> Unit = { run(it) },
+    ): Job =
+        coroutineScope.launch {
+            store.edits.debounce(debounceMs).collect {
+                if (configured(context)) {
+                    runCatching { trigger(context) }
+                        .onFailure { if (it is CancellationException) throw it }
+                }
+            }
+        }
 
     fun install(app: Application) {
         if (configured(app)) report(SyncPhase.IDLE, "Vinculado. Pendiente de sincronizar.")
@@ -194,6 +217,8 @@ object SyncEngine {
         scope.launch {
             entry(app).workspace().edits.debounce(2_000).collect { run(app) }
         }
+        // Mind Unload thoughts reach the web shortly after the last local edit.
+        observeUnloadEdits(app, entry(app).unload(), scope)
         val job =
             JobInfo.Builder(8606, ComponentName(app, SyncJob::class.java))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
@@ -207,55 +232,71 @@ object SyncEngine {
         scope.launch { run(context.applicationContext) }
     }
 
+    internal suspend fun pairNow(
+        context: Context,
+        urls: String,
+        code: String,
+        onPaired: suspend () -> Unit = { entry(context).workspace().serverChanged() },
+    ): Boolean =
+        mutex.withLock {
+            try {
+                report(SyncPhase.SYNCING, "Vinculando…")
+                val result =
+                    JSONObject(
+                        request(
+                                urls,
+                                "/api/sync/pair",
+                                "POST",
+                                "",
+                                JSONObject()
+                                    .put("code", code.trim())
+                                    .put("name", android.os.Build.MODEL)
+                                    .toString()
+                                    .toByteArray(),
+                            )
+                            .toString(Charsets.UTF_8)
+                    )
+                val nextState =
+                    JSONObject()
+                        .put("token", result.getString("token"))
+                        .put("urls", urls.trim())
+                        .put("bindings", JSONObject())
+                        .put("uploaded", JSONObject())
+                result.optionalString("deviceId")?.let { nextState.put("deviceId", it) }
+                write(context, nextState)
+                onPaired()
+                report(SyncPhase.SYNCING, "Vinculado. Sincronizando…")
+                true
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                report(
+                    if (configured(context)) SyncPhase.OFFLINE else SyncPhase.UNLINKED,
+                    explain(e) ?: "No se pudo vincular",
+                )
+                false
+            }
+        }
+
     fun pair(context: Context, urls: String, code: String) {
         scope.launch {
-            mutex.withLock {
-                try {
-                    report(SyncPhase.SYNCING, "Vinculando…")
-                    val result =
-                        JSONObject(
-                            request(
-                                    urls,
-                                    "/api/sync/pair",
-                                    "POST",
-                                    "",
-                                    JSONObject()
-                                        .put("code", code.trim())
-                                        .put("name", android.os.Build.MODEL)
-                                        .toString()
-                                        .toByteArray(),
-                                )
-                                .toString(Charsets.UTF_8)
-                        )
-                    write(
-                        context,
-                        JSONObject()
-                            .put("token", result.getString("token"))
-                            .put("urls", urls.trim())
-                            .put("bindings", JSONObject())
-                            .put("uploaded", JSONObject()),
-                    )
-                    entry(context).workspace().serverChanged()
-                    report(SyncPhase.SYNCING, "Vinculado. Sincronizando…")
-                } catch (e: Exception) {
-                    report(
-                        if (configured(context)) SyncPhase.OFFLINE else SyncPhase.UNLINKED,
-                        explain(e) ?: "No se pudo vincular",
-                    )
-                }
-            }
+            pairNow(context, urls, code)
             run(context)
         }
     }
 
-    fun disconnect(context: Context) {
-        scope.launch {
-            mutex.withLock {
-                stateFile(context).delete()
-                entry(context).workspace().serverChanged()
-                report(SyncPhase.UNLINKED, "Sin vincular. Las notas locales se conservan.")
-            }
+    internal suspend fun disconnectNow(
+        context: Context,
+        onDisconnected: suspend () -> Unit = { entry(context).workspace().serverChanged() },
+    ) {
+        mutex.withLock {
+            stateFile(context).delete()
+            onDisconnected()
+            report(SyncPhase.UNLINKED, "Sin vincular. Las notas locales se conservan.")
         }
+    }
+
+    fun disconnect(context: Context) {
+        scope.launch { disconnectNow(context) }
     }
 
     fun hash(value: String): String =
@@ -911,7 +952,7 @@ object SyncEngine {
                             continue
                         }
                         if (old == null && b.optBoolean("deleted")) continue
-                        val folder = n.optString("folderName")
+                        val folder = n.optionalString("folderName").orEmpty()
                         var folderId: Int? = null
                         if (folder.isNotBlank() && !n.getBoolean("isReminder")) {
                             val match =

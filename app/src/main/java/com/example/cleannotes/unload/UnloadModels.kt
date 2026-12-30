@@ -2,8 +2,17 @@ package com.example.cleannotes.unload
 
 import java.security.MessageDigest
 import java.text.Normalizer
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 
 internal const val UNLOAD_PROTOCOL = 1
 
@@ -82,10 +91,28 @@ data class UnloadDuplicate(
 	val reason: String = "",
 )
 
+/** Accepts both JSON strings (UUIDs) and JSON numbers (integer note IDs) as a string ID. */
+internal object FlexibleIdSerializer : KSerializer<String> {
+	override val descriptor: SerialDescriptor =
+		PrimitiveSerialDescriptor("FlexibleId", PrimitiveKind.STRING)
+
+	override fun deserialize(decoder: Decoder): String =
+		if (decoder is JsonDecoder) {
+			val element = decoder.decodeJsonElement()
+			(element as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content.orEmpty()
+		} else {
+			decoder.decodeString()
+		}
+
+	override fun serialize(encoder: Encoder, value: String) {
+		encoder.encodeString(value)
+	}
+}
+
 @Serializable
 data class UnloadTargetRef(
 	val type: String = "",
-	val id: String = "",
+	@Serializable(with = FlexibleIdSerializer::class) val id: String = "",
 	val projectId: String? = null,
 	val title: String = "",
 )
@@ -162,6 +189,7 @@ data class UnloadCaptureRequest(
 	val inputMode: String = "text",
 	val sourceDevice: String = "android",
 	val sessionId: String? = null,
+	val createdAt: String? = null,
 )
 
 @Serializable

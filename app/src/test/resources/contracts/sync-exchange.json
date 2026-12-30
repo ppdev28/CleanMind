@@ -1,0 +1,162 @@
+{
+  "request": {
+    "protocol": 1,
+    "studyProtocol": 1,
+    "identities": [
+      {
+        "key": "note-ref-existing",
+        "localId": 41,
+        "serverId": 10
+      }
+    ],
+    "changes": [
+      {
+        "key": "note-block-1",
+        "operationId": "op-note-block-1",
+        "localId": 42,
+        "serverId": null,
+        "baseRevision": null,
+        "deleted": false,
+        "note": {
+          "title": "Arquitectura de sincronización",
+          "content": "\u001eCleanMind:document:2\n{\"subtitle\":\"Resumen técnico\",\"pinned\":true,\"createdAt\":1767096000000,\"tags\":[\"arquitectura\",\"sync\"],\"blocks\":[{\"id\":\"blk-heading-1\",\"type\":\"HEADING1\",\"content\":{\"type\":\"text\",\"text\":\"Protocolo v1\",\"marks\":[]}},{\"id\":\"blk-para-1\",\"type\":\"PARAGRAPH\",\"content\":{\"type\":\"text\",\"text\":\"Ver la nota base para detalles.\",\"marks\":[{\"start\":4,\"end\":16,\"kind\":\"ref\",\"value\":41}]}},{\"id\":\"blk-check-1\",\"type\":\"CHECKLIST\",\"content\":{\"type\":\"text\",\"text\":\"Validar contratos OpenAPI\",\"marks\":[]},\"properties\":{\"checked\":false}}]}",
+          "isReminder": false,
+          "folderName": "Trabajo"
+        }
+      },
+      {
+        "key": "reminder-1",
+        "operationId": "op-reminder-1",
+        "localId": 43,
+        "serverId": null,
+        "baseRevision": null,
+        "deleted": false,
+        "note": {
+          "title": "Revisar copias de seguridad",
+          "content": "\u001eCleanMind:document:2\n{\"createdAt\":1767096060000,\"reminderCompleted\":false,\"reminder\":{\"at\":1767171600000,\"message\":\"Comprobar backup semanal\",\"repeatUnit\":\"week\",\"interval\":1,\"sound\":true,\"vibrate\":true,\"highPriority\":true,\"snoozeMinutes\":15},\"blocks\":[{\"id\":\"blk-rem-1\",\"type\":\"PARAGRAPH\",\"content\":{\"type\":\"text\",\"text\":\"Verificar integridad de snapshots.\",\"marks\":[]}}]}",
+          "isReminder": true,
+          "folderName": ""
+        }
+      },
+      {
+        "key": "note-tombstone-1",
+        "operationId": "op-tombstone-1",
+        "localId": 44,
+        "serverId": 11,
+        "baseRevision": 2,
+        "deleted": true
+      },
+      {
+        "key": "note-conflict-1",
+        "operationId": "op-conflict-1",
+        "localId": 45,
+        "serverId": 12,
+        "baseRevision": 1,
+        "deleted": false,
+        "note": {
+          "title": "Lista de lectura",
+          "content": "Versión editada sin conexión en Android.",
+          "isReminder": false,
+          "folderName": "Personal"
+        }
+      }
+    ]
+  },
+  "response": {
+    "protocol": 1,
+    "revision": 28,
+    "syncedAt": "2026-12-30T12:00:00.000Z",
+    "studyScope": "3a1c5e70-9b2d-4f8a-8c6e-1d2e3f4a5b6c",
+    "notes": [
+      {
+        "id": 10,
+        "title": "Nota base",
+        "content": "Referencia compartida.",
+        "timestamp": 1767090000000,
+        "isReminder": false,
+        "folderId": 1,
+        "folderName": "Trabajo",
+        "revision": 1
+      },
+      {
+        "id": 11,
+        "title": "Borrador antiguo",
+        "content": "Pendiente de borrado.",
+        "timestamp": 1767096120000,
+        "isReminder": false,
+        "folderId": 1,
+        "folderName": "Trabajo",
+        "revision": 3,
+        "deleted": true
+      },
+      {
+        "id": 12,
+        "title": "Lista de lectura",
+        "content": "Versión actualizada en la web.",
+        "timestamp": 1767095000000,
+        "isReminder": false,
+        "folderId": 2,
+        "folderName": "Personal",
+        "revision": 2
+      },
+      {
+        "id": 13,
+        "title": "Arquitectura de sincronización",
+        "content": "\u001eCleanMind:document:2\n{\"subtitle\":\"Resumen técnico\",\"pinned\":true,\"createdAt\":1767096000000,\"tags\":[\"arquitectura\",\"sync\"],\"blocks\":[{\"id\":\"blk-heading-1\",\"type\":\"HEADING1\",\"content\":{\"type\":\"text\",\"text\":\"Protocolo v1\",\"marks\":[]}},{\"id\":\"blk-para-1\",\"type\":\"PARAGRAPH\",\"content\":{\"type\":\"text\",\"text\":\"Ver la nota base para detalles.\",\"marks\":[{\"start\":4,\"end\":16,\"kind\":\"ref\",\"value\":10}]}},{\"id\":\"blk-check-1\",\"type\":\"CHECKLIST\",\"content\":{\"type\":\"text\",\"text\":\"Validar contratos OpenAPI\",\"marks\":[]},\"properties\":{\"checked\":false}}]}",
+        "timestamp": 1767096120000,
+        "isReminder": false,
+        "folderId": 1,
+        "folderName": "Trabajo",
+        "revision": 1
+      },
+      {
+        "id": 14,
+        "title": "Revisar copias de seguridad",
+        "content": "\u001eCleanMind:document:2\n{\"createdAt\":1767096060000,\"reminderCompleted\":false,\"reminder\":{\"at\":1767171600000,\"message\":\"Comprobar backup semanal\",\"repeatUnit\":\"week\",\"interval\":1,\"sound\":true,\"vibrate\":true,\"highPriority\":true,\"snoozeMinutes\":15},\"blocks\":[{\"id\":\"blk-rem-1\",\"type\":\"PARAGRAPH\",\"content\":{\"type\":\"text\",\"text\":\"Verificar integridad de snapshots.\",\"marks\":[]}}]}",
+        "timestamp": 1767096120000,
+        "isReminder": true,
+        "folderId": null,
+        "folderName": "",
+        "revision": 1
+      },
+      {
+        "id": 15,
+        "title": "Lista de lectura (conflicto)",
+        "content": "Versión editada sin conexión en Android.",
+        "timestamp": 1767096120000,
+        "isReminder": false,
+        "folderId": 2,
+        "folderName": "Personal",
+        "revision": 1,
+        "conflictOf": 12
+      }
+    ],
+    "acknowledgements": [
+      {
+        "key": "note-block-1",
+        "serverId": 13,
+        "revision": 1,
+        "conflict": false
+      },
+      {
+        "key": "reminder-1",
+        "serverId": 14,
+        "revision": 1,
+        "conflict": false
+      },
+      {
+        "key": "note-tombstone-1",
+        "serverId": 11,
+        "revision": 3,
+        "conflict": false
+      },
+      {
+        "key": "note-conflict-1",
+        "serverId": 12,
+        "revision": 2,
+        "conflict": true,
+        "conflictId": 15
+      }
+    ]
+  }
+}

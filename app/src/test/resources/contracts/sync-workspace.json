@@ -1,0 +1,159 @@
+{
+  "request": {
+    "protocol": 1,
+    "changes": [
+      {
+        "kind": "project",
+        "id": "proj-roadmap-1",
+        "baseRevision": 0,
+        "deleted": false,
+        "value": {
+          "name": "Hoja de ruta Q1",
+          "description": "Entregables principales del trimestre",
+          "columns": [
+            { "id": "todo", "name": "Pendiente", "color": "slate", "completed": false },
+            { "id": "progress", "name": "En curso", "color": "blue", "completed": false },
+            { "id": "review", "name": "En revisión", "color": "purple", "completed": false },
+            { "id": "done", "name": "Hecho", "color": "green", "completed": true }
+          ],
+          "cards": [
+            {
+              "id": "card-1",
+              "columnId": "progress",
+              "title": "Publicar especificación OpenAPI",
+              "description": "Validar contratos compartidos con Android y Desktop.",
+              "priority": "high",
+              "dueDate": "2027-01-15",
+              "noteId": 13,
+              "noteBlockId": "blk-check-1"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "sheet",
+        "id": "sheet-budget-1",
+        "baseRevision": 0,
+        "deleted": false,
+        "value": {
+          "name": "Presupuesto mensual",
+          "rows": 20,
+          "headerRow": true,
+          "columns": [
+            { "width": 180, "format": "text" },
+            { "width": 120, "format": "currency" }
+          ],
+          "cells": {
+            "A1": "Concepto",
+            "B1": "Importe",
+            "A2": "Servidor",
+            "B2": "12.50",
+            "A3": "Total",
+            "B3": "=SUMA(B2:B2)"
+          }
+        }
+      }
+    ]
+  },
+  "response": {
+    "scope": "7d4b2c1a-6e8f-4a0b-9c3d-5e7f8a9b0c1d",
+    "etag": "4f8a9b2c1d0e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a",
+    "conflicts": 0,
+    "rejected": [
+      {
+        "kind": "sheet",
+        "id": "sheet-invalid-99",
+        "error": "Nombre de hoja no válido."
+      }
+    ],
+    "projects": [
+      {
+        "id": "proj-roadmap-1",
+        "name": "Hoja de ruta Q1",
+        "description": "Entregables principales del trimestre",
+        "revision": 1,
+        "createdAt": "2026-12-30T12:10:00.000Z",
+        "updatedAt": "2026-12-30T12:10:00.000Z",
+        "columns": [
+          { "id": "todo", "name": "Pendiente", "color": "slate", "completed": false },
+          { "id": "progress", "name": "En curso", "color": "blue", "completed": false },
+          { "id": "review", "name": "En revisión", "color": "purple", "completed": false },
+          { "id": "done", "name": "Hecho", "color": "green", "completed": true }
+        ],
+        "cards": [
+          {
+            "id": "card-1",
+            "columnId": "progress",
+            "title": "Publicar especificación OpenAPI",
+            "description": "Validar contratos compartidos con Android y Desktop.",
+            "priority": "high",
+            "dueDate": "2027-01-15",
+            "noteId": 13,
+            "noteBlockId": "blk-check-1"
+          }
+        ]
+      }
+    ],
+    "sheets": [
+      {
+        "id": "sheet-budget-1",
+        "name": "Presupuesto mensual",
+        "rows": 20,
+        "headerRow": true,
+        "columns": [
+          { "width": 180, "format": "text" },
+          { "width": 120, "format": "currency" }
+        ],
+        "cells": {
+          "A1": "Concepto",
+          "B1": "Importe",
+          "A2": "Servidor",
+          "B2": "12.50",
+          "A3": "Total",
+          "B3": "=SUMA(B2:B2)"
+        },
+        "revision": 1,
+        "createdAt": "2026-12-30T12:10:00.000Z",
+        "updatedAt": "2026-12-30T12:10:00.000Z"
+      }
+    ],
+    "documents": [
+      {
+        "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+        "name": "especificacion-arquitectura.pdf",
+        "mimeType": "application/pdf",
+        "size": 245760,
+        "pageCount": 12,
+        "tags": ["arquitectura", "referencia"],
+        "favorite": true,
+        "createdAt": "2026-12-30T11:00:00.000Z",
+        "updatedAt": "2026-12-30T11:30:00.000Z",
+        "lastOpenedAt": "2026-12-30T11:45:00.000Z",
+        "reading": {
+          "page": 3,
+          "position": 0.42,
+          "rotation": 0,
+          "view": "continuous",
+          "fit": "width",
+          "zoom": 1.25
+        },
+        "manualNoteIds": [10],
+        "referencedNoteIds": [13],
+        "relatedNoteIds": [10, 13],
+        "annotationCount": 2
+      }
+    ]
+  },
+  "unchangedRequest": {
+    "protocol": 1,
+    "etag": "4f8a9b2c1d0e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a",
+    "changes": []
+  },
+  "unchangedResponse": {
+    "scope": "7d4b2c1a-6e8f-4a0b-9c3d-5e7f8a9b0c1d",
+    "etag": "4f8a9b2c1d0e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a",
+    "conflicts": 0,
+    "rejected": [],
+    "unchanged": true
+  }
+}

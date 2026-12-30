@@ -1,0 +1,91 @@
+{
+  "subtitle": "Documento canónico de bloques v2",
+  "pinned": true,
+  "archived": false,
+  "reminderCompleted": false,
+  "reminder": {
+    "at": 1767171600000,
+    "message": "Repasar decisiones antes del sprint",
+    "repeatUnit": "week",
+    "interval": 1,
+    "sound": true,
+    "vibrate": true,
+    "highPriority": true,
+    "snoozeMinutes": 10
+  },
+  "createdAt": 1767096000000,
+  "icon": "notebook",
+  "tags": ["arquitectura", "contratos", "v2"],
+  "blocks": [
+    {
+      "id": "blk-1",
+      "type": "HEADING1",
+      "content": {
+        "type": "text",
+        "text": "Plan de contrato compartido",
+        "marks": []
+      },
+      "properties": {
+        "depth": 0,
+        "align": 0
+      }
+    },
+    {
+      "id": "blk-2",
+      "type": "PARAGRAPH",
+      "content": {
+        "type": "text",
+        "text": "Texto con negrita, enlace externo y referencia interna.",
+        "marks": [
+          { "start": 10, "end": 17, "kind": "bold" },
+          { "start": 19, "end": 33, "kind": "link", "url": "https://example.org/spec" },
+          { "start": 36, "end": 54, "kind": "ref", "value": 10 }
+        ]
+      },
+      "properties": {
+        "depth": 0
+      }
+    },
+    {
+      "id": "blk-3",
+      "type": "CHECKLIST",
+      "content": {
+        "type": "text",
+        "text": "Confirmar paridad con Android",
+        "marks": []
+      },
+      "properties": {
+        "depth": 0,
+        "checked": true
+      }
+    },
+    {
+      "id": "blk-4",
+      "type": "LINK",
+      "content": {
+        "type": "link",
+        "title": "especificacion-arquitectura.pdf",
+        "url": "cleanmind:document/a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d?page=3&mode=viewer&height=420"
+      }
+    }
+  ],
+  "checklist": [
+    {
+      "id": "chk-legacy-1",
+      "text": "Elemento checklist heredado",
+      "done": false
+    }
+  ],
+  "files": [
+    {
+      "name": "attachment-20261230-sample.pdf",
+      "displayName": "resumen.pdf",
+      "mimeType": "application/pdf",
+      "size": 102400
+    }
+  ],
+  "images": [],
+  "lineSpacing": 1.4,
+  "textAlignment": 0,
+  "paragraphSpacing": 8
+}
