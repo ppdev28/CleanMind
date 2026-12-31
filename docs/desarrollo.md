@@ -13,7 +13,7 @@
 | Android Gradle Plugin | 9.5.3 |
 | JVM del daemon | JetBrains, versión 21 |
 | Bytecode Java/Kotlin | Destino JVM 11 |
-| Versión de la aplicación | `versionCode = 18`, `versionName = "1.13.0"` |
+| Versión de la aplicación | `versionCode = 19`, `versionName = "1.13.1"` |
 
 La JVM que ejecuta Gradle y el destino del bytecode son ajustes diferentes. La configuración del daemon está en [gradle-daemon-jvm.properties](../gradle/gradle-daemon-jvm.properties); las opciones del compilador están en [app/build.gradle.kts](../app/build.gradle.kts).
 

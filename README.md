@@ -2,7 +2,7 @@
 
 Aplicación Android para escribir, consultar y organizar notas, recordatorios, cuadernos de estudio, proyectos y cuentas. Todo se guarda en el teléfono y funciona sin conexión. De forma opcional se sincroniza con [Clean Mind Web](docs/guia-de-uso.md#sincronizar-con-clean-mind-web), un servidor propio, que también da acceso a tu biblioteca de archivos.
 
-Versión actual: **1.13.0** ([descarga y novedades](https://github.com/ppdev28/CleanMind/releases/latest)). Requiere Android 7.0 o posterior.
+Versión actual: **1.13.1** ([descarga y novedades](https://github.com/ppdev28/CleanMind/releases/latest)). Requiere Android 7.0 o posterior.
 
 La interfaz está construida con Jetpack Compose y Material 3. La arquitectura utiliza MVVM con flujo unidireccional de datos, dos capas y un único módulo Gradle.
 

@@ -1,6 +1,6 @@
 # Documentación de Clean Mind
 
-Esta documentación describe la versión 1.13.0 del repositorio. Está escrita en español y distingue las funciones disponibles de las comprobaciones pendientes.
+Esta documentación describe la versión 1.13.1 del repositorio. Está escrita en español y distingue las funciones disponibles de las comprobaciones pendientes.
 
 ## Para usar la aplicación
 
