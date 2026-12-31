@@ -36,21 +36,21 @@ val ErrorContainerLight = Color(0xFFFCE8E6)
 val ErrorContainerDark = Color(0xFF5C2523)
 val ErrorInk = Color(0xFF601410)
 
-// "Carbón técnico", the web's dark palette: blue-grey layers with a soft blue accent.
-val CarbonBase = Color(0xFF121316)
-val CarbonCard = Color(0xFF1E2127)
-val CarbonRaised = Color(0xFF252830)
-val CarbonChip = Color(0xFF262A31)
-val CarbonHigh = Color(0xFF2F343C)
-val CarbonHairline = Color(0xFF2D3037)
-// A step lighter than the web's #6B7380, so controls keep 3:1 on the highest surface.
+// AMOLED dark palette: true black background with dark blue-grey layers and soft blue accent.
+val CarbonBase = Color(0xFF000000)
+val CarbonCard = Color(0xFF121419)
+val CarbonRaised = Color(0xFF181B22)
+val CarbonChip = Color(0xFF1E222A)
+val CarbonHigh = Color(0xFF262B34)
+val CarbonHairline = Color(0xFF22262E)
+// Keeps >= 3:1 contrast on the highest dark surface.
 val CarbonOutline = Color(0xFF7F8897)
 val CarbonText = Color(0xFFECEEF2)
 val CarbonTextSecondary = Color(0xFFC6CBD3)
 val CarbonMuted = Color(0xFF9AA1AC)
 val CarbonAccent = Color(0xFF6EA8FE)
 val CarbonOnAccent = Color(0xFF0E1726)
-val CarbonActive = Color(0xFF253041)
+val CarbonActive = Color(0xFF1D2838)
 
 // Paper surfaces with near-black ink, the web's light palette.
 val PaperBase = Color(0xFFEEF1F0)

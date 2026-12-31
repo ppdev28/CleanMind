@@ -224,13 +224,10 @@ class DesignUiTest {
 	fun homeHidesBodyAndLongPressOffersSharing() {
 		screen()
 		compose.onNodeWithText(homeLabel).assertIsDisplayed()
-		compose.onNodeWithContentDescription("3 notas").assertIsDisplayed()
 		compose.onNodeWithText("Llamar a la clínica").assertIsDisplayed()
 		compose.onNodeWithText("17:", substring = true).assertIsDisplayed()
 		compose.onNodeWithText("CONTENIDO PRIVADO").assertDoesNotExist()
-		compose
-			.onNodeWithText("Elegir solo el siguiente paso.\nLo demás puede esperar.")
-			.assertExists()
+		compose.onNodeWithText("Para cuando me bloquee").assertIsDisplayed()
 		compose.onNodeWithText("Tu agenda").assertDoesNotExist()
 		screenshot("home-dark")
 		compose.onNodeWithText("Para cuando me bloquee").performTouchInput { longClick() }
@@ -258,13 +255,15 @@ class DesignUiTest {
 				task(20, "Estudiar pods", 11, folder = 1),
 				task(21, "Revisar NIST SP 800-82", 9, done = true),
 				task(22, "Mañana no cuenta", 10, plusDays = 1),
-			) + List(5) { index ->
-				Note(index + 1, "Nota $index", NoteDocument(createdAt = now, subtitle = "Resumen $index").encode(),
-					now - (5 - index) * 60_000L, folderId = if (index == 0) 1 else null)
+			) + List(10) { index ->
+				Note(index + 1, "Nota $index", NoteDocument(createdAt = now, subtitle = "Resumen $index", pinned = index == 7).encode(),
+					now - (10 - index) * 60_000L, folderId = if (index == 0) 1 else null)
 			}
 		)
 		var tab by mutableStateOf(NotesTab.HOME)
 		var created: Boolean? = null
+		var settingsOpened = 0
+		var quickUnloadOpened = 0
 		compose.setContent {
 			CleanMindTheme(darkTheme = true) {
 				NotebookScreen(
@@ -273,17 +272,17 @@ class DesignUiTest {
 						selectedTab = tab, isLoading = false,
 					),
 					onTabSelected = { tab = it }, onQueryChange = {}, onRetry = {}, onDismissError = {},
-					onOpenNote = {}, onCreate = { created = it }, onSettings = {},
+					onOpenNote = {}, onCreate = { created = it }, onSettings = { settingsOpened++ },
 					onUpdateNote = { note, change ->
 						notes = notes.map { if (it.id == note.id) it.copy(content = change(it.document).encode()) else it }
 					},
+					onQuickUnload = { quickUnloadOpened++ },
 				)
 			}
 		}
-		compose.onNodeWithContentDescription("Más opciones").performClick()
-		compose.onNodeWithText("Ver en cuadrícula").assertDoesNotExist()
-		compose.onNodeWithText("Ajustes").performClick()
-		// The date reads in Spanish and stands alone; the day's progress lives with its tasks.
+		// Header shows Inicio, date directly underneath, and direct Settings button.
+		compose.onNodeWithContentDescription("Ajustes").performClick()
+		assertEquals(1, settingsOpened)
 		compose.onNodeWithText(com.example.cleannotes.presentation.ui.home.todayLabel(now)).assertIsDisplayed()
 		compose.onNodeWithText("Tareas de hoy y notas").assertDoesNotExist()
 		compose.onNodeWithContentDescription("1 de 2 tareas hechas").assertIsDisplayed()
@@ -295,14 +294,17 @@ class DesignUiTest {
 		compose.onNodeWithText("Apuntes de Kubernetes").assertIsDisplayed()
 		compose.onNodeWithText("11:30").assertIsDisplayed()
 		screenshot("home-dashboard-dark")
-		// Four recent notes, newest first, each on a full-width row.
-		fun bounds(title: String) = compose.onNodeWithText(title).performScrollTo().fetchSemanticsNode().boundsInRoot
+		// Eight recent notes, newest first, each on a full-width row.
 		compose.onNodeWithText("Nota 0").assertDoesNotExist()
-		listOf("Nota 4", "Nota 3", "Nota 2", "Nota 1").map(::bounds).zipWithNext().forEach { (upper, lower) ->
-			assertEquals(upper.left, lower.left, 1f)
+		compose.onNodeWithText("Nota 1").assertDoesNotExist()
+		listOf("Nota 9", "Nota 8", "Nota 7", "Nota 6").map {
+			compose.onNodeWithText(it).fetchSemanticsNode().boundsInRoot
+		}.zipWithNext().forEach { (upper, lower) ->
 			assertTrue(upper.bottom < lower.top)
 		}
-		compose.onNodeWithContentDescription("5 notas").assertExists()
+		listOf("Nota 5", "Nota 4", "Nota 3", "Nota 2").forEach {
+			compose.onNodeWithText(it).performScrollTo().assertExists()
+		}
 		// Hiding finished tasks leaves the pending one; checking it off persists it.
 		compose.onNodeWithText("Ocultar hechas").performScrollTo().performClick()
 		compose.onNodeWithText("Revisar NIST SP 800-82").assertDoesNotExist()
@@ -312,11 +314,12 @@ class DesignUiTest {
 		compose.onNodeWithText("Ocultar hechas").performClick()
 		compose.onNodeWithContentDescription("Marcar como pendiente: Estudiar pods").performClick()
 		assertFalse(notes.first { it.id == 20 }.document.reminderCompleted)
-		// Home creates from the same bar button as every tab, reminders included.
-		compose.onNodeWithText("Nueva nota").assertDoesNotExist()
-		compose.onNodeWithContentDescription(CreateLabel).performClick()
-		compose.onNodeWithText("Nuevo recordatorio").performClick()
+		// "+ Añadir" creates a reminder/task directly from Home.
+		compose.onNodeWithText("Añadir").performScrollTo().performClick()
 		assertEquals(true, created)
+		// Floating quick bar triggers Mind Unload capture.
+		compose.onNodeWithText("Busca o captura con Mind Unload…").performClick()
+		assertEquals(1, quickUnloadOpened)
 		compose.onNodeWithText("Ver todas").performScrollTo().performClick()
 		assertEquals(NotesTab.NOTES, tab)
 	}
@@ -331,7 +334,7 @@ class DesignUiTest {
 		compose.setContent {
 			CleanMindTheme(darkTheme = true) {
 				NotebookScreen(
-					NotesUiState(allNotes = sample, isLoading = false),
+					NotesUiState(allNotes = sample, selectedTab = NotesTab.NOTES, isLoading = false),
 					{}, {}, {}, {}, {}, {}, onSettings = { settings++ },
 					onAssistant = {},
 					sync = com.example.cleannotes.presentation.ui.components.SyncIndicator(phase, "Sincronizado · 10:30"),
@@ -367,6 +370,35 @@ class DesignUiTest {
 	}
 
 	@Test
+	fun homeHeaderOffersDirectSyncAssistantAndSettingsActions() {
+		var phase by mutableStateOf(com.example.cleannotes.sync.SyncPhase.SYNCED)
+		var synced = 0
+		var assistant = 0
+		var settings = 0
+		compose.setContent {
+			CleanMindTheme(darkTheme = true) {
+				NotebookScreen(
+					NotesUiState(allNotes = sample, selectedTab = NotesTab.HOME, isLoading = false),
+					{}, {}, {}, {}, {}, {}, onSettings = { settings++ },
+					onAssistant = { assistant++ },
+					sync = com.example.cleannotes.presentation.ui.components.SyncIndicator(phase, "Sincronizado · 10:30"),
+					onSync = { synced++ },
+					update = "1.12.0",
+				)
+			}
+		}
+		compose.onNodeWithContentDescription("Sincronizar ahora").performClick()
+		assertEquals(1, synced)
+		compose.onNodeWithContentDescription("Asistente").performClick()
+		assertEquals(1, assistant)
+		compose.onNodeWithContentDescription("Ajustes").performClick()
+		assertEquals(1, settings)
+		phase = com.example.cleannotes.sync.SyncPhase.UNLINKED
+		compose.onNodeWithContentDescription("Sincronización web").performClick()
+		assertEquals(2, settings)
+	}
+
+	@Test
 	@Config(qualifiers = "es-w360dp-h800dp-mdpi")
 	fun homeKeepsItsRowsApartWithLargeText() {
 		org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
@@ -391,9 +423,9 @@ class DesignUiTest {
 		val progress = bounds(compose.onNodeWithContentDescription("1 de 3 tareas hechas"))
 		val filter = bounds(compose.onNodeWithText("Ocultar hechas"))
 		val date = bounds(compose.onNodeWithText(com.example.cleannotes.presentation.ui.home.todayLabel(System.currentTimeMillis())))
-		assertTrue(title.right <= progress.left)
-		assertTrue(progress.right <= filter.left || progress.bottom <= filter.top)
+		assertTrue(title.right <= filter.left || title.bottom <= filter.top)
 		assertTrue(date.bottom <= title.top)
+		assertTrue(progress.right <= width)
 		assertTrue(filter.right <= width)
 	}
 
@@ -425,7 +457,7 @@ class DesignUiTest {
 			) {
 				CleanMindTheme(darkTheme = true) {
 					NotebookScreen(
-						NotesUiState(allNotes = sample, isLoading = false),
+						NotesUiState(allNotes = sample, selectedTab = NotesTab.NOTES, isLoading = false),
 						{}, {}, {}, {}, {}, {}, {},
 						sync = com.example.cleannotes.presentation.ui.components.SyncIndicator(phase, "Sincronizado"),
 						onUploadDocuments = { files -> sent = files; "2 archivos subidos a Archivos" },
@@ -640,15 +672,18 @@ class DesignUiTest {
 				)
 			}
 		}
-		compose.onNodeWithText("Apariencia").assertExists()
+		compose.onNodeWithText("Preferencias").assertExists()
+		compose.onNodeWithText("Tema").assertExists()
 		listOf("Temas", "Crear tema", "Original", "Gris", "Bosque", "Lavanda").forEach {
 			compose.onNodeWithText(it).assertDoesNotExist()
 		}
-		listOf("Como el dispositivo", "Claro", "Oscuro").forEach {
+		compose.onNodeWithText("Carpeta de las notas").assertExists()
+		compose.onNodeWithText("Sincronización web").assertExists()
+		screenshot("settings-dark")
+		compose.onNodeWithText("Tema").performClick()
+		listOf("Claro", "Oscuro").forEach {
 			compose.onNodeWithText(it).assertExists()
 		}
-		compose.onNodeWithText("Carpeta de las notas").assertExists()
-		screenshot("settings-dark")
 	}
 
 	@Test
@@ -690,21 +725,23 @@ class DesignUiTest {
 				}
 			}
 		}
-		val labels = listOf(homeLabel, "Notas", "Recordar", "Espacios", CreateLabel)
-		val bounds = labels.map {
+		val tabs = listOf(homeLabel, "Unload", "Notas", "Recordar", "Espacios")
+		val tabBounds = tabs.map {
 			compose.onNodeWithContentDescription(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 		}
-		bounds.forEachIndexed { index, rect ->
+		val fabBounds = compose.onNodeWithContentDescription(CreateLabel).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+		(tabBounds + fabBounds).forEachIndexed { index, rect ->
 			assertTrue(rect.width >= 48f && rect.height >= 48f)
-			bounds.drop(index + 1)
+			(tabBounds + fabBounds).drop(index + 1)
 				.forEach { assertFalse("Navigation hit targets must not overlap", rect.overlaps(it)) }
 		}
-		bounds.zipWithNext().forEach { (left, right) ->
+		tabBounds.zipWithNext().forEach { (left, right) ->
 			assertEquals(left.center.y, right.center.y, 1f)
 			assertTrue(left.right <= right.left)
 		}
+		assertTrue("FAB must sit above the docked bottom bar", fabBounds.bottom <= tabBounds.first().top)
 		// With large text the icons keep only their accessible names.
-		labels.dropLast(1).forEach {
+		tabs.forEach {
 			compose.onNode(
 				hasText(it) and SemanticsMatcher.keyNotDefined(SemanticsProperties.Heading),
 				useUnmergedTree = true,
@@ -734,15 +771,14 @@ class DesignUiTest {
 		val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
 		fun bounds(name: String) =
 			compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
-		// Home's row is the same as every tab's: navigation and the create button, centred.
-		// The destinations sit 4 dp inside their pill.
+		// Docked bottom bar spans symmetrically from Inicio to Espacios; quick bar sits above it.
 		assertEquals(
-			bounds(homeLabel).left - 4f - root.left,
-			root.right - bounds(CreateLabel).right,
-			1f,
+			bounds(homeLabel).left - root.left,
+			root.right - bounds("Espacios").right,
+			2f,
 		)
-		assertTrue(bounds(homeLabel).left > 4f)
-		assertTrue(root.bottom - bounds(homeLabel).bottom >= 8f)
+		val quickBar = compose.onNodeWithText("Busca o captura con Mind Unload…").fetchSemanticsNode().boundsInRoot
+		assertTrue(quickBar.bottom <= bounds(homeLabel).top)
 		val list =
 			compose.onNode(
 				hasScrollAction() and
@@ -753,9 +789,9 @@ class DesignUiTest {
 				swipe(Offset(centerX, height * 0.7f), Offset(centerX, height * 0.2f), 300)
 			}
 		}
-		// Recent notes show the four newest; the last of them ends above the dock.
-		val last = compose.onNodeWithText("Idea 14").fetchSemanticsNode().boundsInRoot
-		assertTrue("$last", last.bottom <= bounds(homeLabel).top)
+		// Recent notes show the eight newest; the last of them ends above the floating quick bar.
+		val last = compose.onNodeWithText("Idea 10").fetchSemanticsNode().boundsInRoot
+		assertTrue("$last vs $quickBar", last.bottom <= quickBar.top)
 		screenshot("bottom-bar-floating-dark")
 	}
 
@@ -916,8 +952,7 @@ class DesignUiTest {
 	fun folderChipsShowCountsAndKeepNoteFiltersAvailable() {
 		var settingsOpened = false
 		screen(dark = false, onSettings = { settingsOpened = true })
-		compose.onNodeWithContentDescription("Más opciones").performClick()
-		compose.onNodeWithText("Ajustes").assertIsDisplayed().performClick()
+		compose.onNodeWithContentDescription("Ajustes").performClick()
 		assertTrue(settingsOpened)
 		compose.onNodeWithContentDescription("Notas").performClick()
 		listOf("Ver en cuadrícula", "Ver como lista").forEach {

@@ -1,8 +1,10 @@
 package com.example.cleannotes.presentation.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -22,7 +25,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,22 +36,28 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -54,22 +65,30 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.cleannotes.R
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.presentation.ui.components.ListEndSpace
+import com.example.cleannotes.presentation.ui.components.SyncIndicator
 import com.example.cleannotes.presentation.ui.design.DesignGroup
 import com.example.cleannotes.presentation.ui.design.GroupDivider
 import com.example.cleannotes.presentation.ui.design.GroupEmpty
 import com.example.cleannotes.presentation.ui.design.LinkChip
 import com.example.cleannotes.presentation.ui.design.MindIcons
 import com.example.cleannotes.presentation.ui.design.RoundedIcons
+import com.example.cleannotes.presentation.ui.theme.AccentBlue
+import com.example.cleannotes.presentation.ui.theme.CarbonAccent
+import com.example.cleannotes.presentation.ui.theme.CarbonHairline
 import com.example.cleannotes.presentation.ui.theme.labelTones
 import com.example.cleannotes.presentation.util.DateUtils
+import com.example.cleannotes.sync.SyncPhase
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private const val RecentNotes = 4
+private const val RecentNotes = 8
 private val Tabular = TextStyle(fontFeatureSettings = "tnum")
+private val DarkQuickBarFill = Color(0xFF101319)
 
 /** What the home screen shows for one day: its tasks, in time order, and the latest notes. */
 internal data class HomeDay(
@@ -100,8 +119,271 @@ internal fun todayLabel(now: Long): String =
 		.replaceFirstChar { it.titlecase(Spanish) }
 
 /**
- * Today at a glance: the date, the day's
- * tasks and the latest notes. Writing starts from the bar's create button, as on every tab.
+ * Clean document-style header for Inicio: bold title with today's date underneath,
+ * and direct icon actions for sync, AI assistant (when enabled), and settings.
+ */
+@Composable
+fun HomeTopBar(
+	onSettings: () -> Unit,
+	sync: SyncIndicator? = null,
+	onSync: () -> Unit = {},
+	onAssistant: (() -> Unit)? = null,
+	enabled: Boolean = true,
+	update: String? = null,
+	now: Long = remember { System.currentTimeMillis() },
+) {
+	val colors = MaterialTheme.colorScheme
+	val tones = labelTones()
+	val linked = sync?.takeIf { it.visible }
+	val syncing = linked?.phase == SyncPhase.SYNCING
+	val syncProblem = linked?.needsAttention == true
+	val syncLabel = stringResource(if (linked != null) R.string.home_sync_action else R.string.home_sync_settings)
+	val assistantLabel = stringResource(R.string.home_assistant_action)
+	val settingsLabel = stringResource(R.string.settings)
+
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.background(colors.surface)
+			.padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 10.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Column(
+			modifier = Modifier.weight(1f),
+			verticalArrangement = Arrangement.spacedBy(2.dp),
+		) {
+			Text(
+				text = stringResource(R.string.notebook),
+				modifier = Modifier.semantics { heading() },
+				style = MaterialTheme.typography.headlineLarge,
+				fontWeight = FontWeight.Bold,
+				color = colors.onSurface,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+			Text(
+				text = todayLabel(now),
+				style = MaterialTheme.typography.bodyMedium,
+				color = tones.muted,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+		}
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			IconButton(
+				onClick = { if (linked != null) onSync() else onSettings() },
+				enabled = enabled && !syncing,
+				modifier = Modifier.size(48.dp).semantics {
+					contentDescription = syncLabel
+					linked?.message?.let { stateDescription = it }
+				},
+			) {
+				Box(contentAlignment = Alignment.Center) {
+					when {
+						syncing -> CircularProgressIndicator(
+							Modifier.size(20.dp),
+							color = colors.onSurfaceVariant,
+							strokeWidth = 2.dp,
+						)
+						linked?.phase == SyncPhase.OFFLINE -> Icon(
+							MindIcons.CloudOff,
+							null,
+							Modifier.size(23.dp),
+							tint = colors.onSurfaceVariant,
+						)
+						linked?.phase == SyncPhase.ATTENTION -> Icon(
+							MindIcons.ErrorOutline,
+							null,
+							Modifier.size(23.dp),
+							tint = colors.error,
+						)
+						else -> Icon(
+							RoundedIcons.CloudDone,
+							null,
+							Modifier.size(24.dp),
+							tint = if (linked != null) colors.onSurfaceVariant else tones.muted.copy(alpha = 0.72f),
+						)
+					}
+					if (syncProblem) {
+						Box(
+							Modifier
+								.align(Alignment.TopEnd)
+								.size(8.dp)
+								.background(colors.surface, CircleShape)
+								.padding(1.5.dp)
+								.background(colors.error, CircleShape)
+						)
+					}
+				}
+			}
+			onAssistant?.let { openAssistant ->
+				IconButton(
+					onClick = openAssistant,
+					enabled = enabled,
+					modifier = Modifier.size(48.dp).semantics { contentDescription = assistantLabel },
+				) {
+					Icon(
+						RoundedIcons.SparklesOutline,
+						null,
+						Modifier.size(23.dp),
+						tint = colors.onSurfaceVariant,
+					)
+				}
+			}
+			IconButton(
+				onClick = onSettings,
+				enabled = enabled,
+				modifier = Modifier.size(48.dp).semantics {
+					contentDescription = settingsLabel
+					update?.let { stateDescription = "Versión $it disponible" }
+				},
+			) {
+				Box(contentAlignment = Alignment.Center) {
+					Icon(
+						MindIcons.Settings,
+						null,
+						Modifier.size(23.dp),
+						tint = colors.onSurfaceVariant,
+					)
+					if (update != null) {
+						Box(
+							Modifier
+								.align(Alignment.TopEnd)
+								.size(9.dp)
+								.background(colors.surface, CircleShape)
+								.padding(1.5.dp)
+								.background(colors.tertiary, CircleShape)
+						)
+					}
+				}
+			}
+		}
+	}
+}
+
+/**
+ * Floating bottom pill on Inicio combining search, Mind Unload quick capture, and voice dictation.
+ */
+@Composable
+fun HomeQuickBar(
+	onSearch: () -> Unit,
+	onUnload: () -> Unit,
+	onVoice: () -> Unit,
+	modifier: Modifier = Modifier,
+	enabled: Boolean = true,
+) {
+	val colors = MaterialTheme.colorScheme
+	val tones = labelTones()
+	val dark = colors.background.luminance() < 0.5f
+	val fillColor = if (dark) DarkQuickBarFill else colors.surfaceContainerLowest
+	val borderStroke = if (dark) {
+		BorderStroke(
+			1.dp,
+			Brush.horizontalGradient(
+				listOf(
+					CarbonAccent.copy(alpha = 0.48f),
+					CarbonHairline.copy(alpha = 0.95f),
+					CarbonAccent.copy(alpha = 0.34f),
+				)
+			),
+		)
+	} else {
+		BorderStroke(1.dp, colors.outlineVariant)
+	}
+	val glowModifier = if (dark) {
+		Modifier.drawBehind {
+			val radius = size.height / 2f
+			drawRoundRect(
+				color = CarbonAccent.copy(alpha = 0.08f),
+				topLeft = Offset(-4.dp.toPx(), -3.dp.toPx()),
+				size = Size(size.width + 8.dp.toPx(), size.height + 6.dp.toPx()),
+				cornerRadius = CornerRadius(radius + 4.dp.toPx(), radius + 4.dp.toPx()),
+			)
+			drawRoundRect(
+				color = CarbonAccent.copy(alpha = 0.13f),
+				topLeft = Offset(-1.5.dp.toPx(), -1.5.dp.toPx()),
+				size = Size(size.width + 3.dp.toPx(), size.height + 3.dp.toPx()),
+				cornerRadius = CornerRadius(radius + 1.5.dp.toPx(), radius + 1.5.dp.toPx()),
+			)
+		}
+	} else Modifier
+
+	val placeholder = stringResource(R.string.home_search_or_unload)
+	val searchLabel = stringResource(R.string.search)
+	val voiceLabel = stringResource(R.string.unload_voice_capture)
+
+	Surface(
+		modifier = modifier
+			.fillMaxWidth()
+			.padding(horizontal = 16.dp)
+			.then(glowModifier),
+		shape = CircleShape,
+		color = fillColor,
+		contentColor = colors.onSurface,
+		border = borderStroke,
+		shadowElevation = if (dark) 8.dp else 4.dp,
+	) {
+		Row(
+			modifier = Modifier
+				.fillMaxWidth()
+				.heightIn(min = 54.dp)
+				.padding(horizontal = 2.dp),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			IconButton(
+				onClick = onSearch,
+				enabled = enabled,
+				modifier = Modifier.size(48.dp).semantics { contentDescription = searchLabel },
+			) {
+				Icon(
+					MindIcons.Search,
+					null,
+					Modifier.size(21.dp),
+					tint = tones.muted,
+				)
+			}
+			Row(
+				modifier = Modifier
+					.weight(1f)
+					.heightIn(min = 48.dp)
+					.clip(CircleShape)
+					.clickable(enabled = enabled, role = Role.Button, onClick = onUnload)
+					.padding(end = 2.dp),
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(8.dp),
+			) {
+				Icon(
+					RoundedIcons.Brain,
+					null,
+					Modifier.size(21.dp),
+					tint = if (dark) colors.tertiary else AccentBlue,
+				)
+				Text(
+					text = placeholder,
+					style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+					color = tones.muted,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+				)
+			}
+			IconButton(
+				onClick = onVoice,
+				enabled = enabled,
+				modifier = Modifier.size(48.dp).semantics { contentDescription = voiceLabel },
+			) {
+				Icon(
+					MindIcons.Mic,
+					null,
+					Modifier.size(21.dp),
+					tint = colors.onSurfaceVariant,
+				)
+			}
+		}
+	}
+}
+
+/**
+ * Today at a glance: today's tasks with quick add, and the latest notes in a clean grouped card.
  */
 @Composable
 fun HomeDashboard(
@@ -112,6 +394,8 @@ fun HomeDashboard(
 	onSelect: (Note) -> Unit,
 	onToggleTask: (Note) -> Unit,
 	onSeeAll: () -> Unit,
+	onCreateTask: () -> Unit = {},
+	onCreateNote: () -> Unit = {},
 	selectedIds: Set<Int> = emptySet(),
 	bottomSpace: Dp = ListEndSpace,
 	now: Long = remember { System.currentTimeMillis() },
@@ -124,46 +408,47 @@ fun HomeDashboard(
 	val shownTasks = if (hiding) day.tasks.filterNot { it.document.reminderCompleted } else day.tasks
 	val selecting = selectedIds.isNotEmpty()
 	LazyColumn(
-		contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottomSpace),
+		contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomSpace),
 	) {
 		notice?.let { item(key = "notice") { it() } }
-		item(key = "today") {
-			Text(
-				todayLabel(now),
-				Modifier.padding(bottom = 24.dp).semantics { heading() },
-				style = MaterialTheme.typography.headlineSmall,
-				fontWeight = FontWeight.SemiBold,
-			)
-		}
 		item(key = "tasks-header") {
 			TasksHeader(day, hiding, onFilter = { pendingOnly = it })
 		}
 		item(key = "tasks") {
 			DesignGroup(Modifier.padding(top = 12.dp)) {
-				if (shownTasks.isEmpty())
-					GroupEmpty(if (day.tasks.isEmpty()) "No tienes tareas para hoy." else "Todo hecho por hoy.")
-				shownTasks.forEachIndexed { index, task ->
-					if (index > 0) GroupDivider()
-					val folder = task.folderId?.let(folderNames::get)
-					TaskRow(
-						task,
-						link = folder ?: task.document.tags.firstOrNull()?.let { "#$it" },
-						linkIsFolder = folder != null,
-						selecting = selecting,
-						selected = task.id in selectedIds,
-						onToggle = { if (selecting) onSelect(task) else onToggleTask(task) },
-						onOpen = { onOpen(task) },
-						onSelect = { onSelect(task) },
-					)
+				if (day.tasks.isEmpty()) {
+					EmptyTasksRow(onCreateTask = onCreateTask, enabled = !selecting)
+				} else {
+					if (shownTasks.isEmpty()) {
+						GroupEmpty("Todo hecho por hoy.")
+					}
+					shownTasks.forEachIndexed { index, task ->
+						if (index > 0) GroupDivider()
+						val folder = task.folderId?.let(folderNames::get)
+						TaskRow(
+							task,
+							link = folder ?: task.document.tags.firstOrNull()?.let { "#$it" },
+							linkIsFolder = folder != null,
+							selecting = selecting,
+							selected = task.id in selectedIds,
+							onToggle = { if (selecting) onSelect(task) else onToggleTask(task) },
+							onOpen = { onOpen(task) },
+							onSelect = { onSelect(task) },
+						)
+					}
+					GroupDivider()
+					AddTaskFooterRow(onCreateTask = onCreateTask, enabled = !selecting)
 				}
 			}
 		}
 		item(key = "notes-header") {
-			NotesHeader(notes.size, onSeeAll, Modifier.padding(top = 28.dp))
+			NotesHeader(notes.size, onSeeAll, Modifier.padding(top = 24.dp))
 		}
 		item(key = "notes") {
-			DesignGroup(Modifier.padding(top = 4.dp)) {
-				if (notes.isEmpty()) GroupEmpty("Todavía no hay notas.")
+			DesignGroup(Modifier.padding(top = 6.dp)) {
+				if (notes.isEmpty()) {
+					EmptyNotesRow(onCreateNote = onCreateNote, enabled = !selecting)
+				}
 				day.recent.forEachIndexed { index, note ->
 					if (index > 0) GroupDivider()
 					RecentNoteRow(
@@ -180,15 +465,20 @@ fun HomeDashboard(
 }
 
 @Composable
-private fun CountBadge(text: String, description: String = text) {
+private fun TaskRatioPill(done: Int, total: Int) {
+	val colors = MaterialTheme.colorScheme
 	val tones = labelTones()
-	Surface(shape = CircleShape, color = tones.lilac, contentColor = tones.onLilac) {
+	val description = if (total == 1) "$done de 1 tarea hecha" else "$done de $total tareas hechas"
+	Surface(shape = CircleShape, color = colors.surfaceContainer) {
 		Text(
-			text,
-			Modifier.clearAndSetSemantics { contentDescription = description }
-				.padding(horizontal = 8.dp, vertical = 2.dp),
-			style = MaterialTheme.typography.labelSmall.merge(Tabular),
-			fontWeight = FontWeight.SemiBold,
+			text = "$done/$total",
+			modifier = Modifier
+				.clearAndSetSemantics { contentDescription = description }
+				.padding(horizontal = 10.dp, vertical = 3.dp),
+			style = MaterialTheme.typography.labelMedium.merge(Tabular),
+			fontWeight = FontWeight.Medium,
+			color = tones.muted,
+			softWrap = false,
 		)
 	}
 }
@@ -216,29 +506,25 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 		modifier.semantics { heading() },
 		style = MaterialTheme.typography.titleMedium,
 		fontWeight = FontWeight.SemiBold,
+		color = MaterialTheme.colorScheme.onSurface,
 	)
 }
 
-/** The section title with how far the day has got, and a way to hide what is done. */
+/** The section title with its compact done/total pill, optional filter, and progress line. */
 @Composable
 private fun TasksHeader(day: HomeDay, hiding: Boolean, onFilter: (Boolean) -> Unit) {
 	val colors = MaterialTheme.colorScheme
-	val tones = labelTones()
 	val total = day.tasks.size
 	Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 		HeaderRow {
-			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			Row(
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(10.dp),
+			) {
 				SectionTitle("Tareas de hoy")
-				if (total > 0) Text(
-				"${day.done} de $total",
-				Modifier.semantics {
-					contentDescription = if (total == 1) "${day.done} de 1 tarea hecha" else "${day.done} de $total tareas hechas"
-				},
-				style = MaterialTheme.typography.labelLarge.merge(Tabular),
-				color = tones.muted,
-			)
+				if (day.done > 0) FilterPill("Ocultar hechas", hiding) { onFilter(!hiding) }
 			}
-			if (day.done > 0) FilterPill("Ocultar hechas", hiding) { onFilter(!hiding) }
+			TaskRatioPill(day.done, total)
 		}
 		if (total > 0) LinearProgressIndicator(
 			progress = { day.done.toFloat() / total },
@@ -249,6 +535,102 @@ private fun TasksHeader(day: HomeDay, hiding: Boolean, onFilter: (Boolean) -> Un
 			gapSize = 0.dp,
 			drawStopIndicator = {},
 		)
+	}
+}
+
+@Composable
+private fun EmptyTasksRow(onCreateTask: () -> Unit, enabled: Boolean) {
+	val colors = MaterialTheme.colorScheme
+	val tones = labelTones()
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.heightIn(min = 60.dp)
+			.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+		verticalAlignment = Alignment.CenterVertically,
+		horizontalArrangement = Arrangement.spacedBy(12.dp),
+	) {
+		Icon(MindIcons.Event, null, Modifier.size(20.dp), tint = tones.muted)
+		Text(
+			text = "No tienes tareas para hoy.",
+			modifier = Modifier.weight(1f),
+			style = MaterialTheme.typography.bodyMedium,
+			color = tones.muted,
+		)
+		TextButton(
+			onClick = onCreateTask,
+			enabled = enabled,
+			contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+			colors = ButtonDefaults.textButtonColors(contentColor = colors.tertiary),
+		) {
+			Icon(MindIcons.Add, null, Modifier.size(18.dp))
+			Spacer(Modifier.width(4.dp))
+			Text(
+				stringResource(R.string.home_add_task),
+				style = MaterialTheme.typography.labelLarge,
+				fontWeight = FontWeight.SemiBold,
+				softWrap = false,
+			)
+		}
+	}
+}
+
+@Composable
+private fun AddTaskFooterRow(onCreateTask: () -> Unit, enabled: Boolean) {
+	val colors = MaterialTheme.colorScheme
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.clickable(enabled = enabled, role = Role.Button, onClick = onCreateTask)
+			.heightIn(min = 48.dp)
+			.padding(horizontal = 16.dp, vertical = 10.dp),
+		verticalAlignment = Alignment.CenterVertically,
+		horizontalArrangement = Arrangement.spacedBy(8.dp),
+	) {
+		Icon(MindIcons.Add, null, Modifier.size(18.dp), tint = colors.tertiary)
+		Text(
+			text = stringResource(R.string.home_add_task),
+			style = MaterialTheme.typography.labelLarge,
+			fontWeight = FontWeight.SemiBold,
+			color = colors.tertiary,
+		)
+	}
+}
+
+@Composable
+private fun EmptyNotesRow(onCreateNote: () -> Unit, enabled: Boolean) {
+	val colors = MaterialTheme.colorScheme
+	val tones = labelTones()
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.heightIn(min = 60.dp)
+			.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+		verticalAlignment = Alignment.CenterVertically,
+		horizontalArrangement = Arrangement.spacedBy(12.dp),
+	) {
+		Icon(RoundedIcons.Note, null, Modifier.size(20.dp), tint = tones.muted)
+		Text(
+			text = "Todavía no hay notas.",
+			modifier = Modifier.weight(1f),
+			style = MaterialTheme.typography.bodyMedium,
+			color = tones.muted,
+		)
+		TextButton(
+			onClick = onCreateNote,
+			enabled = enabled,
+			contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+			colors = ButtonDefaults.textButtonColors(contentColor = colors.tertiary),
+		) {
+			Icon(MindIcons.Add, null, Modifier.size(18.dp))
+			Spacer(Modifier.width(4.dp))
+			Text(
+				stringResource(R.string.create),
+				style = MaterialTheme.typography.labelLarge,
+				fontWeight = FontWeight.SemiBold,
+				softWrap = false,
+			)
+		}
 	}
 }
 
@@ -344,21 +726,19 @@ private fun TaskRow(
 @Composable
 private fun NotesHeader(count: Int, onSeeAll: () -> Unit, modifier: Modifier) {
 	HeaderRow(modifier) {
-		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			SectionTitle("Notas recientes")
-			if (count > 0) CountBadge("$count", if (count == 1) "1 nota" else "$count notas")
-		}
+		SectionTitle("Notas recientes")
 		if (count > 0) TextButton(
 			onClick = onSeeAll,
+			contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
 			colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
 		) {
 			Text("Ver todas", style = MaterialTheme.typography.labelLarge, softWrap = false)
-			Icon(MindIcons.Arrow, null, Modifier.padding(start = 4.dp).size(16.dp))
+			Icon(MindIcons.Arrow, null, Modifier.padding(start = 2.dp).size(16.dp))
 		}
 	}
 }
 
-/** A full-width row, so titles and summaries get the whole line instead of half of it. */
+/** Single-line note row inside the grouped card: document icon, optional pin dot, title, and date. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RecentNoteRow(
@@ -381,31 +761,46 @@ private fun RecentNoteRow(
 				onLongClickLabel = if (selecting) "Alternar selección" else "Seleccionar nota",
 			)
 			.semantics { if (selecting) this.selected = selected }
-			.heightIn(min = 60.dp)
-			.padding(horizontal = 16.dp, vertical = 10.dp),
+			.heightIn(min = 54.dp)
+			.padding(horizontal = 16.dp, vertical = 12.dp),
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(12.dp),
 	) {
-		Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+		Icon(
+			RoundedIcons.Note,
+			null,
+			Modifier.size(20.dp),
+			tint = tones.muted,
+		)
+		Row(
+			Modifier.weight(1f),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(8.dp),
+		) {
+			if (note.document.pinned) {
+				Box(
+					Modifier
+						.size(7.dp)
+						.clip(CircleShape)
+						.background(colors.tertiary)
+				)
+			}
 			Text(
 				title,
-				style = MaterialTheme.typography.titleSmall,
+				style = MaterialTheme.typography.bodyLarge,
+				fontWeight = FontWeight.Normal,
 				fontStyle = if (note.title.isBlank()) FontStyle.Italic else FontStyle.Normal,
+				color = colors.onSurface,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
 			)
-			// Only the note's own summary: the body stays private on the home screen.
-			note.document.subtitle.takeIf { it.isNotBlank() }?.let {
-				Text(
-					it,
-					style = MaterialTheme.typography.bodySmall,
-					color = colors.onSurfaceVariant,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-				)
-			}
 		}
-		if (selected) Icon(MindIcons.CheckCircle, null, Modifier.size(20.dp), tint = colors.onSurface)
-		else Text(date, style = MaterialTheme.typography.labelMedium.merge(Tabular), color = tones.muted)
+		if (selected) Icon(MindIcons.CheckCircle, null, Modifier.size(20.dp), tint = colors.tertiary)
+		else Text(
+			date,
+			style = MaterialTheme.typography.labelMedium.merge(Tabular),
+			color = tones.muted,
+			softWrap = false,
+		)
 	}
 }

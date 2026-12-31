@@ -309,26 +309,37 @@ class AIUiTest {
 
 	@Test
 	fun `every tab offers the assistant from its header and keeps one bottom row`() {
-		var opened = false
+		var opened = 0
 		val tabs = com.example.cleannotes.presentation.notebook.NotesTab.entries
 		var tab by androidx.compose.runtime.mutableStateOf(tabs.first())
-		notebook(selectedTab = { tab }) { opened = true }
+		notebook(selectedTab = { tab }) { opened++ }
 		fun bounds(label: String) =
 			compose.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 		val rows = tabs.map { shown ->
 			tab = shown
 			compose.waitForIdle()
-			val menu = bounds("Más opciones")
-			assertTrue(menu.bottom < bounds(CreateLabel).top)
-			listOf(compose.activity.getString(R.string.notebook), "Espacios", CreateLabel).map(::bounds)
+			if (shown == com.example.cleannotes.presentation.notebook.NotesTab.HOME) {
+				val spark = bounds("Asistente")
+				assertTrue(spark.bottom < bounds(compose.activity.getString(R.string.notebook)).top)
+			} else {
+				val menu = bounds("Más opciones")
+				assertTrue(menu.bottom < bounds(compose.activity.getString(R.string.notebook)).top)
+			}
+			listOf(compose.activity.getString(R.string.notebook), "Unload", "Espacios").map(::bounds)
 		}
-		// The navigation and the create button stay put whichever tab is open.
+		// The docked bottom bar stays put whichever tab is open.
 		rows.drop(1).forEach { row ->
 			row.zip(rows.first()).forEach { (now, home) -> assertEquals(home, now) }
 		}
+		tab = com.example.cleannotes.presentation.notebook.NotesTab.HOME
+		compose.waitForIdle()
+		compose.onNodeWithContentDescription("Asistente").performClick()
+		assertEquals(1, opened)
+		tab = com.example.cleannotes.presentation.notebook.NotesTab.NOTES
+		compose.waitForIdle()
 		compose.onNodeWithContentDescription("Más opciones").performClick()
 		compose.onNodeWithText("Asistente").performClick()
-		assertTrue(opened)
+		assertEquals(2, opened)
 	}
 
 	@Test
@@ -337,18 +348,31 @@ class AIUiTest {
 		notebook(onAssistant = {})
 		fun bounds(label: String) =
 			compose.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-		val bottomRow = listOf(compose.activity.getString(R.string.notebook), compose.activity.getString(R.string.notes), "Recordar", "Espacios", CreateLabel).map(::bounds)
+		val bottomRow = listOf(
+			compose.activity.getString(R.string.notebook),
+			"Unload",
+			compose.activity.getString(R.string.notes),
+			"Recordar",
+			"Espacios",
+		).map(::bounds)
 		bottomRow.forEach { assertTrue(it.width >= 48f && it.height >= 48f) }
 		bottomRow.zipWithNext().forEach { (left, right) ->
 			assertEquals(left.center.y, right.center.y, 1f)
 			assertTrue(left.right <= right.left)
 		}
 		assertTrue(bottomRow.last().right <= compose.onRoot().fetchSemanticsNode().boundsInRoot.right)
+		val fab = bounds(CreateLabel)
+		assertTrue(fab.width >= 48f && fab.height >= 48f)
+		assertTrue(fab.bottom <= bottomRow.first().top)
 	}
 
 	@Test
 	fun `without ai the main screen has no trace of it`() {
-		notebook()
+		var tab by androidx.compose.runtime.mutableStateOf(com.example.cleannotes.presentation.notebook.NotesTab.HOME)
+		notebook(selectedTab = { tab })
+		compose.onNodeWithContentDescription("Asistente").assertDoesNotExist()
+		tab = com.example.cleannotes.presentation.notebook.NotesTab.NOTES
+		compose.waitForIdle()
 		compose.onNodeWithContentDescription("Más opciones").performClick()
 		compose.onNodeWithText("Asistente").assertDoesNotExist()
 		compose.onNodeWithText("Ajustes").performClick()

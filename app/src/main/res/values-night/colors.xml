@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dark theme: obsidian slate-plum. Keep in step with ui/theme/Color.kt. -->
-    <color name="app_background">#121316</color>
+    <!-- Dark theme: true AMOLED black. Keep in step with ui/theme/Color.kt. -->
+    <color name="app_background">#000000</color>
     <color name="app_accent">#ECEEF2</color>
 </resources>

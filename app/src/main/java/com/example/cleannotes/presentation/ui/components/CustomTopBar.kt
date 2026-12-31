@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cleannotes.R
 import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.presentation.ui.design.RoundedIcons
 
 val TopBarHeight = 64.dp
 
@@ -45,7 +46,7 @@ fun CustomTopBar(
 			containerColor = MaterialTheme.colorScheme.surface,
 			scrolledContainerColor = MaterialTheme.colorScheme.surface,
 			titleContentColor = MaterialTheme.colorScheme.onSurface,
-			actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+			actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
 		),
 		title = {
 			Text(
@@ -68,7 +69,7 @@ fun CustomTopBar(
 		actions = {
 			onQuickUnload?.let { capture ->
 				IconButton(onClick = capture, enabled = searchEnabled, modifier = Modifier.size(48.dp)) {
-					Icon(MindIcons.Add, stringResource(R.string.unload_quick_title))
+					Icon(RoundedIcons.Brain, stringResource(R.string.unload_quick_title), Modifier.size(22.dp))
 				}
 			}
 			onSearch?.let { open ->

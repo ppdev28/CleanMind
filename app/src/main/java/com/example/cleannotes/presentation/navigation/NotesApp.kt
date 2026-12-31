@@ -252,6 +252,9 @@ fun NotesApp(
 										},
 										unloadPendingCount = unloadState.pendingCount,
 										onQuickUnload = { showQuickUnload = true },
+										onVoiceUnload = { text ->
+											unloadViewModel.captureThought(text, "voice", clearDraft = false)
+										},
 										unloadContent = { bottomSpace ->
 											UnloadScreen(
 												state = unloadState,

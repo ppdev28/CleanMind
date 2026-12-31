@@ -1,7 +1,10 @@
 package com.example.cleannotes.presentation.ui.design
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
@@ -12,6 +15,117 @@ object RoundedIcons {
 		symbol(
 			"Home",
 			"M242.87-202.87H354.5V-400q0-19.15 13.17-32.33Q380.85-445.5 400-445.5h160q19.15 0 32.33 13.17Q605.5-419.15 605.5-400v197.13h111.63v-355.7L480-736.41 242.87-558.57v355.7Zm-91 0v-355.7q0-21.57 9.58-40.87 9.57-19.3 26.72-31.97L425.3-809.26q24.11-18.39 54.7-18.39 30.59 0 54.7 18.39l237.13 177.85q17.15 12.67 26.72 31.97 9.58 19.3 9.58 40.87v355.7q0 37.78-26.61 64.39t-64.39 26.61H563.59q-19.16 0-32.33-13.17-13.17-13.18-13.17-32.33v-200.72h-76.18v200.72q0 19.15-13.17 32.33-13.17 13.17-32.33 13.17H242.87q-37.78 0-64.39-26.61t-26.61-64.39ZM480-469.76Z",
+		)
+	}
+	val HomeFilled by lazy {
+		filled24(
+			"HomeFilled",
+			"M12 3.3L4.2 9.4C3.4 10.0 3 10.9 3 11.9V19C3 20.1 3.9 21 5 21H9.5V15.5C9.5 14.7 10.2 14 11 14H13C13.8 14 14.5 14.7 14.5 15.5V21H19C20.1 21 21 20.1 21 19V11.9C21 10.9 20.6 10.0 19.8 9.4L12 3.3Z",
+		)
+	}
+	val Inbox by lazy {
+		outlined24(
+			"Inbox",
+			1.8f,
+			"M4 13L6.2 5.8C6.5 4.7 7.5 4 8.6 4H15.4C16.5 4 17.5 4.7 17.8 5.8L20 13V18C20 19.1 19.1 20 18 20H6C4.9 20 4 19.1 4 18V13Z",
+			"M4 13H8.2C8.7 13 9.1 13.3 9.3 13.8L9.8 15C10.1 15.6 10.7 16 11.4 16H12.6C13.3 16 13.9 15.6 14.2 15L14.7 13.8C14.9 13.3 15.3 13 15.8 13H20",
+		)
+	}
+	val InboxFilled by lazy {
+		filled24(
+			"InboxFilled",
+			"M4 13L6.2 5.8C6.5 4.7 7.5 4 8.6 4H15.4C16.5 4 17.5 4.7 17.8 5.8L20 13V18C20 19.1 19.1 20 18 20H6C4.9 20 4 19.1 4 18V13Z " +
+				"M7.9 6.1L6.2 11.8H8.6C9.3 11.8 9.9 12.2 10.2 12.8L10.7 13.9C10.9 14.3 11.3 14.6 11.7 14.6H12.3C12.7 14.6 13.1 14.3 13.3 13.9L13.8 12.8C14.1 12.2 14.7 11.8 15.4 11.8H17.8L16.1 6.1C16.0 5.8 15.7 5.6 15.4 5.6H8.6C8.3 5.6 8.0 5.8 7.9 6.1Z",
+			evenOdd = true,
+		)
+	}
+	val NoteFilled by lazy {
+		filled24(
+			"NoteFilled",
+			"M5.5 3.5H18.5C19.6 3.5 20.5 4.4 20.5 5.5V14.2C20.5 14.9 20.2 15.6 19.7 16.1L16.1 19.7C15.6 20.2 14.9 20.5 14.2 20.5H5.5C4.4 20.5 3.5 19.6 3.5 18.5V5.5C3.5 4.4 4.4 3.5 5.5 3.5Z " +
+				"M14.8 18.4L18.4 14.8H15.6C15.2 14.8 14.8 15.2 14.8 15.6V18.4Z " +
+				"M7.5 8.2C7.0 8.2 6.6 8.6 6.6 9.1C6.6 9.6 7.0 10.0 7.5 10.0H16.5C17.0 10.0 17.4 9.6 17.4 9.1C17.4 8.6 17.0 8.2 16.5 8.2H7.5Z " +
+				"M7.5 12.2C7.0 12.2 6.6 12.6 6.6 13.1C6.6 13.6 7.0 14.0 7.5 14.0H12.5C13.0 14.0 13.4 13.6 13.4 13.1C13.4 12.6 13.0 12.2 12.5 12.2H7.5Z",
+			evenOdd = true,
+		)
+	}
+	val BellFilled by lazy {
+		filled24(
+			"BellFilled",
+			"M12 2.5C11.1 2.5 10.4 3.2 10.4 4.1V4.7C7.6 5.4 5.7 7.9 5.7 10.9V16.0L4.3 17.4C3.7 18.0 4.1 19.0 5.0 19.0H19.0C19.9 19.0 20.3 18.0 19.7 17.4L18.3 16.0V10.9C18.3 7.9 16.4 5.4 13.6 4.7V4.1C13.6 3.2 12.9 2.5 12 2.5Z " +
+				"M9.7 20.0C10.1 21.1 11.0 21.8 12.0 21.8C13.0 21.8 13.9 21.1 14.3 20.0H9.7Z",
+		)
+	}
+	val GridSpaces by lazy {
+		outlined24(
+			"GridSpaces",
+			1.8f,
+			"M5.5 4H9C9.8 4 10.5 4.7 10.5 5.5V9C10.5 9.8 9.8 10.5 9 10.5H5.5C4.7 10.5 4 9.8 4 9V5.5C4 4.7 4.7 4 5.5 4Z",
+			"M15 4H18.5C19.3 4 20 4.7 20 5.5V9C20 9.8 19.3 10.5 18.5 10.5H15C14.2 10.5 13.5 9.8 13.5 9V5.5C13.5 4.7 14.2 4 15 4Z",
+			"M5.5 13.5H9C9.8 13.5 10.5 14.2 10.5 15V18.5C10.5 19.3 9.8 20 9 20H5.5C4.7 20 4 19.3 4 18.5V15C4 14.2 4.7 13.5 5.5 13.5Z",
+			"M15 13.5H18.5C19.3 13.5 20 14.2 20 15V18.5C20 19.3 19.3 20 18.5 20H15C14.2 20 13.5 19.3 13.5 18.5V15C13.5 14.2 14.2 13.5 15 13.5Z",
+		)
+	}
+	val GridSpacesFilled by lazy {
+		filled24(
+			"GridSpacesFilled",
+			"M5.3 3.5H9.2C10.1 3.5 10.8 4.2 10.8 5.1V9.2C10.8 10.1 10.1 10.8 9.2 10.8H5.3C4.4 10.8 3.5 10.1 3.5 9.2V5.1C3.5 4.2 4.4 3.5 5.3 3.5Z " +
+				"M14.8 3.5H18.7C19.6 3.5 20.5 4.2 20.5 5.1V9.2C20.5 10.1 19.6 10.8 18.7 10.8H14.8C13.9 10.8 13.2 10.1 13.2 9.2V5.1C13.2 4.2 13.9 3.5 14.8 3.5Z " +
+				"M5.3 13.2H9.2C10.1 13.2 10.8 13.9 10.8 14.8V18.9C10.8 19.8 10.1 20.5 9.2 20.5H5.3C4.4 20.5 3.5 19.8 3.5 18.9V14.8C3.5 13.9 4.4 13.2 5.3 13.2Z " +
+				"M14.8 13.2H18.7C19.6 13.2 20.5 13.9 20.5 14.8V18.9C20.5 19.8 19.6 20.5 18.7 20.5H14.8C13.9 20.5 13.2 19.8 13.2 18.9V14.8C13.2 13.9 13.9 13.2 14.8 13.2Z",
+		)
+	}
+	val CloudDone by lazy {
+		outlined24(
+			"CloudDone",
+			1.75f,
+			"M11.0 18H6.5C4.0 18 2 16.0 2 13.5C2 11.2 3.7 9.3 5.9 9.0C6.7 6.1 9.3 4 12.4 4C16.1 4 19.1 6.9 19.2 10.6C20.5 10.9 21.6 11.9 21.9 13.2",
+			"M14.2 17.7L16.3 19.8L21.0 15.1",
+		)
+	}
+	val SparklesOutline by lazy {
+		outlined24(
+			"SparklesOutline",
+			1.7f,
+			"M10 3.5C10.4 7.3 12.7 9.6 16.5 10C12.7 10.4 10.4 12.7 10 16.5C9.6 12.7 7.3 10.4 3.5 10C7.3 9.6 9.6 7.3 10 3.5Z",
+			"M17.5 14C17.8 16.0 19.0 17.2 21 17.5C19.0 17.8 17.8 19.0 17.5 21C17.2 19.0 16.0 17.8 14 17.5C16.0 17.2 17.2 16.0 17.5 14Z",
+			"M17.5 4.5V7.5",
+			"M16 6H19",
+		)
+	}
+	val Brain by lazy {
+		outlined24(
+			"Brain",
+			1.7f,
+			"M11.4 5.5C11.4 4.1 10.3 3 8.9 3C7.6 3 6.5 4.0 6.4 5.3C4.8 5.6 3.5 7.0 3.5 8.8C3.5 9.9 4.0 10.9 4.8 11.5C3.9 12.2 3.3 13.3 3.3 14.6C3.3 16.6 4.9 18.2 6.8 18.3C7.2 19.8 8.5 21 10.1 21C10.8 21 11.4 20.4 11.4 19.6V5.5Z",
+			"M8.4 8.4C7.3 8.4 6.5 9.1 6.5 10.1",
+			"M8.6 14.6C7.4 14.6 6.4 13.8 6.4 12.7",
+			"M12.6 5.5C12.6 4.1 13.7 3 15.1 3C16.4 3 17.5 4.0 17.6 5.3C19.2 5.6 20.5 7.0 20.5 8.8C20.5 9.9 20.0 10.9 19.2 11.5C20.1 12.2 20.7 13.3 20.7 14.6C20.7 16.6 19.1 18.2 17.2 18.3C16.8 19.8 15.5 21 13.9 21C13.2 21 12.6 20.4 12.6 19.6V5.5Z",
+			"M15.6 8.4C16.7 8.4 17.5 9.1 17.5 10.1",
+			"M15.4 14.6C16.6 14.6 17.6 13.8 17.6 12.7",
+		)
+	}
+	val Moon by lazy {
+		outlined24(
+			"Moon",
+			1.75f,
+			"M20.2 14.8C19.0 15.4 17.6 15.7 16.2 15.7C11.8 15.7 8.3 12.2 8.3 7.8C8.3 6.4 8.6 5.0 9.2 3.8C5.9 4.9 3.5 8.1 3.5 11.8C3.5 16.5 7.3 20.3 12.0 20.3C15.7 20.3 18.9 18.0 20.2 14.8Z",
+		)
+	}
+	val Lock by lazy {
+		outlined24(
+			"Lock",
+			1.75f,
+			"M7 10.5V7.8C7 5.1 9.2 3 12 3C14.8 3 17 5.1 17 7.8V10.5",
+			"M6.5 10.5H17.5C18.6 10.5 19.5 11.4 19.5 12.5V18.5C19.5 19.6 18.6 20.5 17.5 20.5H6.5C5.4 20.5 4.5 19.6 4.5 18.5V12.5C4.5 11.4 5.4 10.5 6.5 10.5Z",
+		)
+	}
+	val UnfoldMore by lazy {
+		outlined24(
+			"UnfoldMore",
+			1.8f,
+			"M8.5 9.2L12 5.7L15.5 9.2",
+			"M8.5 14.8L12 18.3L15.5 14.8",
 		)
 	}
 	val Note by lazy {
@@ -46,4 +160,26 @@ object RoundedIcons {
 			.addPath(PathParser().parsePathString(path).toNodes(), fill = SolidColor(Color.Black))
 			.clearGroup()
 			.build()
+
+	private fun filled24(name: String, path: String, evenOdd: Boolean = false): ImageVector =
+		ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+			.addPath(
+				pathData = PathParser().parsePathString(path).toNodes(),
+				pathFillType = if (evenOdd) PathFillType.EvenOdd else PathFillType.NonZero,
+				fill = SolidColor(Color.Black),
+			)
+			.build()
+
+	private fun outlined24(name: String, strokeWidth: Float, vararg paths: String): ImageVector =
+		ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+			paths.forEach { path ->
+				addPath(
+					pathData = PathParser().parsePathString(path).toNodes(),
+					stroke = SolidColor(Color.Black),
+					strokeLineWidth = strokeWidth,
+					strokeLineCap = StrokeCap.Round,
+					strokeLineJoin = StrokeJoin.Round,
+				)
+			}
+		}.build()
 }

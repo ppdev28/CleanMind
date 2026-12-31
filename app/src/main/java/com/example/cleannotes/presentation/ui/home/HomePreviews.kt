@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.cleannotes.model.Note
 import com.example.cleannotes.model.NoteDocument
+import com.example.cleannotes.presentation.ui.components.SyncIndicator
 import com.example.cleannotes.presentation.ui.theme.CleanMindTheme
+import com.example.cleannotes.sync.SyncPhase
 
 @Preview(
 	name = "Inicio · claro",
@@ -40,28 +42,19 @@ private fun HomeEmptyPreview() = HomePreview(dark = false, empty = true)
 @Composable
 private fun HomePreview(dark: Boolean, empty: Boolean = false) {
 	val now = System.currentTimeMillis()
+	val day = 86_400_000L
 	val notes =
 		if (empty) emptyList()
 		else
 			listOf(
-				Note(
-					1,
-					"Ideas que merecen quedarse",
-					NoteDocument(
-						text =
-							"Un paseo sin prisa, un libro pendiente y un nuevo proyecto que empieza a tomar forma.",
-						subtitle = "Inspiración para esta semana",
-					)
-						.encode(),
-					now,
-				),
-				Note(2, "Llamar a Marta", "", now - 60_000, isReminder = true),
-				Note(
-					3,
-					"Mi próximo viaje",
-					"Perderse por las calles, descubrir una cafetería y escribir un poco cada día.",
-					now - 86_400_000,
-				),
+				Note(1, "Reyes Saris", NoteDocument(text = "Ideas de regalos").encode(), now - day),
+				Note(2, "Falla en tarjeta Sevilla", NoteDocument(text = "Notas técnicas").encode(), now - 2 * day),
+				Note(3, "Arquitectura Clean Mind", NoteDocument(text = "Sync y Room v7").encode(), now - 2 * day),
+				Note(4, "FEATURE: Mind Unload", NoteDocument(text = "Captura rápida", pinned = true).encode(), now - 2 * day),
+				Note(5, "Ideas para campaña Q1", NoteDocument(text = "Borrador").encode(), now - 3 * day),
+				Note(6, "Reunión de producto", NoteDocument(text = "Resumen").encode(), now - 4 * day),
+				Note(7, "Lista de tareas pendientes", NoteDocument(text = "Checklist").encode(), now - 5 * day),
+				Note(8, "Roadmap de diseño", NoteDocument(text = "Pantallas").encode(), now - 7 * day),
 			)
 	CleanMindTheme(darkTheme = dark) {
 		com.example.cleannotes.presentation.notebook.NotebookScreen(
@@ -77,6 +70,9 @@ private fun HomePreview(dark: Boolean, empty: Boolean = false) {
 			onOpenNote = {},
 			onCreate = {},
 			onSettings = {},
+			onAssistant = {},
+			onQuickUnload = {},
+			sync = SyncIndicator(SyncPhase.SYNCED, "Sincronizado"),
 		)
 	}
 }

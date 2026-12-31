@@ -26,9 +26,9 @@ import androidx.compose.ui.unit.dp
 import com.example.cleannotes.presentation.ui.design.AppBottomSheet
 import com.example.cleannotes.presentation.ui.design.DesignGroup
 import com.example.cleannotes.presentation.ui.design.DesignIconButton
-import com.example.cleannotes.presentation.ui.design.DesignRow
 import com.example.cleannotes.presentation.ui.design.MindIcons
 import com.example.cleannotes.presentation.ui.design.PillAction
+import com.example.cleannotes.presentation.ui.settings.SettingsItemRow
 import com.example.cleannotes.presentation.spaces.SpaceIcon
 import com.example.cleannotes.presentation.spaces.SpaceRow
 import com.example.cleannotes.presentation.util.DateUtils
@@ -97,10 +97,10 @@ fun UpdateSheet(
 @Composable
 fun UpdateRow(state: UpdateState, onCheck: () -> Unit, onOpen: () -> Unit) {
 	val release = state.release
-	DesignRow(
-		if (release != null) "Actualizar a la ${release.version}" else "Buscar actualizaciones",
-		MindIcons.FileDownload,
-		"Versión ${state.installed} · " + when {
+	SettingsItemRow(
+		title = if (release != null) "Actualizar a la ${release.version}" else "Buscar actualizaciones",
+		icon = MindIcons.FileDownload,
+		subtitle = "Versión ${state.installed} · " + when {
 			state.step == UpdateStep.CHECKING -> "Buscando…"
 			state.step == UpdateStep.DOWNLOADING -> "Descargando la nueva…"
 			state.error != null -> state.error

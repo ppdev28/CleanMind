@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.example.cleannotes.R
 import com.example.cleannotes.presentation.ui.ai.AIIcons
 import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.presentation.ui.design.RoundedIcons
 import com.example.cleannotes.sync.SyncPhase
 
 /** What the menu shows about web synchronisation. */
@@ -111,7 +112,7 @@ fun AppMenuButton(
 					when (it.phase) {
 						SyncPhase.OFFLINE -> MindIcons.CloudOff
 						SyncPhase.ATTENTION -> MindIcons.ErrorOutline
-						else -> MindIcons.CheckCircle
+						else -> RoundedIcons.CloudDone
 					},
 					!syncing, it.message, syncing, onSync,
 				)

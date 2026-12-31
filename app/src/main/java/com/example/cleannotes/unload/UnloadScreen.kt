@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cleannotes.R
 import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.presentation.ui.design.RoundedIcons
 import com.example.cleannotes.presentation.ui.edit_note.rememberVoiceDictation
 
 @Composable
@@ -116,7 +117,7 @@ fun UnloadScreen(
 											strokeWidth = 2.dp,
 										)
 									} else {
-										Icon(MindIcons.SwapHoriz, contentDescription = null, tint = colors.onSurfaceVariant)
+										Icon(RoundedIcons.CloudDone, contentDescription = null, tint = colors.onSurfaceVariant)
 									}
 								}
 							}

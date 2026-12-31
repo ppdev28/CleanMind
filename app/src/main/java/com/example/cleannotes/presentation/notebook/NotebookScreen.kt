@@ -18,13 +18,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,12 +30,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -112,6 +108,11 @@ import com.example.cleannotes.presentation.spaces.SpaceActions
 import com.example.cleannotes.presentation.spaces.SpacesScreen
 import com.example.cleannotes.presentation.spaces.SpacesState
 import com.example.cleannotes.presentation.ui.home.HomeDashboard
+import com.example.cleannotes.presentation.ui.home.HomeQuickBar
+import com.example.cleannotes.presentation.ui.home.HomeTopBar
+import com.example.cleannotes.presentation.ui.edit_note.rememberVoiceDictation
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import com.example.cleannotes.presentation.ui.components.CreateOption
 import com.example.cleannotes.presentation.ui.components.ContentSheet
 import com.example.cleannotes.presentation.ui.components.CustomTopBar
@@ -172,6 +173,7 @@ fun NotebookScreen(
 	unloadContent: @Composable (Dp) -> Unit = {},
 	unloadPendingCount: Int = 0,
 	onQuickUnload: (() -> Unit)? = null,
+	onVoiceUnload: ((String) -> Unit)? = null,
 	/** Web synchronisation, shown in the menu while the phone is linked. */
 	sync: SyncIndicator? = null,
 	onSync: () -> Unit = {},
@@ -365,6 +367,26 @@ fun NotebookScreen(
 			state.selectedFolderId?.let(folderNames::get)
 		else null
 	val create = { if (active && !state.deletion.busy) creating = true }
+	val openSearch: () -> Unit = {
+		searchedFrom = state.selectedTab
+		onQueryChange("")
+		onTabSelected(NotesTab.SEARCH)
+		searchFocusRequest++
+	}
+	val voiceSavedMessage = stringResource(R.string.home_voice_saved)
+	val startHomeVoiceDictation = rememberVoiceDictation(
+		onText = { dictated ->
+			val clean = dictated.trim()
+			if (clean.isNotEmpty()) {
+				onVoiceUnload?.invoke(clean)
+				uploadScope.launch { snackbar.showSnackbar(voiceSavedMessage, withDismissAction = true) }
+			}
+		},
+		onError = { error ->
+			uploadScope.launch { snackbar.showSnackbar(error, withDismissAction = true) }
+		},
+	)
+	val controlsEnabled = !choosing && active && !state.deletion.busy
 	// The status bar strip continues the header, so the clock sits on the same surface.
 	val background = MaterialTheme.colorScheme.surface
 	Box(Modifier.fillMaxSize()) {
@@ -373,6 +395,11 @@ fun NotebookScreen(
 		containerColor = androidx.compose.ui.graphics.Color.Transparent,
 		contentWindowInsets = WindowInsets.safeDrawing,
 		snackbarHost = { DesignSnackbarHost(snackbar) },
+		floatingActionButton = {
+			if (!keyboardVisible && state.selectedTab != NotesTab.HOME && state.selectedTab != NotesTab.SEARCH) {
+				NewNoteFab(create, folderName = folderName, enabled = controlsEnabled)
+			}
+		},
 		topBar = {
 			// Covered while something is selected, so it is not there for TalkBack either.
 			Column(if (choosing) Modifier.clearAndSetSemantics {} else Modifier) {
@@ -382,83 +409,91 @@ fun NotebookScreen(
 						.windowInsetsTopHeight(WindowInsets.statusBars)
 						.background(background)
 				)
-				CustomTopBar(
-					scrollBehavior = topBarScroll,
-					windowInsets = WindowInsets(0.dp),
-					searchEnabled = active && !selecting && !state.deletion.busy,
-					onSearch =
-						if (state.selectedTab == NotesTab.SEARCH) null
-						else ({
-							searchedFrom = state.selectedTab
-							onQueryChange("")
-							onTabSelected(NotesTab.SEARCH)
-							searchFocusRequest++
-						}),
-					onQuickUnload = onQuickUnload.takeIf { state.selectedTab != NotesTab.SEARCH && state.selectedTab != NotesTab.UNLOAD },
-					onBack = goBack.takeIf {
-						state.selectedTab == NotesTab.SEARCH ||
-							state.selectedTab.isSection && !(state.selectedTab == NotesTab.STUDY && studyNested)
-					},
-					backLabel = if (state.selectedTab.isSection) "Volver a Espacios" else "Cerrar búsqueda",
-					menu = {
-						AppMenuButton(
-							onSettings,
-							sync = sync,
-							onSync = onSync,
-							onAssistant = onAssistant,
-							assistantEnabled = active && !selecting && !state.deletion.busy,
-							onToggleLayout = if (state.selectedTab == NotesTab.NOTES) ({ grid = !grid }) else null,
-							gridLayout = grid,
-							update = update,
-							onUpdate = onUpdate,
-						)
-					},
-					title =
-						when (state.selectedTab) {
-							NotesTab.HOME -> stringResource(R.string.notebook)
-							NotesTab.UNLOAD -> stringResource(R.string.unload_title)
-							NotesTab.NOTES -> stringResource(R.string.notes)
-							NotesTab.REMINDERS -> "Recordatorios"
-							NotesTab.SPACES -> stringResource(R.string.spaces)
-							NotesTab.DOCUMENTS -> Space.DOCUMENTS.title
-							NotesTab.PROJECTS -> Space.PROJECTS.title
-							NotesTab.SHEETS -> Space.SHEETS.title
-							NotesTab.SEARCH -> stringResource(R.string.search)
-							NotesTab.STUDY -> stringResource(R.string.study)
+				if (state.selectedTab == NotesTab.HOME) {
+					HomeTopBar(
+						onSettings = onSettings,
+						sync = sync,
+						onSync = onSync,
+						onAssistant = onAssistant,
+						enabled = active && !selecting && !state.deletion.busy,
+						update = update,
+					)
+				} else {
+					CustomTopBar(
+						scrollBehavior = topBarScroll,
+						windowInsets = WindowInsets(0.dp),
+						searchEnabled = active && !selecting && !state.deletion.busy,
+						onSearch = if (state.selectedTab == NotesTab.SEARCH) null else openSearch,
+						onQuickUnload = onQuickUnload.takeIf { state.selectedTab != NotesTab.SEARCH && state.selectedTab != NotesTab.UNLOAD },
+						onBack = goBack.takeIf {
+							state.selectedTab == NotesTab.SEARCH ||
+								state.selectedTab.isSection && !(state.selectedTab == NotesTab.STUDY && studyNested)
 						},
-				)
-				HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+						backLabel = if (state.selectedTab.isSection) "Volver a Espacios" else "Cerrar búsqueda",
+						menu = {
+							AppMenuButton(
+								onSettings,
+								sync = sync,
+								onSync = onSync,
+								onAssistant = onAssistant,
+								assistantEnabled = active && !selecting && !state.deletion.busy,
+								onToggleLayout = if (state.selectedTab == NotesTab.NOTES) ({ grid = !grid }) else null,
+								gridLayout = grid,
+								update = update,
+								onUpdate = onUpdate,
+							)
+						},
+						title =
+							when (state.selectedTab) {
+								NotesTab.HOME -> stringResource(R.string.notebook)
+								NotesTab.UNLOAD -> stringResource(R.string.unload_title)
+								NotesTab.NOTES -> stringResource(R.string.notes)
+								NotesTab.REMINDERS -> "Recordatorios"
+								NotesTab.SPACES -> stringResource(R.string.spaces)
+								NotesTab.DOCUMENTS -> Space.DOCUMENTS.title
+								NotesTab.PROJECTS -> Space.PROJECTS.title
+								NotesTab.SHEETS -> Space.SHEETS.title
+								NotesTab.SEARCH -> stringResource(R.string.search)
+								NotesTab.STUDY -> stringResource(R.string.study)
+							},
+					)
+				}
 			}
 		},
 		bottomBar = {
-			// The same row on every tab: the destinations and one button to create anything. While notes are selected both stay in place, just disabled.
-			val enabled = !choosing && active && !state.deletion.busy
-			if (!keyboardVisible) BoxWithConstraints(
-				Modifier
-					.fillMaxWidth()
-					.padding(top = BottomFade)
-					.windowInsetsPadding(
-						WindowInsets.safeDrawing.only(
-							WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-						)
-					),
-				contentAlignment = Alignment.TopCenter,
-			) {
-				val compact = maxWidth < 356.dp
-				val sidePadding = if (compact) ((maxWidth - 312.dp) / 2).coerceIn(0.dp, 12.dp) else 16.dp
-				Row(
-					Modifier.padding(horizontal = sidePadding, vertical = 10.dp),
-					horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
-					verticalAlignment = Alignment.CenterVertically,
-				) {
+			if (!keyboardVisible) {
+				Column(Modifier.fillMaxWidth()) {
+					if (state.selectedTab == NotesTab.HOME) {
+						Box(
+							Modifier
+								.fillMaxWidth()
+								.background(
+									Brush.verticalGradient(
+										listOf(Color.Transparent, background.copy(alpha = 0.88f), background)
+									)
+								)
+								.padding(top = BottomFade, bottom = 10.dp)
+						) {
+							HomeQuickBar(
+								onSearch = openSearch,
+								onUnload = { onQuickUnload?.invoke() ?: openSearch() },
+								onVoice = {
+									when {
+										onVoiceUnload != null -> startHomeVoiceDictation()
+										onQuickUnload != null -> onQuickUnload()
+										else -> openSearch()
+									}
+								},
+								enabled = controlsEnabled,
+							)
+						}
+					}
 					NotebookBottomBar(
 						selectedTab = if (state.selectedTab == NotesTab.SEARCH) searchedFrom else state.selectedTab,
 						onTabSelected = { tab -> onQueryChange(""); onTabSelected(tab) },
-						modifier = Modifier.weight(1f, fill = false),
-						enabled = enabled,
+						enabled = controlsEnabled,
 						unloadPendingCount = unloadPendingCount,
 					)
-					NewNoteFab(create, folderName = folderName, enabled = enabled)
 				}
 			}
 		},
@@ -528,6 +563,8 @@ fun NotebookScreen(
 											}
 										},
 										onSeeAll = { onQueryChange(""); onTabSelected(NotesTab.NOTES) },
+										onCreateTask = { onCreate(true) },
+										onCreateNote = { onCreate(false) },
 										selectedIds = selection,
 										bottomSpace = listEnd,
 										notice = homeNotice,

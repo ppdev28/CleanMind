@@ -1,18 +1,15 @@
 package com.example.cleannotes.presentation.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -24,8 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cleannotes.R
 import com.example.cleannotes.presentation.notebook.NotesTab
-import com.example.cleannotes.presentation.ui.design.MindIcons
 import com.example.cleannotes.presentation.ui.design.RoundedIcons
+import com.example.cleannotes.presentation.ui.theme.labelTones
 
 private val BarTabs = listOf(NotesTab.HOME, NotesTab.UNLOAD, NotesTab.NOTES, NotesTab.REMINDERS, NotesTab.SPACES)
 
@@ -33,8 +30,9 @@ private val BarTabs = listOf(NotesTab.HOME, NotesTab.UNLOAD, NotesTab.NOTES, Not
 private const val LargeText = 1.3f
 
 /**
- * Five named destinations in a floating pill beside the create button. A section of Espacios
- * keeps Espacios marked, and touching it goes back to the hub.
+ * Full-width docked bottom navigation bar with five destinations:
+ * Inicio, Bandeja, Notas, Recordar and Espacios.
+ * A section inside Espacios keeps Espacios marked, and tapping it returns to the hub.
  */
 @Composable
 fun NotebookBottomBar(
@@ -45,72 +43,84 @@ fun NotebookBottomBar(
 	unloadPendingCount: Int = 0,
 ) {
 	val colors = MaterialTheme.colorScheme
+	val tones = labelTones()
 	val current = if (selectedTab.isSection) NotesTab.SPACES else selectedTab
 	val named = LocalDensity.current.fontScale < LargeText
 	Surface(
-		modifier = modifier,
-		shape = RoundedCornerShape(20.dp),
-		color = colors.surfaceContainerLowest,
+		modifier = modifier.fillMaxWidth(),
+		color = colors.surface,
 		contentColor = colors.onSurface,
-		border = BorderStroke(1.dp, colors.surfaceVariant),
-		shadowElevation = 6.dp,
 	) {
-		Row(
-			Modifier.widthIn(max = 360.dp).fillMaxWidth().padding(4.dp).selectableGroup(),
-			horizontalArrangement = Arrangement.SpaceBetween,
-		) {
-			BarTabs.forEach { tab ->
-				val label = when (tab) {
-					NotesTab.HOME -> stringResource(R.string.notebook)
-					NotesTab.UNLOAD -> stringResource(R.string.nav_unload)
-					NotesTab.NOTES -> stringResource(R.string.notes)
-					NotesTab.REMINDERS -> stringResource(R.string.nav_reminders)
-					else -> stringResource(R.string.spaces)
-				}
-				val icon = when (tab) {
-					NotesTab.HOME -> RoundedIcons.Home
-					NotesTab.UNLOAD -> MindIcons.EditNote
-					NotesTab.NOTES -> RoundedIcons.Note
-					NotesTab.REMINDERS -> RoundedIcons.Bell
-					else -> RoundedIcons.Spaces
-				}
-				val selected = current == tab
-				val tint = (if (selected) colors.tertiary else colors.onSurfaceVariant).copy(alpha = if (enabled) 1f else 0.38f)
-				val tabDescription = if (tab == NotesTab.UNLOAD && unloadPendingCount > 0) {
-					"$label, $unloadPendingCount"
-				} else label
-				Column(
-					Modifier.weight(1f).height(48.dp)
-						.clip(RoundedCornerShape(16.dp))
-						.background(if (selected) colors.tertiaryContainer else Color.Transparent)
-						.selectable(
-							selected,
-							enabled = enabled,
-							role = Role.Tab,
-							onClick = { onTabSelected(tab) },
+		Column(Modifier.fillMaxWidth()) {
+			HorizontalDivider(color = colors.surfaceVariant)
+			Row(
+				Modifier
+					.fillMaxWidth()
+					.windowInsetsPadding(
+						WindowInsets.safeDrawing.only(
+							WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
 						)
-						.semantics { contentDescription = tabDescription },
-					verticalArrangement = Arrangement.Center,
-					horizontalAlignment = Alignment.CenterHorizontally,
-				) {
-					Box(contentAlignment = Alignment.TopEnd) {
-						Icon(icon, null, Modifier.size(22.dp), tint = tint)
-						if (tab == NotesTab.UNLOAD && unloadPendingCount > 0) {
-							Box(
-								Modifier
-									.size(6.dp)
-									.clip(CircleShape)
-									.background(colors.tertiary)
-							)
-						}
-					}
-					if (named) Text(
-						label,
-						Modifier.clearAndSetSemantics {},
-						style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
-						fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-						color = tint, maxLines = 1, softWrap = false,
 					)
+					.padding(horizontal = 4.dp, vertical = 4.dp)
+					.selectableGroup(),
+				horizontalArrangement = Arrangement.SpaceBetween,
+			) {
+				BarTabs.forEach { tab ->
+					val selected = current == tab
+					val label = when (tab) {
+						NotesTab.HOME -> stringResource(R.string.notebook)
+						NotesTab.UNLOAD -> stringResource(R.string.nav_unload)
+						NotesTab.NOTES -> stringResource(R.string.notes)
+						NotesTab.REMINDERS -> stringResource(R.string.nav_reminders)
+						else -> stringResource(R.string.spaces)
+					}
+					val icon = when (tab) {
+						NotesTab.HOME -> if (selected) RoundedIcons.HomeFilled else RoundedIcons.Home
+						NotesTab.UNLOAD -> if (selected) RoundedIcons.InboxFilled else RoundedIcons.Inbox
+						NotesTab.NOTES -> if (selected) RoundedIcons.NoteFilled else RoundedIcons.Note
+						NotesTab.REMINDERS -> if (selected) RoundedIcons.BellFilled else RoundedIcons.Bell
+						else -> if (selected) RoundedIcons.GridSpacesFilled else RoundedIcons.GridSpaces
+					}
+					val tint = (if (selected) colors.tertiary else tones.muted)
+						.copy(alpha = if (enabled) 1f else 0.38f)
+					val tabDescription = if (tab == NotesTab.UNLOAD && unloadPendingCount > 0) {
+						"$label, $unloadPendingCount"
+					} else label
+					Column(
+						Modifier
+							.weight(1f)
+							.heightIn(min = 56.dp)
+							.selectable(
+								selected,
+								enabled = enabled,
+								role = Role.Tab,
+								onClick = { onTabSelected(tab) },
+							)
+							.semantics { contentDescription = tabDescription },
+						verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+						horizontalAlignment = Alignment.CenterHorizontally,
+					) {
+						Box(contentAlignment = Alignment.TopEnd) {
+							Icon(icon, null, Modifier.size(22.dp), tint = tint)
+							if (tab == NotesTab.UNLOAD && unloadPendingCount > 0) {
+								Box(
+									Modifier
+										.size(6.dp)
+										.clip(CircleShape)
+										.background(colors.tertiary)
+								)
+							}
+						}
+						if (named) Text(
+							label,
+							Modifier.clearAndSetSemantics {},
+							style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
+							fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+							color = tint,
+							maxLines = 1,
+							softWrap = false,
+						)
+					}
 				}
 			}
 		}

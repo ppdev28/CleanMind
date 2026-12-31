@@ -26,8 +26,8 @@
 
     <style name="Theme.CleanMind.Dialog.Dark" parent="android:Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">#ECEEF2</item>
-        <item name="android:colorBackground">#1E2127</item>
-        <item name="android:windowBackground">#1E2127</item>
+        <item name="android:colorBackground">#121419</item>
+        <item name="android:windowBackground">#121419</item>
         <item name="android:textColorPrimary">#ECEEF2</item>
         <item name="android:textColorSecondary">#C6CBD3</item>
     </style>

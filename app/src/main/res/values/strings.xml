@@ -14,6 +14,12 @@
     <string name="notes">Notas</string>
     <string name="nav_reminders">Recordar</string>
     <string name="nav_unload">Unload</string>
+    <string name="home_search_or_unload">Busca o captura con Mind Unload…</string>
+    <string name="home_add_task">Añadir</string>
+    <string name="home_sync_action">Sincronizar ahora</string>
+    <string name="home_sync_settings">Sincronización web</string>
+    <string name="home_assistant_action">Asistente</string>
+    <string name="home_voice_saved">Guardado en Unload</string>
     <string name="unload_title">Mind Unload</string>
     <string name="unload_quick_title">Captura rápida</string>
     <string name="unload_capture_title">Soltar pensamiento</string>
@@ -45,8 +51,6 @@
     <string name="back">Volver</string>
     <string name="create">Crear</string>
     <string name="cancel">Cancelar</string>
-    <string name="appearance">Apariencia</string>
-    <string name="appearance_body">Elige el ambiente para tus ideas.</string>
     <string name="theme_system">Como el dispositivo</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
