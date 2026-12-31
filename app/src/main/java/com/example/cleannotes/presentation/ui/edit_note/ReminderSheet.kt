@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.example.cleannotes.R
 import com.example.cleannotes.model.NoteDocument
 import com.example.cleannotes.model.ReminderConfig
@@ -204,10 +205,17 @@ fun ReminderSheet(
 			}
 			if (custom)
 				TextButton(onClick = { custom = false }) { Text("Volver a las opciones rápidas") }
-			TextButton(onClick = { advanced = !advanced }) {
-				Text("Repetición, mensaje y notificación")
+			DesignRow(
+				"Repetir y opciones",
+				RoundedIcons.Repeat,
+				draft.reminder?.let { repeatSummary(it.repeatUnit, it.interval) } ?: "No se repite",
+				selected = advanced,
+			) {
+				advanced = !advanced
 			}
-			if (advanced) ReminderOptions(draft, true) { draft = NoteDocument.decode(it) }
+			if (advanced) ReminderOptions(draft, enabled = true, showMessageField = true) {
+				draft = NoteDocument.decode(it)
+			}
 			if (
 				!com.example.cleannotes.data.reminders.ReminderScheduler.exactAllowed(context) &&
 				android.os.Build.VERSION.SDK_INT >= 31
@@ -222,7 +230,7 @@ fun ReminderSheet(
 						context.startActivity(
 							android.content.Intent(
 								android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-								android.net.Uri.parse("package:${context.packageName}"),
+								"package:${context.packageName}".toUri(),
 							)
 						)
 					}
@@ -236,7 +244,11 @@ fun ReminderSheet(
 				color = MaterialTheme.colorScheme.onSurfaceVariant,
 			)
 			Text(
-				draft.reminder?.at?.let(formatter::format) ?: "Sin aviso",
+				draft.reminder?.let { r ->
+					val whenText = formatter.format(r.at)
+					if (r.repeatUnit == "none") whenText
+					else "$whenText · ${repeatSummary(r.repeatUnit, r.interval)}"
+				} ?: "Sin aviso",
 				style = MaterialTheme.typography.titleSmall,
 			)
 			Spacer(Modifier.height(16.dp))

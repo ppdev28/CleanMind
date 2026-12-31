@@ -33,8 +33,8 @@ import com.example.cleannotes.model.ReminderConfig
 import com.example.cleannotes.presentation.ui.components.ContentSheet
 import com.example.cleannotes.presentation.ui.components.ScreenTopBar
 import com.example.cleannotes.presentation.ui.design.DesignRow
-import com.example.cleannotes.presentation.ui.design.AppBottomSheet
 import com.example.cleannotes.presentation.ui.design.MindIcons
+import com.example.cleannotes.presentation.ui.design.RoundedIcons
 import com.example.cleannotes.presentation.ui.motion.AppMotion
 import java.text.DateFormat
 import java.util.Calendar
@@ -133,26 +133,13 @@ fun ReminderEditorScreen(
 			},
 		)
 	if (advanced)
-		AppBottomSheet(
-			onDismissRequest = { advanced = false },
-			sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-		) {
-			Column(
-				Modifier.verticalScroll(rememberScrollState())
-					.padding(horizontal = 24.dp)
-					.padding(bottom = 24.dp)
-			) {
-				ReminderOptions(doc.copy(reminder = config), enabled) { value ->
-					val next = NoteDocument.decode(value)
-					notify = next.reminder != null
-					onEvent(
-						EditNoteEvent.EnteredContent(
-							next.copy(text = next.reminder?.message ?: doc.text).encode()
-						)
-					)
-				}
-			}
-		}
+		ReminderRepeatSheet(
+			config = config,
+			enabled = enabled,
+			showMessageField = false,
+			onChange = { nextConfig -> change(nextConfig) },
+			onDismiss = { advanced = false },
+		)
 	Scaffold(
 		containerColor = androidx.compose.ui.graphics.Color.Transparent,
 		topBar = {
@@ -291,13 +278,12 @@ fun ReminderEditorScreen(
 								style = MaterialTheme.typography.bodySmall,
 								color = MaterialTheme.colorScheme.onSurfaceVariant,
 							)
-						TextButton(onClick = { advanced = true }) {
-							Icon(
-								MindIcons.Tune,
-								null,
-							)
-							Spacer(Modifier.width(8.dp))
-							Text("Repetición y opciones de aviso")
+						DesignRow(
+							"Repetir",
+							RoundedIcons.Repeat,
+							repeatSummary(config.repeatUnit, config.interval),
+						) {
+							advanced = true
 						}
 					}
 				}

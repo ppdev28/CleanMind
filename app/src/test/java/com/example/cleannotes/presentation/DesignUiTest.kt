@@ -712,6 +712,42 @@ class DesignUiTest {
 	}
 
 	@Test
+	fun reminderRepeatModalIsAccessibleAndEasyToConfigure() {
+		val now = System.currentTimeMillis() + 3_600_000L
+		var config by mutableStateOf(ReminderConfig(now))
+		var dismissed = false
+		compose.setContent {
+			CleanMindTheme(darkTheme = true) {
+				Surface(
+					Modifier.fillMaxSize(),
+					color = androidx.compose.material3.MaterialTheme.colorScheme.background,
+				) {
+					com.example.cleannotes.presentation.ui.edit_note.ReminderRepeatSheet(
+						config = config,
+						onChange = { config = it },
+						onDismiss = { dismissed = true },
+					)
+				}
+			}
+		}
+		compose.onNodeWithText("Repetición y aviso").assertIsDisplayed()
+		compose.onNodeWithText("Todos los días").performClick()
+		assertEquals("day", config.repeatUnit)
+		assertEquals(1, config.interval)
+		compose.onNodeWithText("Personalizar…").performClick()
+		compose.onNodeWithContentDescription("Aumentar intervalo").performClick()
+		assertEquals(2, config.interval)
+		compose.onNodeWithText("Semanas").performScrollTo().performClick()
+		assertEquals("week", config.repeatUnit)
+		compose.onNodeWithText("Se repetirá cada 2 semanas").assertExists()
+		screenshot("repeat-modal-dark", dialog = true)
+		compose.onNodeWithText("15 min").performScrollTo().performClick()
+		assertEquals(15, config.snoozeMinutes)
+		compose.onNodeWithText("Listo").performScrollTo().performClick()
+		assertTrue(dismissed)
+	}
+
+	@Test
 	@Config(qualifiers = "es-w320dp-h740dp-mdpi")
 	fun bottomNavigationAndFabFitWithoutOverlapping() {
 		compose.setContent {

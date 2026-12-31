@@ -128,6 +128,16 @@ object RoundedIcons {
 			"M8.5 14.8L12 18.3L15.5 14.8",
 		)
 	}
+	val Repeat by lazy {
+		outlined24(
+			"Repeat",
+			1.8f,
+			"M17 2.8L20.5 6.3L17 9.8",
+			"M4 11V9.2C4 7.6 5.3 6.3 6.9 6.3H20.2",
+			"M7 21.2L3.5 17.7L7 14.2",
+			"M20 13V14.8C20 16.4 18.7 17.7 17.1 17.7H3.8",
+		)
+	}
 	val Note by lazy {
 		symbol(
 			"Note",
